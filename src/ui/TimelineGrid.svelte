@@ -14,10 +14,28 @@
 		onToggle: (path: string) => void;
 		onSelect: (path: string) => void;
 		onOpen: (path: string) => void;
+		/** Narrow pane, e.g. a phone: slimmer label column, no notes beside bars. */
+		compact?: boolean;
+		/** Touch screens: one tap opens the detail, since double-tap is unreliable. */
+		tapOpens?: boolean;
 	}
-	let { rows, zoom, today, collapsed, selectedPath, jumpToken, onToggle, onSelect, onOpen }: Props = $props();
+	let {
+		rows,
+		zoom,
+		today,
+		collapsed,
+		selectedPath,
+		jumpToken,
+		onToggle,
+		onSelect,
+		onOpen,
+		compact = false,
+		tapOpens = false,
+	}: Props = $props();
 
-	const LABEL_WIDTH = 300;
+	const LABEL_WIDTH = $derived(compact ? 132 : 300);
+	const BRANCH_INDENT = $derived(compact ? 14 : 26);
+	const tap = (path: string) => (tapOpens ? onOpen(path) : onSelect(path));
 	let scroller = $state<HTMLDivElement | undefined>(undefined);
 
 	const scale = $derived(makeScale(timelineRange(rows.map((r) => r.record), today), zoom));
@@ -54,7 +72,7 @@
 	}
 </script>
 
-<div class="pp-card pp-grid" bind:this={scroller}>
+<div class="pp-card pp-grid" class:is-compact={compact} style:--pp-label-width="{LABEL_WIDTH}px" bind:this={scroller}>
 	<div class="pp-grid-inner" style:width="{LABEL_WIDTH + scale.width}px">
 		<div class="pp-row pp-row-head">
 			<div class="pp-label pp-label-head">任务</div>
@@ -75,10 +93,10 @@
 			<div class="pp-row" class:is-selected={task.path === selectedPath}>
 				<div
 					class="pp-label"
-					style:padding-left="{10 + row.depth * 26}px"
+					style:padding-left="{(compact ? 8 : 10) + row.depth * BRANCH_INDENT}px"
 					role="button"
 					tabindex="0"
-					onclick={() => onSelect(task.path)}
+					onclick={() => tap(task.path)}
 					ondblclick={() => onOpen(task.path)}
 					onkeydown={(e) => e.key === 'Enter' && onOpen(task.path)}
 				>
@@ -116,7 +134,7 @@
 							style:left="{left}px"
 							style:width="{width}px"
 							aria-label="{task.title}，{task.progress}%"
-							onclick={() => onSelect(task.path)}
+							onclick={() => tap(task.path)}
 							ondblclick={() => onOpen(task.path)}
 						></button>
 						{#each log as entry, i (i)}
@@ -124,10 +142,12 @@
 								<span class="pp-dot" style:left="{scale.x(entry.date) + scale.dayWidth / 2 - 6}px" title="{entry.date} {entry.note}"></span>
 							{/if}
 						{/each}
-						<span class="pp-bar-note" style:left="{left + width + 12}px">
-							{log[0]?.note ?? ''}
-							{#if row.depth === 0 && task.due}<span class="pp-bar-due">　截止 {shortDate(task.due)}</span>{/if}
-						</span>
+						{#if !compact}
+							<span class="pp-bar-note" style:left="{left + width + 12}px">
+								{log[0]?.note ?? ''}
+								{#if row.depth === 0 && task.due}<span class="pp-bar-due">　截止 {shortDate(task.due)}</span>{/if}
+							</span>
+						{/if}
 					{/if}
 				</div>
 			</div>
@@ -143,5 +163,5 @@
 	<span><i class="pp-swatch is-todo"></i>未开始</span>
 	<span><i class="pp-legend-dot"></i>进度记录</span>
 	<span><i class="pp-legend-today"></i>今天</span>
-	<span class="pp-legend-hint">单击选中，双击打开详情</span>
+	<span class="pp-legend-hint">{tapOpens ? '点任务打开详情' : '单击选中，双击打开详情'}</span>
 </div>

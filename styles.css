@@ -705,21 +705,6 @@
 	border: 1.5px dashed var(--text-muted);
 }
 
-/* ---------- narrow panes ---------- */
-@media (max-width: 700px) {
-	.pp-app {
-		padding: 16px;
-	}
-
-	.pp-view {
-		--pp-label-width: 180px;
-	}
-
-	.pp-legend-hint {
-		margin-left: 0;
-	}
-}
-
 /* ---------- buttons for editing ---------- */
 .pp-btn-primary,
 .pp-view button.pp-btn-primary {
@@ -885,4 +870,202 @@
 .pp-confirm-message {
 	margin: 0 0 20px;
 	white-space: pre-line;
+}
+
+/* ---------- narrow panes and phones ----------
+ * .is-compact is set by the app when the view is under 600px wide, which
+ * covers phones and narrow side panes on desktop. Layout follows the
+ * phone page of the design.
+ */
+.pp-app.is-compact {
+	padding: 16px 12px 32px;
+	gap: 14px;
+}
+
+.is-compact .pp-head {
+	flex-direction: column;
+	align-items: stretch;
+	gap: 14px;
+}
+
+.is-compact .pp-title {
+	font-size: 28px;
+}
+
+.is-compact .pp-sub {
+	margin-top: 6px;
+}
+
+.is-compact .pp-stats {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 8px;
+}
+
+.is-compact .pp-stat {
+	min-width: 0;
+	padding: 8px 10px;
+	border-radius: 12px;
+}
+
+.is-compact .pp-stat-num {
+	font-size: 24px;
+}
+
+.is-compact .pp-stat-label {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.is-compact .pp-toolbar {
+	gap: 8px;
+}
+
+.is-compact .pp-toolbar > .pp-spacer {
+	display: none;
+}
+
+/* New task first and wide, next to the zoom switch, as in the design. */
+.is-compact .pp-toolbar > .pp-btn-primary {
+	order: -2;
+	flex: 1 1 140px;
+	min-height: 44px;
+	font-size: 15px;
+}
+
+.is-compact .pp-toolbar > .pp-segmented {
+	order: -1;
+}
+
+.is-compact .pp-toolbar > .pp-field {
+	flex: 1 1 160px;
+}
+
+.is-compact .pp-toolbar > .pp-field select {
+	flex: 1;
+	min-width: 0;
+}
+
+.pp-grid.is-compact {
+	--pp-row-height: 48px;
+	border-radius: 14px;
+}
+
+.pp-grid.is-compact .pp-row-head {
+	height: 44px;
+}
+
+.pp-grid.is-compact .pp-label {
+	gap: 4px;
+	padding-right: 8px;
+}
+
+.pp-grid.is-compact .pp-toggle,
+.pp-grid.is-compact .pp-branch-mark {
+	width: 20px;
+}
+
+.pp-grid.is-compact .pp-toggle {
+	height: 20px;
+}
+
+.pp-grid.is-compact .pp-task-title {
+	font-size: var(--font-ui-small);
+}
+
+.pp-grid.is-compact .pp-bar {
+	top: 18px;
+	height: 12px;
+}
+
+.pp-grid.is-compact .pp-bar.is-root {
+	top: 16px;
+	height: 16px;
+}
+
+.pp-grid.is-compact .pp-dot {
+	top: 18px;
+}
+
+.is-compact .pp-legend {
+	gap: 4px 12px;
+}
+
+.is-compact .pp-legend-hint {
+	margin-left: 0;
+}
+
+.is-compact .pp-selected {
+	padding: 20px;
+}
+
+.is-compact .pp-recent {
+	flex-basis: 100%;
+	padding: 16px;
+}
+
+.is-compact .pp-recent li,
+.is-compact .pp-log li {
+	grid-template-columns: 88px minmax(0, 1fr);
+	gap: 12px;
+}
+
+.is-compact .pp-recent li > :first-child,
+.is-compact .pp-log li > :first-child {
+	white-space: nowrap;
+	font-size: var(--font-ui-small);
+}
+
+.is-compact .pp-detail {
+	gap: 24px;
+	padding: 20px 16px;
+}
+
+.is-compact .pp-detail-main,
+.is-compact .pp-detail-side {
+	flex-basis: 100%;
+}
+
+.is-compact .pp-detail .pp-title {
+	font-size: 26px;
+}
+
+.is-compact .pp-progress-num {
+	font-size: 44px;
+}
+
+.pp-app.is-compact .pp-modal-backdrop {
+	align-items: flex-end;
+	padding: 0;
+}
+
+.pp-app.is-compact .pp-modal {
+	width: 100%;
+	max-height: 92%;
+	overflow-y: auto;
+	padding: 20px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+	border-radius: var(--pp-radius-l) var(--pp-radius-l) 0 0;
+}
+
+/* Touch screens: larger targets, and 16px inputs so iOS does not zoom in. */
+@media (pointer: coarse) {
+	.pp-view .pp-btn,
+	.pp-view .pp-btn-inverse,
+	.pp-segmented button {
+		min-height: 44px;
+	}
+
+	.pp-form-field input[type='text'],
+	.pp-form-field input[type='date'],
+	.pp-form-field input[type='number'],
+	.pp-form-field select,
+	.pp-form-field textarea {
+		font-size: 16px;
+	}
+
+	.pp-toggle {
+		min-width: 28px;
+		min-height: 28px;
+	}
 }
