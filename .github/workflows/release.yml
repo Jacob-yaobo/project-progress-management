@@ -4,6 +4,9 @@ on:
     push:
         tags:
             - '*'
+    # Lets you release from the Actions tab without pushing a tag:
+    # the tag is taken from manifest.json and created on the current commit.
+    workflow_dispatch:
 
 jobs:
     build:
@@ -33,8 +36,13 @@ jobs:
               env:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               run: |
-                  tag="${GITHUB_REF#refs/tags/}"
+                  if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+                    tag="$GITHUB_REF_NAME"
+                  else
+                    tag="$(node -p "require('./manifest.json').version")"
+                  fi
 
                   gh release create "$tag" \
                     --title="$tag" \
+                    --target="$GITHUB_SHA" \
                     main.js manifest.json ${{ steps.styles.outputs.exists == 'true' && 'styles.css' || '' }}

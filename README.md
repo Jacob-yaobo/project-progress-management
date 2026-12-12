@@ -56,4 +56,6 @@ npm version patch          # 例如 0.0.1 -> 0.0.2，会自动打 tag
 git push --follow-tags
 ```
 
+也可以不打 tag：在 GitHub 的 Actions 页面选 “Release Obsidian plugin”，点 “Run workflow”。它会按 `manifest.json` 里的版本号创建 tag 和 Release。
+
 协作流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。
