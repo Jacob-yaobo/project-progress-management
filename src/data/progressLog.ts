@@ -1,0 +1,130 @@
+/**
+ * Parsing and writing of the progress log in a task note's body.
+ * Pure functions with no Obsidian dependency, so they can be unit tested.
+ * The format is specified in docs/data-format.md, section 3.
+ */
+import { TASK_STATUSES, type TaskStatus } from './types';
+
+export const PROGRESS_HEADING = '## 进度记录';
+const CANONICAL_SEPARATOR = ' · ';
+
+export interface ProgressEntry {
+	/** YYYY-MM-DD */
+	date: string;
+	status?: TaskStatus;
+	/** 0–100 */
+	progress?: number;
+	note: string;
+}
+
+export interface ProgressLog {
+	/** Newest first, in the order they appear in the note. */
+	entries: ProgressEntry[];
+	/** Lines in the section that could not be parsed. They are kept as they are. */
+	unparsed: string[];
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const PERCENT_RE = /^(\d{1,3})\s*%$/;
+const HEADING_RE = /^##\s+进度记录\s*$/;
+/** A heading of level 1 or 2 ends the progress section. */
+const SECTION_END_RE = /^#{1,2}\s/;
+
+function isStatus(value: string): value is TaskStatus {
+	return (TASK_STATUSES as readonly string[]).includes(value);
+}
+
+/** Parses one list line such as `- 2026-12-08 · 进行中 · 62% · 说明`. Returns null if it is not an entry. */
+export function parseEntryLine(line: string): ProgressEntry | null {
+	const item = /^\s*[-*+]\s+(.*)$/.exec(line);
+	if (!item?.[1]) return null;
+	const text = item[1].trim();
+
+	const separator = text.includes(' · ') ? '·' : text.includes('|') ? '|' : text.includes(' - ') ? ' - ' : null;
+	const fields = separator ? text.split(separator).map((f) => f.trim()) : [text];
+
+	const date = fields.shift() ?? '';
+	if (!DATE_RE.test(date)) return null;
+
+	const entry: ProgressEntry = { date, note: '' };
+	// Status and percentage are optional and come before the note, in that order.
+	if (fields[0] !== undefined && isStatus(fields[0])) {
+		entry.status = fields.shift() as TaskStatus;
+	}
+	const percent = fields[0] !== undefined ? PERCENT_RE.exec(fields[0]) : null;
+	if (percent?.[1] !== undefined) {
+		const value = Number(percent[1]);
+		if (value <= 100) {
+			entry.progress = value;
+			fields.shift();
+		}
+	}
+	entry.note = fields.join(separator === '·' ? CANONICAL_SEPARATOR : (separator ?? ' ')).trim();
+	return entry;
+}
+
+/** Returns [start, end) line indexes of the section body (after the heading), or null if there is no heading. */
+function findSection(lines: string[]): { heading: number; end: number } | null {
+	const heading = lines.findIndex((l) => HEADING_RE.test(l));
+	if (heading === -1) return null;
+	let end = heading + 1;
+	while (end < lines.length && !SECTION_END_RE.test(lines[end] ?? '')) end++;
+	return { heading, end };
+}
+
+/** Splits off YAML frontmatter so it is never touched. */
+function splitFrontmatter(note: string): [string, string] {
+	const match = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/.exec(note);
+	return match ? [match[0], note.slice(match[0].length)] : ['', note];
+}
+
+export function parseProgressLog(note: string): ProgressLog {
+	const [, body] = splitFrontmatter(note);
+	const lines = body.split(/\r?\n/);
+	const section = findSection(lines);
+	const log: ProgressLog = { entries: [], unparsed: [] };
+	if (!section) return log;
+
+	for (const line of lines.slice(section.heading + 1, section.end)) {
+		if (line.trim() === '') continue;
+		const entry = parseEntryLine(line);
+		if (entry) log.entries.push(entry);
+		else log.unparsed.push(line);
+	}
+	return log;
+}
+
+export function formatEntry(entry: ProgressEntry): string {
+	const fields = [entry.date];
+	if (entry.status) fields.push(entry.status);
+	if (entry.progress !== undefined) fields.push(`${Math.round(entry.progress)}%`);
+	if (entry.note.trim()) fields.push(entry.note.trim().replace(/\r?\n/g, ' '));
+	return `- ${fields.join(CANONICAL_SEPARATOR)}`;
+}
+
+/**
+ * Returns the note with a new entry at the top of the progress section.
+ * Creates the section at the end of the note if it does not exist.
+ */
+export function insertProgressEntry(note: string, entry: ProgressEntry): string {
+	const [frontmatter, body] = splitFrontmatter(note);
+	const eol = body.includes('\r\n') ? '\r\n' : '\n';
+	const lines = body.split(/\r?\n/);
+	const line = formatEntry(entry);
+	const section = findSection(lines);
+
+	if (!section) {
+		const trimmed = body.replace(/\s+$/, '');
+		const prefix = trimmed ? `${trimmed}${eol}${eol}` : '';
+		return `${frontmatter}${prefix}${PROGRESS_HEADING}${eol}${eol}${line}${eol}`;
+	}
+
+	// Insert after the heading and any blank lines that follow it.
+	let at = section.heading + 1;
+	while (at < section.end && (lines[at] ?? '').trim() === '') at++;
+	const toInsert = at === section.heading + 1 ? ['', line] : [line];
+	// Keep a blank line before the next heading when the section was empty.
+	if (SECTION_END_RE.test(lines[at] ?? '')) toInsert.push('');
+	lines.splice(at, 0, ...toInsert);
+	return frontmatter + lines.join(eol);
+}
