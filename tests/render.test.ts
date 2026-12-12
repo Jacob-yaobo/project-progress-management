@@ -5,6 +5,7 @@ import type { TaskRecord } from '../src/data/types';
 import SelectedPanel from '../src/ui/SelectedPanel.svelte';
 import TaskDetail from '../src/ui/TaskDetail.svelte';
 import TimelineGrid from '../src/ui/TimelineGrid.svelte';
+import { taskSpans } from '../src/ui/timeline/scale';
 
 // Two entries with the same date and note: this used to crash the view
 // because the lists were keyed by date + note.
@@ -65,6 +66,7 @@ describe('lists with duplicate progress entries', () => {
 	it('TimelineGrid draws a dot for every entry', () => {
 		const { target, destroy } = render(TimelineGrid, {
 			rows: [{ record, depth: 0, childCount: 0 }],
+			spans: taskSpans([record], '2026-12-12'),
 			zoom: 'day' as const,
 			today: '2026-12-12',
 			collapsed: new Set<string>(),
@@ -94,6 +96,10 @@ describe('orphan branches and cancelled tasks', () => {
 	function grid(rows: { record: TaskRecord; depth: number; childCount: number; missingParent?: string }[]) {
 		return render(TimelineGrid, {
 			rows,
+			spans: taskSpans(
+				rows.map((r) => r.record),
+				'2026-12-12',
+			),
 			zoom: 'day' as const,
 			today: '2026-12-12',
 			collapsed: new Set<string>(),

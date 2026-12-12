@@ -24,7 +24,24 @@ export interface Filters {
 }
 
 export const ALL_PROJECTS = '';
+/** Filter value prefixes: one top-level task and its branches, or a project tag. */
+export const TASK_FILTER = 't:';
+export const TAG_FILTER = 'p:';
+
+/** The project tag a filter value selects, if it is a tag filter (a bare name counts as one). */
+export function filterTag(filter: string): string | undefined {
+	if (filter === ALL_PROJECTS || filter.startsWith(TASK_FILTER)) return undefined;
+	return filter.startsWith(TAG_FILTER) ? filter.slice(TAG_FILTER.length) : filter;
+}
 const MAX_DEPTH = 2;
+
+/** Tasks with no parent task shown, for the "一级任务" filter, sorted like the timeline. */
+export function topLevelTasks(records: TaskRecord[]): TaskRecord[] {
+	const paths = new Set(records.map((r) => r.task.path));
+	return records
+		.filter((r) => !(r.task.parent && r.task.parent !== r.task.path && paths.has(r.task.parent)))
+		.sort((a, b) => a.task.start.localeCompare(b.task.start) || a.task.title.localeCompare(b.task.title, 'zh'));
+}
 
 /** Projects in the order they first appear, sorted by name. */
 export function projectsOf(records: TaskRecord[]): string[] {
@@ -37,9 +54,13 @@ export function projectsOf(records: TaskRecord[]): string[] {
  * at the top level. Collapsed tasks hide their branches.
  */
 export function buildRows(records: TaskRecord[], filters: Filters, collapsed: ReadonlySet<string>): Row[] {
+	const tag = filterTag(filters.project);
+	const root = filters.project.startsWith(TASK_FILTER) ? filters.project.slice(TASK_FILTER.length) : undefined;
+	const inTree = root !== undefined ? descendantsOf(records, root).add(root) : undefined;
 	const visible = records.filter(
 		(r) =>
-			(filters.project === ALL_PROJECTS || r.task.project === filters.project) &&
+			(tag === undefined || r.task.project === tag) &&
+			(inTree === undefined || inTree.has(r.task.path)) &&
 			!(filters.hideFinished && FINISHED_STATUSES.includes(r.task.status)),
 	);
 	const paths = new Set(visible.map((r) => r.task.path));

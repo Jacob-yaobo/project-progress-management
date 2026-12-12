@@ -7,14 +7,17 @@
 		confirmLabel: string;
 		onConfirm: () => Promise<void>;
 		onCancel: () => void;
+		/** A second, less destructive choice, e.g. "只删这一个". */
+		altLabel?: string;
+		onAlt?: () => Promise<void>;
 	}
-	let { title, message, confirmLabel, onConfirm, onCancel }: Props = $props();
+	let { title, message, confirmLabel, onConfirm, onCancel, altLabel, onAlt }: Props = $props();
 	let busy = $state(false);
 
-	async function confirm() {
+	async function confirm(run: () => Promise<void> = onConfirm) {
 		busy = true;
 		try {
-			await onConfirm();
+			await run();
 		} catch {
 			busy = false; // the view already showed what went wrong
 		}
@@ -24,7 +27,10 @@
 <Modal {title} onClose={onCancel}>
 	<p class="pp-confirm-message">{message}</p>
 	<div class="pp-form-actions">
-		<button class="pp-btn pp-btn-danger" disabled={busy} onclick={confirm}>{confirmLabel}</button>
+		<button class="pp-btn pp-btn-danger" disabled={busy} onclick={() => confirm()}>{confirmLabel}</button>
+		{#if altLabel && onAlt}
+			<button class="pp-btn pp-btn-danger-text" disabled={busy} onclick={() => confirm(onAlt)}>{altLabel}</button>
+		{/if}
 		<button class="pp-btn" onclick={onCancel}>取消</button>
 	</div>
 </Modal>
