@@ -26,6 +26,8 @@ BRAT 会自动检查更新，有新版本时会提示。
 
 插件不联网，也不收集任何使用数据。它只读写你在设置里指定的任务文件夹（默认 `Projects/tasks/`）里的笔记；改任务名时，Obsidian 会按你的“自动更新内部链接”设置更新其他笔记里指向它的链接；删除任务时按 Obsidian 的回收站设置处理。
 
+第一次用请看 [上手指南](docs/getting-started.md)。想先看效果，可以在 [Releases](https://github.com/Jacob-yaobo/project-progress-management/releases/latest) 下载示例库 `example-vault.zip`。
+
 任务笔记默认放在 `Projects/tasks/`，可以在插件设置里修改。笔记格式见 [docs/data-format.md](docs/data-format.md)。
 
 ## 开发
@@ -61,7 +63,8 @@ src/
   ui/timeline/       时间线的日期、刻度和行排序（纯函数，有单元测试）
 tests/               单元测试
 docs/data-format.md  数据格式说明，设计和代码共同的依据
-test-vault/          带示例任务的测试库
+test-vault/          开发用的测试库
+example-vault/       给新用户的示例库，发版时打包成 example-vault.zip
 ```
 
 ## 发布
