@@ -9,8 +9,10 @@ export const PROGRESS_HEADING = '## 进度记录';
 const CANONICAL_SEPARATOR = ' · ';
 
 export interface ProgressEntry {
-	/** YYYY-MM-DD */
+	/** YYYY-MM-DD; the start when the entry covers a period. */
 	date: string;
+	/** Last day of the period the entry covers, YYYY-MM-DD, if more than one day. */
+	end?: string;
 	status?: TaskStatus;
 	/** 0–100 */
 	progress?: number;
@@ -25,6 +27,8 @@ export interface ProgressLog {
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** `2026-12-08~2026-12-10`, also with → or – and spaces around. */
+const RANGE_RE = /^(\d{4}-\d{2}-\d{2})\s*(?:~|→|–|至)\s*(\d{4}-\d{2}-\d{2})$/;
 const PERCENT_RE = /^(\d{1,3})\s*%$/;
 const HEADING_RE = /^##\s+进度记录\s*$/;
 /** A heading of level 1 or 2 ends the progress section. */
@@ -43,10 +47,13 @@ export function parseEntryLine(line: string): ProgressEntry | null {
 	const separator = text.includes(' · ') ? '·' : text.includes('|') ? '|' : text.includes(' - ') ? ' - ' : null;
 	const fields = separator ? text.split(separator).map((f) => f.trim()) : [text];
 
-	const date = fields.shift() ?? '';
+	const first = fields.shift() ?? '';
+	const range = RANGE_RE.exec(first);
+	const date = range?.[1] ?? first;
 	if (!DATE_RE.test(date)) return null;
 
 	const entry: ProgressEntry = { date, note: '' };
+	if (range?.[2] && range[2] > date) entry.end = range[2];
 	// Status and percentage are optional and come before the note, in that order.
 	if (fields[0] !== undefined && isStatus(fields[0])) {
 		entry.status = fields.shift() as TaskStatus;
@@ -95,7 +102,7 @@ export function parseProgressLog(note: string): ProgressLog {
 }
 
 export function formatEntry(entry: ProgressEntry): string {
-	const fields = [entry.date];
+	const fields = [entry.end && entry.end > entry.date ? `${entry.date}~${entry.end}` : entry.date];
 	if (entry.status) fields.push(entry.status);
 	if (entry.progress !== undefined) fields.push(`${Math.round(entry.progress)}%`);
 	if (entry.note.trim()) fields.push(entry.note.trim().replace(/\r?\n/g, ' '));
@@ -191,6 +198,7 @@ export function replaceDescription(note: string, description: string): string {
  */
 export function latestEntry(entries: ProgressEntry[]): ProgressEntry | undefined {
 	let best: ProgressEntry | undefined;
-	for (const e of entries) if (!best || e.date > best.date) best = e;
+	const last = (e: ProgressEntry) => (e.end && e.end > e.date ? e.end : e.date);
+	for (const e of entries) if (!best || last(e) > last(best)) best = e;
 	return best;
 }

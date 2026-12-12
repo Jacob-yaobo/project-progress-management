@@ -2,6 +2,7 @@
 	import { shortDate } from './timeline/dates';
 	import { makeScale, timelineRange, type Zoom } from './timeline/scale';
 	import type { Row } from './timeline/tree';
+	import { PRIORITIES, type Priority } from '../data/types';
 
 	interface Props {
 		rows: Row[];
@@ -20,6 +21,9 @@
 		tapOpens?: boolean;
 		/** Bar span per task path, already widened to cover branches (taskSpans). */
 		spans: ReadonlyMap<string, [string, string]>;
+		/** Moves a task before or after a sibling of the same priority. */
+		onReorder?: (path: string, target: string, after: boolean) => void;
+		onPriority?: (path: string, priority: Priority | null) => void;
 	}
 	let {
 		rows,
@@ -34,9 +38,64 @@
 		compact = false,
 		tapOpens = false,
 		spans,
+		onReorder,
+		onPriority,
 	}: Props = $props();
 
-	const LABEL_WIDTH = $derived(compact ? 132 : 300);
+	const LABEL_WIDTH = $derived(compact ? 132 : 380);
+	/** Grip and priority come first on wide screens, so the tree indents after them. */
+	const LEAD = $derived(compact ? 8 : 88);
+
+	// ----- drag to reorder -----
+	/** Siblings that can trade places: same parent and same priority. */
+	const groupOf = (row: Row) => `${row.record.task.parent ?? ''}|${row.record.task.priority ?? ''}`;
+	let dragPath = $state<string | undefined>(undefined);
+	let drop = $state<{ path: string; after: boolean } | undefined>(undefined);
+
+	function startDrag(event: PointerEvent, path: string) {
+		if (event.button > 0) return;
+		event.preventDefault();
+		(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+		dragPath = path;
+		drop = undefined;
+	}
+
+	function moveDrag(event: PointerEvent) {
+		if (!dragPath) return;
+		const dragged = rows.find((r) => r.record.task.path === dragPath);
+		const el = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-row]');
+		const target = el ? rows.find((r) => r.record.task.path === el.dataset.row) : undefined;
+		if (!dragged || !target || !el || target === dragged || groupOf(target) !== groupOf(dragged)) {
+			drop = undefined;
+			return;
+		}
+		const box = el.getBoundingClientRect();
+		drop = { path: target.record.task.path, after: event.clientY > box.top + box.height / 2 };
+	}
+
+	function endDrag(commit: boolean) {
+		if (commit && dragPath && drop) onReorder?.(dragPath, drop.path, drop.after);
+		dragPath = undefined;
+		drop = undefined;
+	}
+
+	/** Arrow keys on the grip move the task one place among its visible siblings. */
+	function keyMove(event: KeyboardEvent, row: Row) {
+		if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+		event.preventDefault();
+		const group = rows.filter((r) => groupOf(r) === groupOf(row));
+		const i = group.indexOf(row);
+		const j = event.key === 'ArrowUp' ? i - 1 : i + 1;
+		const other = group[j];
+		if (other) onReorder?.(row.record.task.path, other.record.task.path, event.key === 'ArrowDown');
+	}
+
+	/** Where the note beside a bar starts: after the bar and after any period lines. */
+	function noteX(barEnd: number, log: Row['record']['log']): number {
+		let x = barEnd;
+		for (const e of log) if (e.end) x = Math.max(x, scale.x(e.end) + scale.dayWidth / 2 + 4);
+		return x + 12;
+	}
 	const BRANCH_INDENT = $derived(compact ? 14 : 26);
 	const tap = (path: string) => (tapOpens ? onOpen(path) : onSelect(path));
 	let scroller = $state<HTMLDivElement | undefined>(undefined);
@@ -125,16 +184,54 @@
 			{@const task = row.record.task}
 			{@const log = row.record.log}
 			{@const span = spans.get(task.path)}
-			<div class="pp-row" class:is-selected={task.path === selectedPath}>
+			<div
+				class="pp-row"
+				class:is-selected={task.path === selectedPath}
+				class:is-dragging={task.path === dragPath}
+				class:is-drop-before={drop?.path === task.path && !drop.after}
+				class:is-drop-after={drop?.path === task.path && drop.after}
+				data-row={task.path}
+			>
 				<div
 					class="pp-label"
-					style:padding-left="{(compact ? 8 : 10) + row.depth * BRANCH_INDENT}px"
+					style:padding-left="{LEAD + row.depth * BRANCH_INDENT}px"
 					role="button"
 					tabindex="0"
 					onclick={() => tap(task.path)}
 					ondblclick={() => onOpen(task.path)}
-					onkeydown={(e) => e.key === 'Enter' && onOpen(task.path)}
+					onkeydown={(e) => e.target === e.currentTarget && e.key === 'Enter' && onOpen(task.path)}
 				>
+					{#if !compact}
+						<button
+							class="pp-grip"
+							aria-label="拖动排序：{task.title}（也可以用上下方向键）"
+							title="拖动排序"
+							onclick={(e) => e.stopPropagation()}
+							onpointerdown={(e) => startDrag(e, task.path)}
+							onpointermove={moveDrag}
+							onpointerup={() => endDrag(true)}
+							onpointercancel={() => endDrag(false)}
+							onkeydown={(e) => keyMove(e, row)}>⋮⋮</button
+						>
+						{#if task.status === '已完成'}
+							<span class="pp-prio is-done" role="img" aria-label="已完成" title="已完成">✓</span>
+						{:else}
+							<select
+								class="pp-prio {task.priority ? `is-${PRIORITIES.indexOf(task.priority)}` : ''}"
+								aria-label="优先级：{task.title}"
+								title="优先级"
+								value={task.priority ?? ''}
+								onclick={(e) => e.stopPropagation()}
+								ondblclick={(e) => e.stopPropagation()}
+								onchange={(e) => onPriority?.(task.path, (e.currentTarget.value || null) as Priority | null)}
+							>
+								<option value="">–</option>
+								{#each PRIORITIES as p (p)}
+									<option value={p}>{p}</option>
+								{/each}
+							</select>
+						{/if}
+					{/if}
 					{#if row.childCount}
 						<button
 							class="pp-toggle"
@@ -183,12 +280,18 @@
 							ondblclick={() => onOpen(task.path)}
 						></button>
 						{#each log as entry, i (i)}
+							{#if entry.end && entry.date >= span[0]}
+								{@const a = scale.x(entry.date) + scale.dayWidth / 2}
+								<span class="pp-seg" style:left="{a}px" style:width="{scale.x(entry.end) + scale.dayWidth / 2 - a}px"></span>
+							{/if}
+						{/each}
+						{#each log as entry, i (i)}
 							{#if entry.date >= span[0] && entry.date <= span[1]}
-								<span class="pp-dot" style:left="{scale.x(entry.date) + scale.dayWidth / 2 - 6}px" title="{entry.date} {entry.note}"></span>
+								<span class="pp-dot" style:left="{scale.x(entry.date) + scale.dayWidth / 2 - 6}px" title="{entry.date}{entry.end ? ` → ${entry.end}` : ''} {entry.note}"></span>
 							{/if}
 						{/each}
 						{#if !compact}
-							<span class="pp-bar-note" style:left="{left + width + 12}px">
+							<span class="pp-bar-note" style:left="{noteX(left + width, log)}px">
 								{log[0]?.note ?? ''}
 								{#if row.depth === 0 && task.due}<span class="pp-bar-due">　截止 {shortDate(task.due)}</span>{/if}
 							</span>
@@ -208,6 +311,7 @@
 	<span><i class="pp-swatch is-todo"></i>未开始</span>
 	<span><i class="pp-legend-branch"></i>分支</span>
 	<span><i class="pp-legend-dot"></i>进度记录</span>
+	<span><i class="pp-legend-seg"></i>进度时间段</span>
 	<span><i class="pp-legend-today"></i>今天</span>
 	<span class="pp-legend-hint">{tapOpens ? '点任务打开详情' : '单击选中，双击打开详情'}</span>
 </div>

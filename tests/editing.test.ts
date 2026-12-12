@@ -32,6 +32,8 @@ function fakeActions(): TaskActions & { [K in keyof TaskActions]: ReturnType<typ
 		editProgress: vi.fn(() => Promise.resolve()),
 		deleteProgress: vi.fn(() => Promise.resolve()),
 		deleteTask: vi.fn(() => Promise.resolve()),
+		setPriority: vi.fn(() => Promise.resolve()),
+		reorder: vi.fn(() => Promise.resolve()),
 	};
 }
 
@@ -148,6 +150,8 @@ describe('new task', () => {
 			start: '2026-12-12',
 			due: '2026-12-31',
 			description: '',
+			priority: '',
+			done: '',
 		});
 		expect(target.querySelector('.pp-modal')).toBeNull();
 		destroy();
@@ -320,6 +324,87 @@ describe('timeline drawing', () => {
 		const { target, destroy } = await renderApp(fakeActions());
 		expect(target.querySelectorAll('.pp-connector')).toHaveLength(2);
 		expect(target.querySelector('.pp-today-tag')?.textContent).toBe('今天 12/12');
+		destroy();
+	});
+});
+
+describe('P5: priority, order, finish date, periods', () => {
+	it('sorts siblings by priority, then saved order, then start', () => {
+		const a = rec('A.md', 'A', { start: '2026-12-01' });
+		const b = rec('B.md', 'B', { start: '2026-12-09', priority: '高' });
+		const c = rec('C.md', 'C', { start: '2026-12-05', order: 10 });
+		const d = rec('D.md', 'D', { start: '2026-12-07', order: 0 });
+		const order = buildRows([a, b, c, d], { project: '', hideFinished: false }, new Set()).map((r) => r.record.task.title);
+		expect(order).toEqual(['B', 'D', 'C', 'A']);
+	});
+
+	it('ends a finished bar on its finish date and covers a period entry', () => {
+		const done = rec('A.md', 'A', { start: '2026-12-01', due: '2026-12-20', status: '已完成', done: '2026-12-06' });
+		const period = rec('B.md', 'B', { start: '2026-12-01', due: '2026-12-05' }, [{ date: '2026-12-04', end: '2026-12-15', note: '' }]);
+		const spans = taskSpans([done, period], '2026-12-12');
+		expect(spans.get('A.md')).toEqual(['2026-12-01', '2026-12-06']);
+		expect(spans.get('B.md')).toEqual(['2026-12-01', '2026-12-15']);
+	});
+
+	it('changes priority from the timeline and reorders with the arrow keys', async () => {
+		const actions = fakeActions();
+		const { target, destroy } = await renderApp(actions);
+		const select = target.querySelector<HTMLSelectElement>('.pp-row:not(.pp-row-head) select.pp-prio')!;
+		type(select, '高');
+		await settle();
+		expect(actions.setPriority).toHaveBeenCalledWith('T/父.md', '高');
+
+		const grip = target.querySelector<HTMLButtonElement>('[data-row="T/父.md"] .pp-grip')!;
+		grip.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+		await settle();
+		expect(actions.reorder).toHaveBeenCalledWith(['T/别的.md', 'T/父.md']);
+		destroy();
+	});
+
+	it('draws a period line for an entry with an end date', async () => {
+		const withPeriod = rec('T/段.md', '段', {}, [{ date: '2026-12-02', end: '2026-12-08', note: '跑实验' }]);
+		const target = document.createElement('div');
+		document.body.appendChild(target);
+		const app = mount(App, {
+			target,
+			props: {
+				load: () => Promise.resolve([withPeriod]),
+				subscribe: () => () => {},
+				openNote: () => {},
+				today: () => '2026-12-12',
+				actions: fakeActions(),
+			},
+		});
+		await settle();
+		expect(target.querySelectorAll('.pp-seg')).toHaveLength(1);
+		void unmount(app);
+	});
+
+	it('a finish date in the task form marks the task done', async () => {
+		const actions = fakeActions();
+		const { target, destroy } = await renderApp(actions);
+		button(target, '＋ 新建任务').click();
+		flushSync();
+		const form = target.querySelector<HTMLFormElement>('.pp-modal form')!;
+		type(field(form, '任务名称'), '已经做完的');
+		type(field(form, '完成日期'), '2026-12-14');
+		await submit(form);
+		expect(actions.createTask).toHaveBeenCalledWith(expect.objectContaining({ status: '已完成', done: '2026-12-14' }));
+		destroy();
+	});
+
+	it('records a period and rejects an end before the start', async () => {
+		const actions = fakeActions();
+		const { target, destroy } = await renderApp(actions);
+		target.querySelector<HTMLElement>('[data-row="T/父.md"] .pp-label')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+		flushSync();
+		const form = target.querySelector<HTMLFormElement>('.pp-record form')!;
+		type(field(form, '截止日期'), '2026-12-01');
+		await submit(form);
+		expect(target.querySelector('.pp-record .pp-form-error')?.textContent).toContain('截止日期');
+		type(field(form, '截止日期'), '2026-12-20');
+		await submit(form);
+		expect(actions.recordProgress).toHaveBeenCalledWith('T/父.md', expect.objectContaining({ date: '2026-12-12', end: '2026-12-20' }));
 		destroy();
 	});
 });

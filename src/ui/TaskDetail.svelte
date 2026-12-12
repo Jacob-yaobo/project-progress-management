@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { ProgressEntry } from '../data/progressLog';
-	import type { TaskRecord } from '../data/types';
+	import { PRIORITIES, type TaskRecord } from '../data/types';
 	import ProgressForm from './forms/ProgressForm.svelte';
 	import { shortDate } from './timeline/dates';
 
@@ -43,7 +43,11 @@
 
 	const task = $derived(record.task);
 	const metaLine = $derived(
-		[task.project, task.start ? `${shortDate(task.start)} 开始` : '', task.due ? `截止 ${shortDate(task.due)}` : '']
+		[
+			task.project,
+			task.start ? `${shortDate(task.start)} 开始` : '',
+			task.done ? `${shortDate(task.done)} 完成` : task.due ? `截止 ${shortDate(task.due)}` : '',
+		]
 			.filter(Boolean)
 			.join(' · '),
 	);
@@ -60,6 +64,7 @@
 		<div class="pp-detail-titlebar">
 			<h1 class="pp-title">{task.title}</h1>
 			<span class="pp-pill {dotClass(task.status)}">{task.status}</span>
+			{#if task.priority}<span class="pp-pill is-prio-{PRIORITIES.indexOf(task.priority)}">优先级 {task.priority}</span>{/if}
 		</div>
 		{#if missingParent}
 			<p class="pp-sub pp-warning">⚠ 父任务找不到：笔记里写的 parent 是 [[{missingParent}]]，但没有这个任务笔记。可能被改名、删除或不在任务文件夹里。现在按顶层任务显示。</p>
@@ -86,7 +91,7 @@
 			<h3>记录一次进度</h3>
 			{#key `${task.path}|${record.log.length}|${task.status}|${task.progress}`}
 				<ProgressForm
-					initial={{ date: today, status: task.status, progress: task.progress, note: '' }}
+					initial={{ date: today, status: task.status === '未开始' ? '进行中' : task.status, progress: task.progress, note: '' }}
 					submitLabel="记录进度"
 					autofocus={focusProgress}
 					onSubmit={onRecord}
@@ -104,7 +109,7 @@
 				<ul class="pp-log">
 					{#each record.log as entry, i (i)}
 						<li>
-							<span class="pp-muted">{entry.date}</span>
+							<span class="pp-muted">{entry.date}{#if entry.end}<br />→ {entry.end}{/if}</span>
 							<span>
 								{entry.note}
 								{#if entry.status || entry.progress !== undefined}

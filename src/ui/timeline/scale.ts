@@ -29,7 +29,7 @@ export interface Scale {
 export function timelineRange(records: TaskRecord[], today: string): [number, number] {
 	const days = [toDay(today)];
 	for (const { task, log } of records) {
-		for (const d of [task.start, task.due, ...log.map((e) => e.date)]) {
+		for (const d of [task.start, task.due, task.done, ...log.flatMap((e) => [e.date, e.end])]) {
 			if (isDate(d)) days.push(toDay(d));
 		}
 	}
@@ -79,11 +79,14 @@ const maxDate = (a: string, b: string | undefined) => (b && b > a ? b : a);
 export function taskSpans(records: TaskRecord[], today: string): Map<string, [string, string]> {
 	const own = new Map<string, [string, string]>();
 	for (const { task, log } of records) {
-		const span = barSpan(task, log[0]?.date, today);
+		const lastDays = log.map((e) => (e.end && e.end > e.date ? e.end : e.date)).filter(isDate);
+		const lastLog = lastDays.reduce<string | undefined>((a, b) => (a && a > b ? a : b), undefined);
+		const span = barSpan(task, lastLog, today);
 		if (!span) continue;
 		const firstLog = log.map((e) => e.date).filter(isDate).reduce<string | undefined>((a, b) => (a && a < b ? a : b), undefined);
-		const lastLog = log.map((e) => e.date).filter(isDate).reduce<string | undefined>((a, b) => (a && a > b ? a : b), undefined);
-		own.set(task.path, [minDate(span[0], firstLog), maxDate(span[1], lastLog)]);
+		// A finished task ends on its finish date; anything else covers its whole log.
+		const end = task.done && isDate(task.done) ? maxDate(span[0], task.done) : maxDate(span[1], lastLog);
+		own.set(task.path, [minDate(span[0], firstLog), end]);
 	}
 	const children = new Map<string, string[]>();
 	for (const { task } of records) {
