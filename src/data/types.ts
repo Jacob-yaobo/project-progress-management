@@ -14,3 +14,14 @@ export interface Task {
 	due?: string;
 	progress: number;
 }
+
+/** A task together with what the plugin reads from the note body. */
+export interface TaskRecord {
+	task: Task;
+	description: string;
+	/** Newest first. */
+	log: import('./progressLog').ProgressEntry[];
+}
+
+/** Statuses that count as finished: hidden by "hide completed". */
+export const FINISHED_STATUSES: readonly TaskStatus[] = ['已完成', '已取消'];

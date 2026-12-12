@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import { extractDescription } from '../src/data/progressLog';
+import type { Task, TaskRecord } from '../src/data/types';
+import { addDays, shortDate, toDay, weekday } from '../src/ui/timeline/dates';
+import { barSpan, makeScale, timelineRange } from '../src/ui/timeline/scale';
+import { ALL_PROJECTS, buildRows, projectsOf } from '../src/ui/timeline/tree';
+
+function rec(path: string, opts: Partial<Task> = {}, logDates: string[] = []): TaskRecord {
+	return {
+		task: { path, title: path, project: 'P', status: '进行中', start: '2026-12-01', progress: 0, ...opts },
+		description: '',
+		log: logDates.map((date) => ({ date, note: '' })),
+	};
+}
+
+describe('dates', () => {
+	it('does day math without time zone drift', () => {
+		expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+		expect(toDay('2026-12-02') - toDay('2026-12-01')).toBe(1);
+		expect(weekday(toDay('2026-12-07'))).toBe(0); // Monday
+		expect(shortDate('2026-12-08')).toBe('12月8日');
+	});
+});
+
+describe('scale', () => {
+	it('covers all tasks and today with padding', () => {
+		const range = timelineRange([rec('a', { start: '2026-12-01', due: '2026-12-10' }, ['2026-12-20'])], '2026-11-25');
+		expect(range).toEqual([toDay('2026-11-22'), toDay('2027-01-03')]);
+	});
+
+	it('places dates and month labels', () => {
+		const scale = makeScale([toDay('2026-11-29'), toDay('2026-12-05')], 'day');
+		expect(scale.x('2026-12-01')).toBe(40);
+		expect(scale.width).toBe(140);
+		expect(scale.ticks[0]?.month).toBe('2026年11月');
+		expect(scale.ticks.find((t) => t.label === '1')?.month).toBe('12月');
+	});
+
+	it('labels Mondays in week view and months only in month view', () => {
+		const week = makeScale([toDay('2026-12-01'), toDay('2026-12-31')], 'week');
+		expect(week.ticks.filter((t) => t.label).map((t) => t.label)).toEqual(['1', '7', '14', '21', '28']);
+		const month = makeScale([toDay('2026-11-15'), toDay('2027-02-10')], 'month');
+		expect(month.ticks.map((t) => t.month)).toEqual(['2026年11月', '12月', '2027年1月', '2月']);
+	});
+});
+
+describe('barSpan', () => {
+	it('runs to the due date, else to today while open', () => {
+		expect(barSpan(rec('a', { due: '2026-12-18' }).task, undefined, '2026-12-12')).toEqual(['2026-12-01', '2026-12-18']);
+		expect(barSpan(rec('a').task, '2026-12-05', '2026-12-12')).toEqual(['2026-12-01', '2026-12-12']);
+		expect(barSpan(rec('a', { status: '已完成' }).task, '2026-12-05', '2026-12-12')).toEqual(['2026-12-01', '2026-12-05']);
+		expect(barSpan(rec('a', { start: '' }).task, undefined, '2026-12-12')).toBeNull();
+	});
+});
+
+describe('buildRows', () => {
+	const records = [
+		rec('parent', { start: '2026-12-03' }),
+		rec('child-b', { parent: 'parent', start: '2026-12-05' }),
+		rec('child-a', { parent: 'parent', start: '2026-12-04', status: '已完成' }),
+		rec('other', { start: '2026-12-01', project: 'Q' }),
+	];
+	const all = { project: ALL_PROJECTS, hideFinished: false };
+
+	it('orders roots by start with branches under their parent', () => {
+		expect(buildRows(records, all, new Set()).map((r) => [r.record.task.path, r.depth])).toEqual([
+			['other', 0],
+			['parent', 0],
+			['child-a', 1],
+			['child-b', 1],
+		]);
+	});
+
+	it('filters by project, hides finished and collapses', () => {
+		expect(buildRows(records, { project: 'Q', hideFinished: false }, new Set()).map((r) => r.record.task.path)).toEqual(['other']);
+		expect(buildRows(records, { ...all, hideFinished: true }, new Set()).map((r) => r.record.task.path)).toEqual([
+			'other',
+			'parent',
+			'child-b',
+		]);
+		const rows = buildRows(records, all, new Set(['parent']));
+		expect(rows.map((r) => r.record.task.path)).toEqual(['other', 'parent']);
+		expect(rows[1]?.childCount).toBe(2);
+	});
+
+	it('shows a branch at the top level when its parent is hidden, and survives cycles', () => {
+		const hidden = [rec('p', { status: '已完成' }), rec('c', { parent: 'p' })];
+		expect(buildRows(hidden, { ...all, hideFinished: true }, new Set()).map((r) => [r.record.task.path, r.depth])).toEqual([['c', 0]]);
+		const cycle = [rec('x', { parent: 'y' }), rec('y', { parent: 'x' })];
+		expect(buildRows(cycle, all, new Set())).toHaveLength(2);
+	});
+
+	it('lists projects', () => {
+		expect(projectsOf(records)).toEqual(['P', 'Q']);
+	});
+});
+
+describe('extractDescription', () => {
+	it('returns the text before the progress section', () => {
+		expect(extractDescription('---\ntype: task\n---\n说明文字\n\n## 进度记录\n\n- 2026-12-01 · x\n')).toBe('说明文字');
+		expect(extractDescription('---\ntype: task\n---\n')).toBe('');
+	});
+});

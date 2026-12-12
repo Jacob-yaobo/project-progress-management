@@ -2,7 +2,7 @@
 
 在 Obsidian 里用时间线管理项目进度的插件。每个任务就是 vault 里的一篇 Markdown 笔记，不开插件也能直接阅读和编辑。
 
-> 当前状态：P1 数据层。插件能打开一个“Project timeline”视图，列出任务文件夹里的任务；读写任务笔记的数据层已完成。时间线、编辑界面和手机布局在后续阶段完成。
+> 当前状态：0.1.0，只读时间线。可以按日、周、月查看任务时间线，按项目筛选，查看任务详情和进度记录。编辑界面和手机布局在后续版本加入；在那之前可以直接修改笔记。
 
 ## 安装（测试版，通过 BRAT）
 
@@ -10,7 +10,7 @@
 2. 打开 BRAT 设置，点“Add Beta plugin”，填入本仓库地址 `Jacob-yaobo/project-progress-management`。
    仓库是私有的：需要在 BRAT 设置里填一个 GitHub token。用 fine-grained token，仓库选本仓库，权限里把 **Contents** 设为 Read-only；没开这一项，BRAT 会报 404。
 3. 在“第三方插件”里启用 **Project Progress**。
-4. 点左侧栏的甘特图图标，或用命令面板运行“Project Progress: Open project timeline”。
+4. 点左侧栏的甘特图图标，或用命令面板运行“Project Progress: 打开项目时间线”。
 
 任务笔记默认放在 `Projects/tasks/`，可以在插件设置里修改。笔记格式见 [docs/data-format.md](docs/data-format.md)。
 
@@ -44,6 +44,7 @@ src/
   data/              读写 vault 里的任务笔记（taskStore）、进度记录解析（progressLog）
   views/             Obsidian 视图（ItemView），挂载 Svelte 组件
   ui/                Svelte 界面组件，对应设计稿的各个页面
+  ui/timeline/       时间线的日期、刻度和行排序（纯函数，有单元测试）
 tests/               单元测试
 docs/data-format.md  数据格式说明，设计和代码共同的依据
 test-vault/          带示例任务的测试库

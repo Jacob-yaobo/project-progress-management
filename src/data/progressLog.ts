@@ -128,3 +128,11 @@ export function insertProgressEntry(note: string, entry: ProgressEntry): string 
 	lines.splice(at, 0, ...toInsert);
 	return frontmatter + lines.join(eol);
 }
+
+/** The free text of a note: body before the progress section, without frontmatter. */
+export function extractDescription(note: string): string {
+	const [, body] = splitFrontmatter(note);
+	const lines = body.split(/\r?\n/);
+	const section = findSection(lines);
+	return (section ? lines.slice(0, section.heading) : lines).join('\n').trim();
+}
