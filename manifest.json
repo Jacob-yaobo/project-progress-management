@@ -1,0 +1,9 @@
+{
+	"id": "project-progress",
+	"name": "Project Progress",
+	"version": "0.0.1",
+	"minAppVersion": "1.5.0",
+	"description": "Plan projects on a timeline. Each task is a Markdown note in your vault.",
+	"author": "Jacob",
+	"isDesktopOnly": false
+}
