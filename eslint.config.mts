@@ -13,6 +13,8 @@ export default defineConfig(
 		'package.json',
 		'package-lock.json',
 		'tsconfig.json',
+		'scripts',
+		'test-vault',
 	]),
 	{
 		languageOptions: {
