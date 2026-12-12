@@ -1,0 +1,49 @@
+/*
+ * Project Progress styles.
+ * Colours come from Obsidian's theme variables so the plugin follows the
+ * user's theme and dark mode. The MedUni Wien palette is used only as an
+ * accent, through --pp-accent.
+ */
+.pp-timeline {
+	--pp-accent: var(--interactive-accent);
+	padding: var(--size-4-4);
+	color: var(--text-normal);
+}
+
+.pp-header {
+	display: flex;
+	align-items: baseline;
+	gap: var(--size-4-2);
+}
+
+.pp-header h2 {
+	margin: 0;
+}
+
+.pp-count,
+.pp-meta,
+.pp-empty {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.pp-list {
+	list-style: none;
+	padding: 0;
+}
+
+.pp-list li {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--size-4-2);
+	padding: var(--size-4-2) var(--size-4-3);
+	border-left: 3px solid var(--pp-accent);
+	background: var(--background-secondary);
+	border-radius: var(--radius-s);
+	margin-bottom: var(--size-4-2);
+}
+
+.pp-list li.pp-branch {
+	margin-left: var(--size-4-6);
+	border-left-color: var(--background-modifier-border);
+}
