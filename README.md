@@ -80,6 +80,11 @@ git push --follow-tags
 
 协作流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
+## 贡献者
+
+- [Jacob-yaobo](https://github.com/Jacob-yaobo)：作者
+- [zhangjueyazhang](https://github.com/zhangjueyazhang)：界面设计
+
 ## 许可证
 
 [MIT](LICENSE)
