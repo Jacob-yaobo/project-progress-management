@@ -15,6 +15,16 @@ const record: TaskRecord = {
 	log: [duplicate, { ...duplicate }, { date: '2026-12-10', note: '' }, { date: '2026-12-10', note: '' }],
 };
 
+const detailCallbacks = {
+	today: '2026-12-12',
+	onEdit: () => {},
+	onAddBranch: () => {},
+	onDelete: () => {},
+	onRecord: () => Promise.resolve(),
+	onEditEntry: () => {},
+	onDeleteEntry: () => {},
+};
+
 function render<P extends Record<string, unknown>>(component: Component<P>, props: P) {
 	const target = document.createElement('div');
 	document.body.appendChild(target);
@@ -33,6 +43,7 @@ describe('lists with duplicate progress entries', () => {
 			onBack: () => {},
 			onOpen: () => {},
 			openNote: () => {},
+			...detailCallbacks,
 		});
 		expect(target.querySelectorAll('.pp-log li')).toHaveLength(4);
 		destroy();
@@ -45,6 +56,7 @@ describe('lists with duplicate progress entries', () => {
 			updates: record.log.map((entry) => ({ record, entry })),
 			parentTitle: () => undefined,
 			onOpen: () => {},
+			onRecord: () => {},
 		});
 		expect(target.querySelectorAll('.pp-recent li')).toHaveLength(4);
 		destroy();
@@ -108,6 +120,7 @@ describe('orphan branches and cancelled tasks', () => {
 			onBack: () => {},
 			onOpen: () => {},
 			openNote: () => {},
+			...detailCallbacks,
 		});
 		expect(target.querySelector('.pp-warning')?.textContent).toContain('[[已删除的父任务]]');
 		destroy();

@@ -1,0 +1,30 @@
+import type { ProgressEntry } from '../data/progressLog';
+import type { TaskStatus } from '../data/types';
+
+/** What the new-task / edit-task form produces. */
+export interface TaskFormValues {
+	title: string;
+	project: string;
+	/** Path of the parent task, or '' for a top-level task. */
+	parent: string;
+	status: TaskStatus;
+	start: string;
+	/** '' when there is no due date. */
+	due: string;
+	description: string;
+}
+
+/**
+ * Writes the UI can ask for. The view implements them with TaskStore; tests
+ * pass fakes. Each rejects with a message the user can read when it fails.
+ */
+export interface TaskActions {
+	/** Returns the path of the new note. */
+	createTask: (values: TaskFormValues) => Promise<string>;
+	/** Returns the note's path afterwards, which changes when the title does. */
+	saveTask: (path: string, values: TaskFormValues) => Promise<string>;
+	recordProgress: (path: string, entry: ProgressEntry) => Promise<void>;
+	editProgress: (path: string, index: number, entry: ProgressEntry) => Promise<void>;
+	deleteProgress: (path: string, index: number) => Promise<void>;
+	deleteTask: (path: string) => Promise<void>;
+}

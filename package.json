@@ -1,6 +1,6 @@
 {
 	"name": "project-progress",
-	"version": "0.1.1",
+	"version": "0.2.0",
 	"description": "Project Progress: a timeline-based project manager for Obsidian, with tasks stored as Markdown notes.",
 	"main": "main.js",
 	"type": "module",

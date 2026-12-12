@@ -1,0 +1,84 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import type { ProgressEntry } from '../../data/progressLog';
+	import { TASK_STATUSES, type TaskStatus } from '../../data/types';
+
+	interface Props {
+		initial: { date: string; status: TaskStatus; progress: number; note: string };
+		submitLabel: string;
+		onSubmit: (entry: ProgressEntry) => Promise<void>;
+		onCancel?: () => void;
+		/** Clears the note after a successful submit, for the always-visible form. */
+		resetAfterSubmit?: boolean;
+		autofocus?: boolean;
+	}
+	let { initial, submitLabel, onSubmit, onCancel, resetAfterSubmit = false, autofocus = false }: Props = $props();
+
+	// svelte-ignore state_referenced_locally
+	let values = $state({ ...initial });
+	let error = $state('');
+	let busy = $state(false);
+	let noteInput: HTMLTextAreaElement | undefined = $state();
+
+	onMount(() => {
+		if (autofocus) noteInput?.focus();
+	});
+
+	function setStatus(status: TaskStatus) {
+		values.status = status;
+		if (status === '已完成') values.progress = 100;
+	}
+
+	async function submit(event: SubmitEvent) {
+		event.preventDefault();
+		error = '';
+		if (!values.date) {
+			error = '请选择日期。';
+			return;
+		}
+		const progress = Math.min(100, Math.max(0, Math.round(Number(values.progress) || 0)));
+		busy = true;
+		try {
+			await onSubmit({ date: values.date, status: values.status, progress, note: values.note.trim() });
+			if (resetAfterSubmit) values.note = '';
+		} catch {
+			// the view already showed what went wrong; keep what was typed
+		} finally {
+			busy = false;
+		}
+	}
+</script>
+
+<form class="pp-form pp-progress-form" onsubmit={submit}>
+	<label class="pp-form-field">
+		<span>做了什么 / 卡在哪</span>
+		<textarea rows="2" bind:this={noteInput} bind:value={values.note} placeholder="例如：返修已经提交"></textarea>
+	</label>
+	<div class="pp-form-row">
+		<label class="pp-form-field">
+			<span>日期</span>
+			<input type="date" bind:value={values.date} />
+		</label>
+		<label class="pp-form-field">
+			<span>状态</span>
+			<select value={values.status} onchange={(e) => setStatus(e.currentTarget.value as TaskStatus)}>
+				{#each TASK_STATUSES as s (s)}
+					<option value={s}>{s}</option>
+				{/each}
+			</select>
+		</label>
+	</div>
+	<label class="pp-form-field">
+		<span>完成度</span>
+		<div class="pp-range">
+			<input type="range" min="0" max="100" step="5" bind:value={values.progress} aria-label="完成度" />
+			<input type="number" min="0" max="100" bind:value={values.progress} aria-label="完成度（%）" />
+			<span class="pp-muted">%</span>
+		</div>
+	</label>
+	{#if error}<p class="pp-form-error" role="alert">{error}</p>{/if}
+	<div class="pp-form-actions">
+		<button type="submit" class="pp-btn pp-btn-primary" disabled={busy}>{submitLabel}</button>
+		{#if onCancel}<button type="button" class="pp-btn" onclick={onCancel}>取消</button>{/if}
+	</div>
+</form>
