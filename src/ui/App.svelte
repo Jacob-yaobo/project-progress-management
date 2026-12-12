@@ -32,6 +32,23 @@
 		| { kind: 'editEntry'; path: string; index: number }
 		| { kind: 'deleteEntry'; path: string; index: number };
 	let dialog = $state<Dialog | undefined>(undefined);
+
+	/** Width of the view; 0 until measured (and in tests), which counts as wide. */
+	let width = $state(0);
+	const compact = $derived(width > 0 && width < 600);
+	const coarsePointer = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+	const tapOpens = $derived(compact || coarsePointer);
+
+	// Days are too narrow to read on a phone: start in week view, as in the
+	// design, unless the zoom was already changed.
+	let zoomChosen = false;
+	$effect(() => {
+		if (compact && !zoomChosen && zoom === 'day') zoom = 'week';
+	});
+	function setZoom(value: Zoom) {
+		zoomChosen = true;
+		zoom = value;
+	}
 	let focusProgress = $state(false);
 
 	let records = $state<TaskRecord[]>([]);
@@ -152,7 +169,7 @@
 	}
 </script>
 
-<div class="pp-app">
+<div class="pp-app" class:is-compact={compact} bind:clientWidth={width}>
 	{#if detail}
 		<TaskDetail
 			record={detail}
@@ -189,7 +206,7 @@
 		<div class="pp-toolbar">
 			<div class="pp-segmented" role="group" aria-label="缩放">
 				{#each [['day', '按日'], ['week', '按周'], ['month', '按月']] as [value, label] (value)}
-					<button class:is-active={zoom === value} onclick={() => (zoom = value as Zoom)}>{label}</button>
+					<button class:is-active={zoom === value} onclick={() => setZoom(value as Zoom)}>{label}</button>
 				{/each}
 			</div>
 			<label class="pp-field">
@@ -223,6 +240,8 @@
 				onToggle={toggle}
 				onSelect={(path) => (selectedPath = path)}
 				onOpen={(path) => openDetail(path)}
+				{compact}
+				{tapOpens}
 			/>
 
 			<SelectedPanel
@@ -232,6 +251,7 @@
 				parentTitle={(r) => (r.task.parent ? byPath.get(r.task.parent)?.task.title : undefined)}
 				onOpen={(path) => openDetail(path)}
 				onRecord={(path) => openDetail(path, true)}
+				hideEmpty={tapOpens}
 			/>
 		{/if}
 	{/if}

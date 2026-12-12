@@ -6,6 +6,7 @@ import type { TaskRecord } from '../src/data/types';
 import type { TaskActions, TaskFormValues } from '../src/ui/actions';
 import App from '../src/ui/App.svelte';
 import { descendantsOf, parentOptions } from '../src/ui/timeline/tree';
+import { fireResize } from './setup';
 
 function rec(path: string, title: string, extra: Partial<TaskRecord['task']> = {}, log: ProgressEntry[] = []): TaskRecord {
 	return {
@@ -229,6 +230,32 @@ describe('task detail', () => {
 		button(target.querySelector('.pp-modal')!, '删除').click();
 		await settle();
 		expect(actions.deleteProgress).toHaveBeenCalledWith('T/父.md', 0);
+		destroy();
+	});
+});
+
+describe('narrow view (phone)', () => {
+	it('switches to the compact layout and opens a task with one tap', async () => {
+		const actions = fakeActions();
+		const { target, destroy } = await renderApp(actions);
+		const app = target.querySelector<HTMLElement>('.pp-app')!;
+		expect(app.classList.contains('is-compact')).toBe(false);
+		expect(target.querySelector('.pp-bar-note')).not.toBeNull();
+
+		Object.defineProperty(app, 'clientWidth', { configurable: true, get: () => 390 });
+		fireResize();
+		await settle();
+		expect(app.classList.contains('is-compact')).toBe(true);
+		const grid = target.querySelector<HTMLElement>('.pp-grid')!;
+		expect(grid.style.getPropertyValue('--pp-label-width')).toBe('132px');
+		expect(target.querySelector('.pp-bar-note')).toBeNull();
+		expect(target.querySelector('.pp-selected')).toBeNull();
+		expect(target.querySelector('.pp-legend-hint')?.textContent).toBe('点任务打开详情');
+		expect(target.querySelector('.pp-segmented .is-active')?.textContent).toBe('按周');
+
+		target.querySelector<HTMLElement>('.pp-row:not(.pp-row-head) .pp-label')!.click();
+		flushSync();
+		expect(target.querySelector('.pp-detail h1')?.textContent).toBe('父');
 		destroy();
 	});
 });

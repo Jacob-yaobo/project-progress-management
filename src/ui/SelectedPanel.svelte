@@ -10,11 +10,14 @@
 		parentTitle: (r: TaskRecord) => string | undefined;
 		onOpen: (path: string) => void;
 		onRecord: (path: string) => void;
+		/** On touch screens a tap opens the detail, so the empty "selected" card is left out. */
+		hideEmpty?: boolean;
 	}
-	let { selected, branchCount, updates, parentTitle, onOpen, onRecord }: Props = $props();
+	let { selected, branchCount, updates, parentTitle, onOpen, onRecord, hideEmpty = false }: Props = $props();
 </script>
 
 <div class="pp-panels">
+	{#if selected || !hideEmpty}
 	<section class="pp-selected">
 		{#if selected}
 			<p class="pp-selected-kicker">已选中</p>
@@ -34,6 +37,7 @@
 			<p class="pp-selected-meta">在时间线上单击一个任务查看概要，双击打开详情。</p>
 		{/if}
 	</section>
+	{/if}
 
 	<section class="pp-card pp-recent">
 		<h3>最近更新</h3>
