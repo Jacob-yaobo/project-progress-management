@@ -9,8 +9,9 @@
 		updates: { record: TaskRecord; entry: ProgressEntry }[];
 		parentTitle: (r: TaskRecord) => string | undefined;
 		onOpen: (path: string) => void;
+		onRecord: (path: string) => void;
 	}
-	let { selected, branchCount, updates, parentTitle, onOpen }: Props = $props();
+	let { selected, branchCount, updates, parentTitle, onOpen, onRecord }: Props = $props();
 </script>
 
 <div class="pp-panels">
@@ -24,7 +25,10 @@
 					· {branchCount} 个分支{/if}
 			</p>
 			<span class="pp-spacer"></span>
-			<button class="pp-btn-inverse" onclick={() => onOpen(selected.task.path)}>查看详情 →</button>
+			<div class="pp-selected-actions">
+				<button class="pp-btn-inverse" onclick={() => onRecord(selected.task.path)}>记录进度 →</button>
+				<button class="pp-link pp-on-primary" onclick={() => onOpen(selected.task.path)}>查看详情</button>
+			</div>
 		{:else}
 			<p class="pp-selected-kicker">未选中任务</p>
 			<p class="pp-selected-meta">在时间线上单击一个任务查看概要，双击打开详情。</p>

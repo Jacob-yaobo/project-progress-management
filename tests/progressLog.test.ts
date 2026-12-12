@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { formatEntry, insertProgressEntry, parseEntryLine, parseProgressLog } from '../src/data/progressLog';
+import {
+	extractDescription,
+	formatEntry,
+	insertProgressEntry,
+	parseEntryLine,
+	parseProgressLog,
+	removeProgressEntry,
+	replaceDescription,
+	replaceProgressEntry,
+} from '../src/data/progressLog';
 
 const NOTE = `---
 type: task
@@ -100,5 +109,30 @@ describe('insertProgressEntry', () => {
 describe('formatEntry', () => {
 	it('omits missing fields and flattens newlines', () => {
 		expect(formatEntry({ date: '2026-12-12', note: '第一行\n第二行' })).toBe('- 2026-12-12 · 第一行 第二行');
+	});
+});
+
+describe('editing entries and the description', () => {
+	it('replaces and removes entries by index, keeping unparsed lines', () => {
+		const edited = replaceProgressEntry(NOTE, 1, { date: '2026-12-02', progress: 45, note: '改过' });
+		expect(parseProgressLog(edited).entries[1]).toEqual({ date: '2026-12-02', progress: 45, note: '改过' });
+		expect(edited).toContain('随手写的一行');
+
+		const removed = removeProgressEntry(NOTE, 0);
+		expect(parseProgressLog(removed).entries.map((e) => e.date)).toEqual(['2026-12-01']);
+		expect(removed).toContain('## 其他\n- 2026-01-01');
+		expect(() => removeProgressEntry(NOTE, 5)).toThrow();
+	});
+
+	it('replaces the description and keeps frontmatter and the log', () => {
+		const out = replaceDescription(NOTE, '新的说明\n第二行');
+		expect(out.startsWith('---\ntype: task\nstatus: 进行中\n---\n新的说明\n第二行\n\n## 进度记录')).toBe(true);
+		expect(extractDescription(out)).toBe('新的说明\n第二行');
+		expect(parseProgressLog(out).entries).toHaveLength(2);
+	});
+
+	it('handles notes without a log and clearing the description', () => {
+		expect(replaceDescription('---\ntype: task\n---\n旧的\n', '新的')).toBe('---\ntype: task\n---\n新的\n');
+		expect(extractDescription(replaceDescription(NOTE, ''))).toBe('');
 	});
 });

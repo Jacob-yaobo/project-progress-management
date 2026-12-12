@@ -74,3 +74,39 @@ export function buildRows(records: TaskRecord[], filters: Filters, collapsed: Re
 	visible.filter((r) => !seen.has(r.task.path)).sort(byStart).forEach((r) => walk(r, 0));
 	return rows;
 }
+
+/** Paths of a task's branches, their branches, and so on. Cycle-safe. */
+export function descendantsOf(records: TaskRecord[], path: string): Set<string> {
+	const out = new Set<string>();
+	const queue = [path];
+	while (queue.length) {
+		const current = queue.shift();
+		for (const r of records) {
+			if (r.task.parent === current && !out.has(r.task.path) && r.task.path !== path) {
+				out.add(r.task.path);
+				queue.push(r.task.path);
+			}
+		}
+	}
+	return out;
+}
+
+export interface ParentOption {
+	path: string;
+	label: string;
+}
+
+/**
+ * Tasks that can be chosen as a parent, in timeline order with branches
+ * marked ↳. When editing, the task itself and its descendants are left out
+ * so no cycle can be made.
+ */
+export function parentOptions(records: TaskRecord[], editing?: string): ParentOption[] {
+	const excluded = editing ? descendantsOf(records, editing).add(editing) : new Set<string>();
+	return buildRows(records, { project: ALL_PROJECTS, hideFinished: false }, new Set())
+		.filter((row) => !excluded.has(row.record.task.path))
+		.map((row) => ({
+			path: row.record.task.path,
+			label: row.depth === 0 ? row.record.task.title : `${'　'.repeat(row.depth - 1)}↳ ${row.record.task.title}`,
+		}));
+}

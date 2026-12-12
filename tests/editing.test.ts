@@ -1,0 +1,234 @@
+// @vitest-environment jsdom
+import { flushSync, mount, tick, unmount } from 'svelte';
+import { describe, expect, it, vi } from 'vitest';
+import type { ProgressEntry } from '../src/data/progressLog';
+import type { TaskRecord } from '../src/data/types';
+import type { TaskActions, TaskFormValues } from '../src/ui/actions';
+import App from '../src/ui/App.svelte';
+import { descendantsOf, parentOptions } from '../src/ui/timeline/tree';
+
+function rec(path: string, title: string, extra: Partial<TaskRecord['task']> = {}, log: ProgressEntry[] = []): TaskRecord {
+	return {
+		task: { path, title, project: '论文', status: '进行中', start: '2026-12-01', progress: 40, ...extra },
+		description: '',
+		log,
+	};
+}
+
+const parent = rec('T/父.md', '父', {}, [{ date: '2026-12-10', status: '进行中', progress: 40, note: '第一条' }]);
+const child = rec('T/子.md', '子', { parent: 'T/父.md', parentLink: '父' });
+const grandchild = rec('T/孙.md', '孙', { parent: 'T/子.md', parentLink: '子' });
+const other = rec('T/别的.md', '别的', { project: '课程', start: '2026-12-05' });
+const records = [parent, child, grandchild, other];
+
+function fakeActions(): TaskActions & { [K in keyof TaskActions]: ReturnType<typeof vi.fn> } {
+	return {
+		createTask: vi.fn((v: TaskFormValues) => Promise.resolve(`T/${v.title}.md`)),
+		saveTask: vi.fn((path: string) => Promise.resolve(path)),
+		recordProgress: vi.fn(() => Promise.resolve()),
+		editProgress: vi.fn(() => Promise.resolve()),
+		deleteProgress: vi.fn(() => Promise.resolve()),
+		deleteTask: vi.fn(() => Promise.resolve()),
+	};
+}
+
+async function renderApp(actions: TaskActions) {
+	const target = document.createElement('div');
+	document.body.appendChild(target);
+	const app = mount(App, {
+		target,
+		props: { load: () => Promise.resolve(records), subscribe: () => () => {}, openNote: () => {}, today: () => '2026-12-12', actions },
+	});
+	await settle();
+	return { target, destroy: () => void unmount(app) };
+}
+
+async function settle() {
+	for (let i = 0; i < 3; i++) {
+		await tick();
+		await Promise.resolve();
+	}
+	flushSync();
+}
+
+function button(root: ParentNode, text: string): HTMLButtonElement {
+	const found = [...root.querySelectorAll('button')].find((b) => b.textContent?.trim() === text);
+	if (!found) throw new Error(`No button "${text}"`);
+	return found;
+}
+
+function type(el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, value: string) {
+	el.value = value;
+	el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }));
+	flushSync();
+}
+
+function field(root: ParentNode, label: string): HTMLInputElement {
+	const l = [...root.querySelectorAll('label')].find((x) => x.querySelector('span')?.textContent?.startsWith(label));
+	const el = l?.querySelector('input, select, textarea');
+	if (!el) throw new Error(`No field "${label}"`);
+	return el as HTMLInputElement;
+}
+
+async function submit(form: HTMLFormElement) {
+	form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+	await settle();
+}
+
+describe('parent choices', () => {
+	it('leaves out the task itself and everything below it', () => {
+		expect([...descendantsOf(records, 'T/父.md')].sort()).toEqual(['T/子.md', 'T/孙.md']);
+		expect(parentOptions(records, 'T/父.md').map((o) => o.label)).toEqual(['别的']);
+		expect(parentOptions(records).map((o) => o.label)).toEqual(['父', '↳ 子', '　↳ 孙', '别的']);
+	});
+
+	it('survives a parent cycle', () => {
+		const a = rec('A.md', 'A', { parent: 'B.md' });
+		const b = rec('B.md', 'B', { parent: 'A.md' });
+		expect([...descendantsOf([a, b], 'A.md')]).toEqual(['B.md']);
+	});
+});
+
+describe('new task', () => {
+	it('requires a title, then creates the task', async () => {
+		const actions = fakeActions();
+		const { target, destroy } = await renderApp(actions);
+		button(target, '＋ 新建任务').click();
+		flushSync();
+		const form = target.querySelector<HTMLFormElement>('.pp-modal form');
+		expect(form).not.toBeNull();
+
+		await submit(form!);
+		expect(target.querySelector('.pp-form-error')?.textContent).toContain('任务名称');
+		expect(actions.createTask).not.toHaveBeenCalled();
+
+		type(field(form!, '任务名称'), '  写引言 ');
+		type(field(form!, '截止日期'), '2026-12-31');
+		await submit(form!);
+		expect(actions.createTask).toHaveBeenCalledWith({
+			title: '写引言',
+			project: '',
+			parent: '',
+			status: '未开始',
+			start: '2026-12-12',
+			due: '2026-12-31',
+			description: '',
+		});
+		expect(target.querySelector('.pp-modal')).toBeNull();
+		destroy();
+	});
+
+	it('rejects a due date before the start', async () => {
+		const actions = fakeActions();
+		const { target, destroy } = await renderApp(actions);
+		button(target, '＋ 新建任务').click();
+		flushSync();
+		const form = target.querySelector<HTMLFormElement>('.pp-modal form')!;
+		type(field(form, '任务名称'), 'x');
+		type(field(form, '截止日期'), '2026-12-01');
+		await submit(form);
+		expect(target.querySelector('.pp-form-error')?.textContent).toContain('截止日期');
+		expect(actions.createTask).not.toHaveBeenCalled();
+		destroy();
+	});
+
+	it('keeps the form open when saving fails', async () => {
+		const actions = fakeActions();
+		actions.createTask.mockRejectedValueOnce(new Error('disk full'));
+		const { target, destroy } = await renderApp(actions);
+		button(target, '＋ 新建任务').click();
+		flushSync();
+		const form = target.querySelector<HTMLFormElement>('.pp-modal form')!;
+		type(field(form, '任务名称'), 'x');
+		await submit(form);
+		expect(target.querySelector('.pp-modal')).not.toBeNull();
+		destroy();
+	});
+});
+
+describe('task detail', () => {
+	async function openParent(actions: TaskActions) {
+		const r = await renderApp(actions);
+		r.target.querySelector<HTMLElement>('.pp-row:not(.pp-row-head) .pp-label')?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+		flushSync();
+		expect(r.target.querySelector('.pp-detail h1')?.textContent).toBe('父');
+		return r;
+	}
+
+	it('adds a branch that inherits the project', async () => {
+		const actions = fakeActions();
+		const { target, destroy } = await openParent(actions);
+		button(target, '＋ 添加分支').click();
+		flushSync();
+		expect(target.querySelector('.pp-modal-title')?.textContent).toBe('添加分支');
+		const form = target.querySelector<HTMLFormElement>('.pp-modal form')!;
+		expect(field(form, '作为哪个任务的分支').value).toBe('T/父.md');
+		type(field(form, '任务名称'), '补实验');
+		await submit(form);
+		expect(actions.createTask).toHaveBeenCalledWith(expect.objectContaining({ title: '补实验', parent: 'T/父.md', project: '论文' }));
+		expect(target.querySelector('.pp-detail h1')?.textContent).toBe('父');
+		destroy();
+	});
+
+	it('records progress with today and the current status as defaults', async () => {
+		const actions = fakeActions();
+		const { target, destroy } = await openParent(actions);
+		const form = target.querySelector<HTMLFormElement>('.pp-record form')!;
+		type(field(form, '做了什么'), '方法部分写完');
+		type(field(form, '状态'), '已完成');
+		await submit(form);
+		expect(actions.recordProgress).toHaveBeenCalledWith('T/父.md', {
+			date: '2026-12-12',
+			status: '已完成',
+			progress: 100,
+			note: '方法部分写完',
+		});
+		destroy();
+	});
+
+	it('edits a task and cannot pick its own branch as parent', async () => {
+		const actions = fakeActions();
+		const { target, destroy } = await openParent(actions);
+		button(target, '编辑').click();
+		flushSync();
+		const form = target.querySelector<HTMLFormElement>('.pp-modal form')!;
+		const options = [...field(form, '作为哪个任务的分支').querySelectorAll('option')].map((o) => o.textContent);
+		expect(options).toEqual(['无（独立任务）', '别的']);
+		type(field(form, '任务名称'), '父任务改名');
+		await submit(form);
+		expect(actions.saveTask).toHaveBeenCalledWith('T/父.md', expect.objectContaining({ title: '父任务改名', project: '论文', parent: '' }));
+		destroy();
+	});
+
+	it('deletes a task after confirming and says branches are kept', async () => {
+		const actions = fakeActions();
+		const { target, destroy } = await openParent(actions);
+		button(target, '删除').click();
+		flushSync();
+		expect(target.querySelector('.pp-confirm-message')?.textContent).toContain('1 个分支会保留');
+		button(target.querySelector('.pp-modal')!, '删除').click();
+		await settle();
+		expect(actions.deleteTask).toHaveBeenCalledWith('T/父.md');
+		expect(target.querySelector('.pp-detail')).toBeNull();
+		destroy();
+	});
+
+	it('edits and deletes a progress entry by index', async () => {
+		const actions = fakeActions();
+		const { target, destroy } = await openParent(actions);
+		button(target.querySelector('.pp-log')!, '编辑').click();
+		flushSync();
+		const form = target.querySelector<HTMLFormElement>('.pp-modal form')!;
+		expect(field(form, '做了什么').value).toBe('第一条');
+		type(field(form, '做了什么'), '改过的');
+		await submit(form);
+		expect(actions.editProgress).toHaveBeenCalledWith('T/父.md', 0, { date: '2026-12-10', status: '进行中', progress: 40, note: '改过的' });
+
+		button(target.querySelector('.pp-log')!, '删除').click();
+		flushSync();
+		button(target.querySelector('.pp-modal')!, '删除').click();
+		await settle();
+		expect(actions.deleteProgress).toHaveBeenCalledWith('T/父.md', 0);
+		destroy();
+	});
+});

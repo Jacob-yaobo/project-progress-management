@@ -1,5 +1,7 @@
 <script lang="ts">
+	import type { ProgressEntry } from '../data/progressLog';
 	import type { TaskRecord } from '../data/types';
+	import ProgressForm from './forms/ProgressForm.svelte';
 	import { shortDate } from './timeline/dates';
 
 	interface Props {
@@ -11,8 +13,33 @@
 		onBack: () => void;
 		onOpen: (path: string) => void;
 		openNote: (path: string) => void;
+		today: string;
+		/** Puts the cursor in the progress form, when opened from "记录进度". */
+		focusProgress?: boolean;
+		onEdit: () => void;
+		onAddBranch: () => void;
+		onDelete: () => void;
+		onRecord: (entry: ProgressEntry) => Promise<void>;
+		onEditEntry: (index: number) => void;
+		onDeleteEntry: (index: number) => void;
 	}
-	let { record, parent, missingParent, branches, onBack, onOpen, openNote }: Props = $props();
+	let {
+		record,
+		parent,
+		missingParent,
+		branches,
+		onBack,
+		onOpen,
+		openNote,
+		today,
+		focusProgress = false,
+		onEdit,
+		onAddBranch,
+		onDelete,
+		onRecord,
+		onEditEntry,
+		onDeleteEntry,
+	}: Props = $props();
 
 	const task = $derived(record.task);
 	const metaLine = $derived(
@@ -48,9 +75,24 @@
 			<p class="pp-description">{record.description}</p>
 		{/if}
 		<div class="pp-actions">
+			<button class="pp-btn" onclick={onEdit}>编辑</button>
+			<button class="pp-btn" onclick={onAddBranch}>＋ 添加分支</button>
 			<button class="pp-btn" onclick={() => openNote(task.path)}>打开笔记</button>
+			<span class="pp-spacer"></span>
+			<button class="pp-btn pp-btn-danger-text" onclick={onDelete}>删除</button>
 		</div>
-		<p class="pp-muted pp-small">编辑、添加分支和记录进度会在下一个版本加入。现在可以先在笔记里直接修改。</p>
+
+		<section class="pp-record">
+			<h3>记录一次进度</h3>
+			{#key `${task.path}|${record.log.length}|${task.status}|${task.progress}`}
+				<ProgressForm
+					initial={{ date: today, status: task.status, progress: task.progress, note: '' }}
+					submitLabel="记录进度"
+					autofocus={focusProgress}
+					onSubmit={onRecord}
+				/>
+			{/key}
+		</section>
 	</div>
 
 	<div class="pp-detail-side">
@@ -70,6 +112,10 @@
 										>{[entry.status, entry.progress !== undefined ? `${entry.progress}%` : ''].filter(Boolean).join(' · ')}</span
 									>
 								{/if}
+								<span class="pp-entry-actions">
+									<button class="pp-link pp-small" onclick={() => onEditEntry(i)}>编辑</button>
+									<button class="pp-link pp-small" onclick={() => onDeleteEntry(i)}>删除</button>
+								</span>
 							</span>
 						</li>
 					{/each}

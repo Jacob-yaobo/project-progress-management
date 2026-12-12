@@ -136,3 +136,50 @@ export function extractDescription(note: string): string {
 	const section = findSection(lines);
 	return (section ? lines.slice(0, section.heading) : lines).join('\n').trim();
 }
+
+/** Line indexes (in the body) of the parsed entries, in note order. */
+function entryLineIndexes(lines: string[]): number[] {
+	const section = findSection(lines);
+	if (!section) return [];
+	const indexes: number[] = [];
+	for (let i = section.heading + 1; i < section.end; i++) {
+		if (parseEntryLine(lines[i] ?? '')) indexes.push(i);
+	}
+	return indexes;
+}
+
+function editEntryLine(note: string, index: number, replacement: string | null): string {
+	const [frontmatter, body] = splitFrontmatter(note);
+	const eol = body.includes('\r\n') ? '\r\n' : '\n';
+	const lines = body.split(/\r?\n/);
+	const at = entryLineIndexes(lines)[index];
+	if (at === undefined) throw new Error(`Progress entry ${index} not found.`);
+	if (replacement === null) lines.splice(at, 1);
+	else lines[at] = replacement;
+	return frontmatter + lines.join(eol);
+}
+
+/**
+ * Replaces the entry at `index` (0 = newest, as returned by parseProgressLog).
+ * Other lines, including unparsed ones, are kept.
+ */
+export function replaceProgressEntry(note: string, index: number, entry: ProgressEntry): string {
+	return editEntryLine(note, index, formatEntry(entry));
+}
+
+/** Removes the entry at `index` (0 = newest, as returned by parseProgressLog). */
+export function removeProgressEntry(note: string, index: number): string {
+	return editEntryLine(note, index, null);
+}
+
+/** Returns the note with its free text replaced. Frontmatter and the progress section are kept. */
+export function replaceDescription(note: string, description: string): string {
+	const [frontmatter, body] = splitFrontmatter(note);
+	const eol = body.includes('\r\n') || frontmatter.includes('\r\n') ? '\r\n' : '\n';
+	const lines = body.split(/\r?\n/);
+	const section = findSection(lines);
+	const rest = section ? lines.slice(section.heading).join(eol) : '';
+	const text = description.trim().replace(/\r?\n/g, eol);
+	if (!rest) return `${frontmatter}${text ? text + eol : ''}`;
+	return `${frontmatter}${text ? text + eol + eol : ''}${rest}`;
+}

@@ -1,7 +1,8 @@
-import { debounce, ItemView, TFile, type WorkspaceLeaf } from 'obsidian';
+import { debounce, ItemView, Notice, TFile, type WorkspaceLeaf } from 'obsidian';
 import { mount, unmount } from 'svelte';
 import App from '../ui/App.svelte';
 import { today, type TaskStore } from '../data/taskStore';
+import type { TaskActions, TaskFormValues } from '../ui/actions';
 
 export const VIEW_TYPE_TIMELINE = 'project-progress-timeline';
 
@@ -49,8 +50,55 @@ export class TimelineView extends ItemView {
 					if (file instanceof TFile) void this.app.workspace.getLeaf('tab').openFile(file);
 				},
 				today,
+				actions: this.actions(),
 			},
 		});
+	}
+
+	/** Writes for the UI. Failures show a notice and reject, so the form stays open. */
+	private actions(): TaskActions {
+		const store = this.store;
+		const guard = async <T>(what: string, run: () => Promise<T>): Promise<T> => {
+			try {
+				return await run();
+			} catch (error) {
+				const message = error instanceof Error ? error.message : String(error);
+				new Notice(`${what}失败：${message}`);
+				throw error;
+			}
+		};
+		const parentOf = (v: TaskFormValues) => (v.parent ? v.parent : undefined);
+		return {
+			createTask: (v) =>
+				guard('新建任务', async () => {
+					const file = await store.createTask({
+						title: v.title,
+						project: v.project,
+						parent: parentOf(v),
+						status: v.status,
+						start: v.start || undefined,
+						due: v.due || undefined,
+						description: v.description,
+					});
+					return file.path;
+				}),
+			saveTask: (path, v) =>
+				guard('保存任务', async () => {
+					await store.updateTask(path, {
+						project: v.project,
+						parent: v.parent || null,
+						status: v.status,
+						start: v.start,
+						due: v.due,
+					});
+					await store.updateDescription(path, v.description);
+					return store.renameTask(path, v.title);
+				}),
+			recordProgress: (path, entry) => guard('记录进度', () => store.recordProgress(path, entry)),
+			editProgress: (path, index, entry) => guard('修改进度记录', () => store.editProgress(path, index, entry)),
+			deleteProgress: (path, index) => guard('删除进度记录', () => store.deleteProgress(path, index)),
+			deleteTask: (path) => guard('删除任务', () => store.deleteTask(path)),
+		};
 	}
 
 	async onClose(): Promise<void> {

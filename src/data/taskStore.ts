@@ -1,6 +1,15 @@
 import { normalizePath, type App, type TFile } from 'obsidian';
 import { parseLinkTarget, sanitizeTitle } from './naming';
-import { extractDescription, insertProgressEntry, parseProgressLog, type ProgressEntry, type ProgressLog } from './progressLog';
+import {
+	extractDescription,
+	insertProgressEntry,
+	parseProgressLog,
+	removeProgressEntry,
+	replaceDescription,
+	replaceProgressEntry,
+	type ProgressEntry,
+	type ProgressLog,
+} from './progressLog';
 import { TASK_STATUSES, type Task, type TaskRecord, type TaskStatus } from './types';
 
 export interface NewTask {
@@ -175,6 +184,49 @@ export class TaskStore {
 		if (full.status) patch.status = full.status;
 		if (full.progress !== undefined) patch.progress = full.progress;
 		if (Object.keys(patch).length) await this.updateTask(path, patch);
+	}
+
+	/**
+	 * Replaces the entry at `index` (0 = newest). When it is the newest entry,
+	 * its status and percentage are copied into the frontmatter.
+	 */
+	async editProgress(path: string, index: number, entry: ProgressEntry): Promise<void> {
+		const file = this.requireFile(path);
+		const full: ProgressEntry = { ...entry };
+		if (full.status === '已完成') full.progress = 100;
+		await this.app.vault.process(file, (content) => replaceProgressEntry(content, index, full));
+		if (index !== 0) return;
+		const patch: TaskPatch = {};
+		if (full.status) patch.status = full.status;
+		if (full.progress !== undefined) patch.progress = full.progress;
+		if (Object.keys(patch).length) await this.updateTask(path, patch);
+	}
+
+	/** Removes the entry at `index` (0 = newest). The frontmatter is left as it is. */
+	async deleteProgress(path: string, index: number): Promise<void> {
+		await this.app.vault.process(this.requireFile(path), (content) => removeProgressEntry(content, index));
+	}
+
+	/** Replaces the free text above the progress log. */
+	async updateDescription(path: string, description: string): Promise<void> {
+		await this.app.vault.process(this.requireFile(path), (content) => replaceDescription(content, description));
+	}
+
+	/**
+	 * Renames the note, which is the task's title. Obsidian updates links to it
+	 * (including branches' `parent`) according to the user's link settings.
+	 * Returns the new path.
+	 */
+	async renameTask(path: string, title: string): Promise<string> {
+		const file = this.requireFile(path);
+		const name = sanitizeTitle(title);
+		if (!name) throw new Error('Task title is empty.');
+		if (name === file.basename) return path;
+		const dir = file.parent?.path ?? this.folder;
+		const target = normalizePath(`${dir}/${name}.md`);
+		if (this.app.vault.getAbstractFileByPath(target)) throw new Error(`已经有一个叫“${name}”的笔记了。`);
+		await this.app.fileManager.renameFile(file, target);
+		return target;
 	}
 
 	/** Moves the note to the trash, following the user's trash setting. Branches are kept and become top-level. */

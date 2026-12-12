@@ -1,9 +1,15 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import type { ProgressEntry } from '../data/progressLog';
 	import type { TaskRecord } from '../data/types';
+	import type { TaskActions, TaskFormValues } from './actions';
+	import ConfirmDialog from './forms/ConfirmDialog.svelte';
+	import Modal from './forms/Modal.svelte';
+	import ProgressForm from './forms/ProgressForm.svelte';
+	import TaskForm from './forms/TaskForm.svelte';
 	import { toDay } from './timeline/dates';
 	import type { Zoom } from './timeline/scale';
-	import { ALL_PROJECTS, buildRows, missingParent, projectsOf } from './timeline/tree';
+	import { ALL_PROJECTS, buildRows, missingParent, parentOptions, projectsOf } from './timeline/tree';
 	import StatCards from './StatCards.svelte';
 	import TimelineGrid from './TimelineGrid.svelte';
 	import SelectedPanel from './SelectedPanel.svelte';
@@ -15,8 +21,18 @@
 		subscribe: (onChange: () => void) => () => void;
 		openNote: (path: string) => void;
 		today: () => string;
+		actions: TaskActions;
 	}
-	let { load, subscribe, openNote, today }: Props = $props();
+	let { load, subscribe, openNote, today, actions }: Props = $props();
+
+	type Dialog =
+		| { kind: 'new'; parent?: string }
+		| { kind: 'edit'; path: string }
+		| { kind: 'deleteTask'; path: string }
+		| { kind: 'editEntry'; path: string; index: number }
+		| { kind: 'deleteEntry'; path: string; index: number };
+	let dialog = $state<Dialog | undefined>(undefined);
+	let focusProgress = $state(false);
 
 	let records = $state<TaskRecord[]>([]);
 	let loaded = $state(false);
@@ -64,6 +80,70 @@
 			.slice(0, 6),
 	);
 
+	function openDetail(path: string, focus = false) {
+		focusProgress = focus;
+		detailPath = path;
+	}
+
+	function newTaskValues(parent?: string): TaskFormValues {
+		const parentProject = parent ? byPath.get(parent)?.task.project : undefined;
+		return {
+			title: '',
+			project: parentProject ?? (project !== ALL_PROJECTS ? project : ''),
+			parent: parent ?? '',
+			status: '未开始',
+			start: todayDate,
+			due: '',
+			description: '',
+		};
+	}
+
+	function editValues(r: TaskRecord): TaskFormValues {
+		const t = r.task;
+		return {
+			title: t.title,
+			project: t.project,
+			parent: t.parent ?? '',
+			status: t.status,
+			start: t.start,
+			due: t.due ?? '',
+			description: r.description,
+		};
+	}
+
+	/** Runs a write, closes the dialog and re-reads the notes. Rejections keep the dialog open. */
+	async function run<T>(write: () => Promise<T>): Promise<T> {
+		const result = await write();
+		dialog = undefined;
+		void refresh();
+		return result;
+	}
+
+	async function createTask(values: TaskFormValues) {
+		const path = await run(() => actions.createTask(values));
+		// A branch added from a detail page stays on that page; a new task is selected on the timeline.
+		if (!detailPath) selectedPath = path;
+	}
+
+	async function saveTask(oldPath: string, values: TaskFormValues) {
+		const path = await run(() => actions.saveTask(oldPath, values));
+		if (detailPath === oldPath) detailPath = path;
+		if (selectedPath === oldPath) selectedPath = path;
+	}
+
+	async function deleteTask(path: string) {
+		await run(() => actions.deleteTask(path));
+		if (detailPath === path) detailPath = undefined;
+		if (selectedPath === path) selectedPath = undefined;
+	}
+
+	function entryLabel(entry: ProgressEntry | undefined): string {
+		if (!entry) return '';
+		return [entry.date, entry.status, entry.progress !== undefined ? `${entry.progress}%` : '', entry.note]
+			.filter(Boolean)
+			.join(' · ');
+	}
+
 	function toggle(path: string) {
 		const next = new Set(collapsed);
 		if (next.has(path)) next.delete(path);
@@ -80,9 +160,23 @@
 			missingParent={missingParent(detail, new Set(byPath.keys()))}
 			branches={records.filter((r) => r.task.parent === detail.task.path).sort((a, b) => a.task.start.localeCompare(b.task.start))}
 			onBack={() => (detailPath = undefined)}
-			onOpen={(path) => (detailPath = path)}
+			onOpen={(path) => openDetail(path)}
 			{openNote}
+			today={todayDate}
+			{focusProgress}
+			onEdit={() => (dialog = { kind: 'edit', path: detail.task.path })}
+			onAddBranch={() => (dialog = { kind: 'new', parent: detail.task.path })}
+			onDelete={() => (dialog = { kind: 'deleteTask', path: detail.task.path })}
+			onRecord={(entry) => run(() => actions.recordProgress(detail.task.path, entry))}
+			onEditEntry={(index) => (dialog = { kind: 'editEntry', path: detail.task.path, index })}
+			onDeleteEntry={(index) => (dialog = { kind: 'deleteEntry', path: detail.task.path, index })}
 		/>
+	{:else if detailPath}
+		<button class="pp-link pp-back" onclick={() => (detailPath = undefined)}>← 返回时间线</button>
+		<div class="pp-card pp-empty">
+			<p>正在读取任务…</p>
+			<p class="pp-small">如果一直停在这里，这条笔记可能已经被改名、删除或移出了任务文件夹。</p>
+		</div>
 	{:else}
 		<header class="pp-head">
 			<div>
@@ -109,12 +203,14 @@
 			</label>
 			<label class="pp-check"><input type="checkbox" bind:checked={hideFinished} />隐藏已完成</label>
 			<button class="pp-btn" onclick={() => jumpToken++}>跳到今天</button>
+			<span class="pp-spacer"></span>
+			<button class="pp-btn pp-btn-primary" onclick={() => (dialog = { kind: 'new' })}>＋ 新建任务</button>
 		</div>
 
 		{#if loaded && records.length === 0}
 			<div class="pp-card pp-empty">
 				<p>还没有任务笔记。</p>
-				<p>在插件设置里指定的任务文件夹中新建笔记，属性里写上 <code>type: task</code>，就会出现在这里。格式见插件仓库的 docs/data-format.md。</p>
+				<p>点右上角的“＋ 新建任务”开始。也可以在插件设置里指定的任务文件夹中手动新建笔记，属性里写上 <code>type: task</code>。格式见插件仓库的 docs/data-format.md。</p>
 			</div>
 		{:else}
 			<TimelineGrid
@@ -126,7 +222,7 @@
 				{jumpToken}
 				onToggle={toggle}
 				onSelect={(path) => (selectedPath = path)}
-				onOpen={(path) => (detailPath = path)}
+				onOpen={(path) => openDetail(path)}
 			/>
 
 			<SelectedPanel
@@ -134,8 +230,78 @@
 				branchCount={selected ? records.filter((r) => r.task.parent === selected.task.path).length : 0}
 				updates={recentUpdates}
 				parentTitle={(r) => (r.task.parent ? byPath.get(r.task.parent)?.task.title : undefined)}
-				onOpen={(path) => (detailPath = path)}
+				onOpen={(path) => openDetail(path)}
+				onRecord={(path) => openDetail(path, true)}
 			/>
 		{/if}
+	{/if}
+
+	{#if dialog?.kind === 'new'}
+		{@const parentPath = dialog.parent}
+		<Modal title={parentPath ? '添加分支' : '新建任务'} onClose={() => (dialog = undefined)}>
+			<TaskForm
+				initial={newTaskValues(parentPath)}
+				parentOptions={parentOptions(records)}
+				{projects}
+				projectOf={(path) => byPath.get(path)?.task.project ?? ''}
+				onSubmit={createTask}
+				onCancel={() => (dialog = undefined)}
+			/>
+		</Modal>
+	{:else if dialog?.kind === 'edit'}
+		{@const path = dialog.path}
+		{@const target = byPath.get(path)}
+		{#if target}
+			<Modal title="编辑任务" onClose={() => (dialog = undefined)}>
+				<TaskForm
+					initial={editValues(target)}
+					parentOptions={parentOptions(records, path)}
+					{projects}
+					projectOf={(p) => byPath.get(p)?.task.project ?? ''}
+					onSubmit={(values) => saveTask(path, values)}
+					onCancel={() => (dialog = undefined)}
+				/>
+			</Modal>
+		{/if}
+	{:else if dialog?.kind === 'deleteTask'}
+		{@const path = dialog.path}
+		{@const target = byPath.get(path)}
+		{@const kids = records.filter((r) => r.task.parent === path).length}
+		<ConfirmDialog
+			title="删除任务"
+			message={`把“${target?.task.title ?? path}”这条笔记移到回收站？${kids ? `它的 ${kids} 个分支会保留，并显示“父任务找不到”。` : ''}之后可以从回收站恢复。`}
+			confirmLabel="删除"
+			onConfirm={() => deleteTask(path)}
+			onCancel={() => (dialog = undefined)}
+		/>
+	{:else if dialog?.kind === 'editEntry'}
+		{@const { path, index } = dialog}
+		{@const target = byPath.get(path)}
+		{@const entry = target?.log[index]}
+		{#if target && entry}
+			<Modal title="修改进度记录" onClose={() => (dialog = undefined)}>
+				<ProgressForm
+					initial={{
+						date: entry.date,
+						status: entry.status ?? target.task.status,
+						progress: entry.progress ?? target.task.progress,
+						note: entry.note,
+					}}
+					submitLabel="保存"
+					autofocus
+					onSubmit={(e) => run(() => actions.editProgress(path, index, e))}
+					onCancel={() => (dialog = undefined)}
+				/>
+			</Modal>
+		{/if}
+	{:else if dialog?.kind === 'deleteEntry'}
+		{@const { path, index } = dialog}
+		<ConfirmDialog
+			title="删除进度记录"
+			message={`删除这条记录？\n${entryLabel(byPath.get(path)?.log[index])}`}
+			confirmLabel="删除"
+			onConfirm={() => run(() => actions.deleteProgress(path, index))}
+			onCancel={() => (dialog = undefined)}
+		/>
 	{/if}
 </div>
