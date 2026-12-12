@@ -4,6 +4,18 @@ export interface Row {
 	record: TaskRecord;
 	depth: number;
 	childCount: number;
+	/** Link text of a parent that has no task note (missing, renamed or not a task). */
+	missingParent?: string;
+}
+
+/**
+ * The parent link text when a task names a parent that is not one of the
+ * known tasks. Parents hidden by a filter still count as found.
+ */
+export function missingParent(record: TaskRecord, knownPaths: ReadonlySet<string>): string | undefined {
+	const { parent, parentLink } = record.task;
+	if (!parentLink) return undefined;
+	return parent && knownPaths.has(parent) ? undefined : parentLink;
 }
 
 export interface Filters {
@@ -31,6 +43,7 @@ export function buildRows(records: TaskRecord[], filters: Filters, collapsed: Re
 			!(filters.hideFinished && FINISHED_STATUSES.includes(r.task.status)),
 	);
 	const paths = new Set(visible.map((r) => r.task.path));
+	const allPaths = new Set(records.map((r) => r.task.path));
 	const children = new Map<string, TaskRecord[]>();
 	const roots: TaskRecord[] = [];
 	for (const r of visible) {
@@ -52,7 +65,7 @@ export function buildRows(records: TaskRecord[], filters: Filters, collapsed: Re
 		if (seen.has(r.task.path)) return; // guards against parent cycles
 		seen.add(r.task.path);
 		const kids = (children.get(r.task.path) ?? []).sort(byStart);
-		if (!hidden) rows.push({ record: r, depth, childCount: kids.length });
+		if (!hidden) rows.push({ record: r, depth, childCount: kids.length, missingParent: missingParent(r, allPaths) });
 		const hideKids = hidden || collapsed.has(r.task.path);
 		for (const k of kids) walk(k, Math.min(depth + 1, MAX_DEPTH), hideKids);
 	};

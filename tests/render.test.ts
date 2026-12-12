@@ -28,6 +28,7 @@ describe('lists with duplicate progress entries', () => {
 		const { target, destroy } = render(TaskDetail, {
 			record,
 			parent: undefined,
+			missingParent: undefined,
 			branches: [],
 			onBack: () => {},
 			onOpen: () => {},
@@ -62,6 +63,69 @@ describe('lists with duplicate progress entries', () => {
 			onOpen: () => {},
 		});
 		expect(target.querySelectorAll('.pp-dot')).toHaveLength(4);
+		destroy();
+	});
+});
+
+describe('orphan branches and cancelled tasks', () => {
+	const orphan: TaskRecord = {
+		task: { ...record.task, path: 'Projects/tasks/B.md', title: 'B', parent: undefined, parentLink: '已删除的父任务' },
+		description: '',
+		log: [],
+	};
+	const cancelled: TaskRecord = {
+		task: { ...record.task, path: 'Projects/tasks/C.md', title: 'C', status: '已取消' },
+		description: '',
+		log: [],
+	};
+
+	function grid(rows: { record: TaskRecord; depth: number; childCount: number; missingParent?: string }[]) {
+		return render(TimelineGrid, {
+			rows,
+			zoom: 'day' as const,
+			today: '2026-12-12',
+			collapsed: new Set<string>(),
+			selectedPath: undefined,
+			jumpToken: 0,
+			onToggle: () => {},
+			onSelect: () => {},
+			onOpen: () => {},
+		});
+	}
+
+	it('flags a branch whose parent note is missing', () => {
+		const { target, destroy } = grid([{ record: orphan, depth: 0, childCount: 0, missingParent: '已删除的父任务' }]);
+		expect(target.querySelector('.pp-warning')?.textContent).toContain('父任务找不到：已删除的父任务');
+		destroy();
+	});
+
+	it('flags it in the task detail too', () => {
+		const { target, destroy } = render(TaskDetail, {
+			record: orphan,
+			parent: undefined,
+			missingParent: '已删除的父任务',
+			branches: [],
+			onBack: () => {},
+			onOpen: () => {},
+			openNote: () => {},
+		});
+		expect(target.querySelector('.pp-warning')?.textContent).toContain('[[已删除的父任务]]');
+		destroy();
+	});
+
+	it('draws cancelled tasks differently from done ones and lists both in the legend', () => {
+		const done: TaskRecord = { ...cancelled, task: { ...cancelled.task, path: 'D.md', status: '已完成' } };
+		const { target, destroy } = grid([
+			{ record: cancelled, depth: 0, childCount: 0 },
+			{ record: done, depth: 0, childCount: 0 },
+		]);
+		const bars = [...target.querySelectorAll('.pp-bar')];
+		expect(bars[0]?.classList.contains('is-cancelled')).toBe(true);
+		expect(bars[1]?.classList.contains('is-done')).toBe(true);
+		expect(bars[0]?.className).not.toEqual(bars[1]?.className);
+		const legend = target.querySelector('.pp-legend')?.textContent ?? '';
+		expect(legend).toContain('已完成');
+		expect(legend).toContain('已取消');
 		destroy();
 	});
 });

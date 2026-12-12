@@ -287,6 +287,15 @@
 	color: var(--text-muted);
 }
 
+.pp-task-title.is-cancelled {
+	color: var(--text-muted);
+	text-decoration: line-through;
+}
+
+.pp-warning {
+	color: var(--text-warning, #b45309);
+}
+
 .pp-lane {
 	position: relative;
 	flex: none;
@@ -364,10 +373,16 @@
 	background: var(--pp-highlight);
 }
 
-.pp-bar.is-done,
-.pp-bar.is-cancelled {
+.pp-bar.is-done {
 	background: var(--pp-done);
 	opacity: 0.6;
+}
+
+/* Cancelled: hollow and hatched, so it reads differently from done. */
+.pp-bar.is-cancelled {
+	background: repeating-linear-gradient(-45deg, var(--pp-done) 0 2px, transparent 2px 6px);
+	border: 1px solid var(--pp-done);
+	opacity: 0.8;
 }
 
 .pp-bar.is-todo {
@@ -436,6 +451,12 @@
 .pp-swatch.is-done {
 	background: var(--pp-done);
 	opacity: 0.6;
+}
+
+.pp-swatch.is-cancelled {
+	box-sizing: border-box;
+	background: repeating-linear-gradient(-45deg, var(--pp-done) 0 2px, transparent 2px 5px);
+	border: 1px solid var(--pp-done);
 }
 
 .pp-swatch.is-todo {
@@ -589,6 +610,16 @@
 	color: var(--text-normal);
 }
 
+.pp-pill.is-done,
+.pp-pill.is-cancelled {
+	background: var(--background-modifier-hover);
+	color: var(--text-muted);
+}
+
+.pp-pill.is-cancelled {
+	text-decoration: line-through;
+}
+
 .pp-pill.is-blocked {
 	background: var(--pp-highlight);
 	color: #111d4e;
@@ -661,9 +692,13 @@
 	background: var(--pp-highlight);
 }
 
-.pp-dot-small.is-done,
-.pp-dot-small.is-cancelled {
+.pp-dot-small.is-done {
 	background: var(--pp-done);
+}
+
+.pp-dot-small.is-cancelled {
+	background: repeating-linear-gradient(-45deg, var(--pp-done) 0 1.5px, transparent 1.5px 3px);
+	border: 1px solid var(--pp-done);
 }
 
 .pp-dot-small.is-todo {

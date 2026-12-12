@@ -3,7 +3,7 @@ import { extractDescription } from '../src/data/progressLog';
 import type { Task, TaskRecord } from '../src/data/types';
 import { addDays, shortDate, toDay, weekday } from '../src/ui/timeline/dates';
 import { barSpan, makeScale, timelineRange } from '../src/ui/timeline/scale';
-import { ALL_PROJECTS, buildRows, projectsOf } from '../src/ui/timeline/tree';
+import { ALL_PROJECTS, buildRows, missingParent, projectsOf } from '../src/ui/timeline/tree';
 
 function rec(path: string, opts: Partial<Task> = {}, logDates: string[] = []): TaskRecord {
 	return {
@@ -88,6 +88,32 @@ describe('buildRows', () => {
 		expect(buildRows(hidden, { ...all, hideFinished: true }, new Set()).map((r) => [r.record.task.path, r.depth])).toEqual([['c', 0]]);
 		const cycle = [rec('x', { parent: 'y' }), rec('y', { parent: 'x' })];
 		expect(buildRows(cycle, all, new Set())).toHaveLength(2);
+	});
+
+	it('marks branches whose parent is not a known task', () => {
+		const rows = buildRows(
+			[
+				rec('ok-parent'),
+				rec('ok-child', { parent: 'ok-parent', parentLink: 'ok-parent' }),
+				rec('orphan', { parentLink: '不存在' }),
+				rec('not-a-task', { parent: 'notes/plain.md', parentLink: 'plain' }),
+			],
+			all,
+			new Set(),
+		);
+		expect(Object.fromEntries(rows.map((r) => [r.record.task.path, r.missingParent]))).toEqual({
+			'ok-parent': undefined,
+			'ok-child': undefined,
+			orphan: '不存在',
+			'not-a-task': 'plain',
+		});
+	});
+
+	it('does not flag a parent that is only hidden by a filter', () => {
+		const known = new Set(['p']);
+		expect(missingParent(rec('c', { parent: 'p', parentLink: 'p' }), known)).toBeUndefined();
+		const rows = buildRows([rec('p', { status: '已完成' }), rec('c', { parent: 'p', parentLink: 'p' })], { ...all, hideFinished: true }, new Set());
+		expect(rows.map((r) => [r.record.task.path, r.missingParent])).toEqual([['c', undefined]]);
 	});
 
 	it('lists projects', () => {

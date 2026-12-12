@@ -95,8 +95,14 @@
 						<span class="pp-branch-mark">↳</span>
 					{/if}
 					<div class="pp-label-text">
-						<div class="pp-task-title" class:is-root={row.depth === 0}>{task.title}</div>
-						<div class="pp-task-meta">{meta(row)}</div>
+						<div class="pp-task-title" class:is-root={row.depth === 0} class:is-cancelled={task.status === '已取消'}>{task.title}</div>
+						{#if row.missingParent}
+							<div class="pp-task-meta pp-warning" title="parent: [[{row.missingParent}]] 指向的笔记不存在或不是任务，暂按顶层任务显示">
+								⚠ 父任务找不到：{row.missingParent}
+							</div>
+						{:else}
+							<div class="pp-task-meta">{meta(row)}</div>
+						{/if}
 					</div>
 				</div>
 				<div class="pp-lane pp-lane-grid" style:width="{scale.width}px" style:--pp-day="{scale.dayWidth}px">
@@ -133,6 +139,7 @@
 	<span><i class="pp-swatch is-active"></i>进行中</span>
 	<span><i class="pp-swatch is-blocked"></i>受阻</span>
 	<span><i class="pp-swatch is-done"></i>已完成</span>
+	<span><i class="pp-swatch is-cancelled"></i>已取消</span>
 	<span><i class="pp-swatch is-todo"></i>未开始</span>
 	<span><i class="pp-legend-dot"></i>进度记录</span>
 	<span><i class="pp-legend-today"></i>今天</span>

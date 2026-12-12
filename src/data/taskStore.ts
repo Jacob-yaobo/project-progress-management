@@ -111,6 +111,7 @@ export class TaskStore {
 			title: file.basename,
 			project: String(fm.project ?? ''),
 			parent,
+			parentLink: linkText,
 			status,
 			start: String(fm.start ?? ''),
 			due: fm.due ? String(fm.due) : undefined,
