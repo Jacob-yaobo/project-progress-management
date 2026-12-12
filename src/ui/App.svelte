@@ -3,7 +3,7 @@
 	import type { TaskRecord } from '../data/types';
 	import { toDay } from './timeline/dates';
 	import type { Zoom } from './timeline/scale';
-	import { ALL_PROJECTS, buildRows, projectsOf } from './timeline/tree';
+	import { ALL_PROJECTS, buildRows, missingParent, projectsOf } from './timeline/tree';
 	import StatCards from './StatCards.svelte';
 	import TimelineGrid from './TimelineGrid.svelte';
 	import SelectedPanel from './SelectedPanel.svelte';
@@ -77,6 +77,7 @@
 		<TaskDetail
 			record={detail}
 			parent={detail.task.parent ? byPath.get(detail.task.parent) : undefined}
+			missingParent={missingParent(detail, new Set(byPath.keys()))}
 			branches={records.filter((r) => r.task.parent === detail.task.path).sort((a, b) => a.task.start.localeCompare(b.task.start))}
 			onBack={() => (detailPath = undefined)}
 			onOpen={(path) => (detailPath = path)}

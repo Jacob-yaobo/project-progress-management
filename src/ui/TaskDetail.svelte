@@ -5,12 +5,14 @@
 	interface Props {
 		record: TaskRecord;
 		parent: TaskRecord | undefined;
+		/** Link text of a parent that has no task note. */
+		missingParent: string | undefined;
 		branches: TaskRecord[];
 		onBack: () => void;
 		onOpen: (path: string) => void;
 		openNote: (path: string) => void;
 	}
-	let { record, parent, branches, onBack, onOpen, openNote }: Props = $props();
+	let { record, parent, missingParent, branches, onBack, onOpen, openNote }: Props = $props();
 
 	const task = $derived(record.task);
 	const metaLine = $derived(
@@ -32,7 +34,9 @@
 			<h1 class="pp-title">{task.title}</h1>
 			<span class="pp-pill {dotClass(task.status)}">{task.status}</span>
 		</div>
-		{#if parent}
+		{#if missingParent}
+			<p class="pp-sub pp-warning">⚠ 父任务找不到：笔记里写的 parent 是 [[{missingParent}]]，但没有这个任务笔记。可能被改名、删除或不在任务文件夹里。现在按顶层任务显示。</p>
+		{:else if parent}
 			<p class="pp-sub">属于 <button class="pp-link" onclick={() => onOpen(parent.task.path)}>{parent.task.title}</button></p>
 		{/if}
 		<p class="pp-sub">{metaLine}</p>
@@ -56,7 +60,7 @@
 				<p class="pp-muted">还没有进度记录。</p>
 			{:else}
 				<ul class="pp-log">
-					{#each record.log as entry (entry.date + entry.note)}
+					{#each record.log as entry, i (i)}
 						<li>
 							<span class="pp-muted">{entry.date}</span>
 							<span>

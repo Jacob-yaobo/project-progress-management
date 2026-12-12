@@ -7,8 +7,10 @@ export interface Task {
 	path: string;
 	title: string;
 	project: string;
-	/** Path of the parent task note, if this task is a branch. */
+	/** Path of the parent task note, if this task is a branch and the link resolves. */
 	parent?: string;
+	/** The `parent` link text as written, even when it points to no note. */
+	parentLink?: string;
 	status: TaskStatus;
 	start: string;
 	due?: string;
