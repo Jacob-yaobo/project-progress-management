@@ -38,7 +38,8 @@ describe('scale', () => {
 
 	it('labels Mondays in week view and months only in month view', () => {
 		const week = makeScale([toDay('2026-12-01'), toDay('2026-12-31')], 'week');
-		expect(week.ticks.filter((t) => t.label).map((t) => t.label)).toEqual(['1', '7', '14', '21', '28']);
+		expect(week.ticks.filter((t) => t.label).map((t) => t.label)).toEqual(['12/7', '12/14', '12/21', '12/28']);
+		expect(week.ticks.filter((t) => t.grid).length).toBe(4);
 		const month = makeScale([toDay('2026-11-15'), toDay('2027-02-10')], 'month');
 		expect(month.ticks.map((t) => t.month)).toEqual(['2026年11月', '12月', '2027年1月', '2月']);
 	});

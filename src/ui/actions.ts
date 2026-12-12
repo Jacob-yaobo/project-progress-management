@@ -26,5 +26,6 @@ export interface TaskActions {
 	recordProgress: (path: string, entry: ProgressEntry) => Promise<void>;
 	editProgress: (path: string, index: number, entry: ProgressEntry) => Promise<void>;
 	deleteProgress: (path: string, index: number) => Promise<void>;
-	deleteTask: (path: string) => Promise<void>;
+	/** With `withBranches`, its branches (and theirs) are deleted too. */
+	deleteTask: (path: string, withBranches: boolean) => Promise<void>;
 }

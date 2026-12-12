@@ -5,7 +5,9 @@ import type { ProgressEntry } from '../src/data/progressLog';
 import type { TaskRecord } from '../src/data/types';
 import type { TaskActions, TaskFormValues } from '../src/ui/actions';
 import App from '../src/ui/App.svelte';
-import { descendantsOf, parentOptions } from '../src/ui/timeline/tree';
+import { latestEntry } from '../src/data/progressLog';
+import { taskSpans } from '../src/ui/timeline/scale';
+import { buildRows, descendantsOf, parentOptions } from '../src/ui/timeline/tree';
 import { fireResize } from './setup';
 
 function rec(path: string, title: string, extra: Partial<TaskRecord['task']> = {}, log: ProgressEntry[] = []): TaskRecord {
@@ -75,6 +77,38 @@ async function submit(form: HTMLFormElement) {
 	form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 	await settle();
 }
+
+describe('latest entry', () => {
+	it('picks the latest date, and the higher line on the same day', () => {
+		expect(latestEntry([])).toBeUndefined();
+		const a = { date: '2026-12-01', note: 'a' };
+		const b = { date: '2026-12-09', note: 'b' };
+		const c = { date: '2026-12-09', note: 'c' };
+		expect(latestEntry([a, b, c])).toBe(b);
+	});
+});
+
+describe('timeline filters, spans and connectors', () => {
+	it('filters by a top-level task and its branches, or by project tag', () => {
+		const paths = (project: string) => buildRows(records, { project, hideFinished: false }, new Set()).map((r) => r.record.task.path);
+		expect(paths('t:T/父.md')).toEqual(['T/父.md', 'T/子.md', 'T/孙.md']);
+		expect(paths('p:课程')).toEqual(['T/别的.md']);
+		expect(paths('课程')).toEqual(['T/别的.md']);
+	});
+
+	it('widens a parent bar to cover its branches', () => {
+		const p = rec('P.md', 'P', { start: '2026-12-05', due: '2026-12-08' });
+		const k = rec('K.md', 'K', { parent: 'P.md', start: '2026-12-01', due: '2026-12-20' });
+		const spans = taskSpans([p, k], '2026-12-12');
+		expect(spans.get('P.md')).toEqual(['2026-12-01', '2026-12-20']);
+		expect(spans.get('K.md')).toEqual(['2026-12-01', '2026-12-20']);
+	});
+
+	it('starts a bar no later than its first progress entry', () => {
+		const r = rec('A.md', 'A', { start: '2026-12-05', due: '2026-12-08' }, [{ date: '2026-12-02', note: '' }]);
+		expect(taskSpans([r], '2026-12-12').get('A.md')).toEqual(['2026-12-02', '2026-12-08']);
+	});
+});
 
 describe('parent choices', () => {
 	it('leaves out the task itself and everything below it', () => {
@@ -201,16 +235,37 @@ describe('task detail', () => {
 		destroy();
 	});
 
-	it('deletes a task after confirming and says branches are kept', async () => {
+	it('asks whether to delete the branches too', async () => {
 		const actions = fakeActions();
 		const { target, destroy } = await openParent(actions);
 		button(target, '删除').click();
 		flushSync();
-		expect(target.querySelector('.pp-confirm-message')?.textContent).toContain('1 个分支会保留');
-		button(target.querySelector('.pp-modal')!, '删除').click();
+		expect(target.querySelector('.pp-confirm-message')?.textContent).toContain('下面有 2 个分支');
+		button(target.querySelector('.pp-modal')!, '只删这一个').click();
 		await settle();
-		expect(actions.deleteTask).toHaveBeenCalledWith('T/父.md');
+		expect(actions.deleteTask).toHaveBeenCalledWith('T/父.md', false);
 		expect(target.querySelector('.pp-detail')).toBeNull();
+		destroy();
+	});
+
+	it('deletes the task with its branches', async () => {
+		const actions = fakeActions();
+		const { target, destroy } = await openParent(actions);
+		button(target, '删除').click();
+		flushSync();
+		button(target.querySelector('.pp-modal')!, '连分支一起删（3 条笔记）').click();
+		await settle();
+		expect(actions.deleteTask).toHaveBeenCalledWith('T/父.md', true);
+		destroy();
+	});
+
+	it('marks the task done when progress reaches 100%', async () => {
+		const actions = fakeActions();
+		const { target, destroy } = await openParent(actions);
+		const form = target.querySelector<HTMLFormElement>('.pp-record form')!;
+		const number = form.querySelector<HTMLInputElement>('input[type=number]')!;
+		type(number, '100');
+		expect(field(form, '状态').value).toBe('已完成');
 		destroy();
 	});
 
@@ -256,6 +311,15 @@ describe('narrow view (phone)', () => {
 		target.querySelector<HTMLElement>('.pp-row:not(.pp-row-head) .pp-label')!.click();
 		flushSync();
 		expect(target.querySelector('.pp-detail h1')?.textContent).toBe('父');
+		destroy();
+	});
+});
+
+describe('timeline drawing', () => {
+	it('draws connectors to visible branches and dates the today tag', async () => {
+		const { target, destroy } = await renderApp(fakeActions());
+		expect(target.querySelectorAll('.pp-connector')).toHaveLength(2);
+		expect(target.querySelector('.pp-today-tag')?.textContent).toBe('今天 12/12');
 		destroy();
 	});
 });

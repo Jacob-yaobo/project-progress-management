@@ -3,6 +3,7 @@ import { parseLinkTarget, sanitizeTitle } from './naming';
 import {
 	extractDescription,
 	insertProgressEntry,
+	latestEntry,
 	parseProgressLog,
 	removeProgressEntry,
 	replaceDescription,
@@ -172,39 +173,44 @@ export class TaskStore {
 	}
 
 	/**
-	 * Adds an entry to the top of the progress log and copies its status and
-	 * percentage into the frontmatter.
+	 * Adds an entry to the top of the progress log, then updates the
+	 * frontmatter from the latest entry.
 	 */
 	async recordProgress(path: string, entry: Omit<ProgressEntry, 'date'> & { date?: string }): Promise<void> {
 		const file = this.requireFile(path);
 		const full: ProgressEntry = { ...entry, date: entry.date ?? today() };
 		if (full.status === '已完成') full.progress = 100;
 		await this.app.vault.process(file, (content) => insertProgressEntry(content, full));
-		const patch: TaskPatch = {};
-		if (full.status) patch.status = full.status;
-		if (full.progress !== undefined) patch.progress = full.progress;
-		if (Object.keys(patch).length) await this.updateTask(path, patch);
+		await this.syncFromLog(path);
 	}
 
-	/**
-	 * Replaces the entry at `index` (0 = newest). When it is the newest entry,
-	 * its status and percentage are copied into the frontmatter.
-	 */
+	/** Replaces the entry at `index` (0 = first in the note), then updates the frontmatter from the latest entry. */
 	async editProgress(path: string, index: number, entry: ProgressEntry): Promise<void> {
 		const file = this.requireFile(path);
 		const full: ProgressEntry = { ...entry };
 		if (full.status === '已完成') full.progress = 100;
 		await this.app.vault.process(file, (content) => replaceProgressEntry(content, index, full));
-		if (index !== 0) return;
-		const patch: TaskPatch = {};
-		if (full.status) patch.status = full.status;
-		if (full.progress !== undefined) patch.progress = full.progress;
-		if (Object.keys(patch).length) await this.updateTask(path, patch);
+		await this.syncFromLog(path);
 	}
 
-	/** Removes the entry at `index` (0 = newest). The frontmatter is left as it is. */
+	/** Removes the entry at `index` (0 = first in the note), then updates the frontmatter from the latest remaining entry. */
 	async deleteProgress(path: string, index: number): Promise<void> {
 		await this.app.vault.process(this.requireFile(path), (content) => removeProgressEntry(content, index));
+		await this.syncFromLog(path);
+	}
+
+	/**
+	 * Copies status and percentage of the latest entry (by date) into the
+	 * frontmatter. Left as it is when the log is empty.
+	 */
+	private async syncFromLog(path: string): Promise<void> {
+		const content = await this.app.vault.read(this.requireFile(path));
+		const latest = latestEntry(parseProgressLog(content).entries);
+		if (!latest) return;
+		const patch: TaskPatch = {};
+		if (latest.status) patch.status = latest.status;
+		if (latest.progress !== undefined) patch.progress = latest.progress;
+		if (Object.keys(patch).length) await this.updateTask(path, patch);
 	}
 
 	/** Replaces the free text above the progress log. */
@@ -229,9 +235,20 @@ export class TaskStore {
 		return target;
 	}
 
-	/** Moves the note to the trash, following the user's trash setting. Branches are kept and become top-level. */
-	async deleteTask(path: string): Promise<void> {
-		await this.app.fileManager.trashFile(this.requireFile(path));
+	/**
+	 * Moves the note to the trash, following the user's trash setting. With
+	 * `withBranches`, all of its branches (and theirs) go too; otherwise they
+	 * stay and show as having a missing parent.
+	 */
+	async deleteTask(path: string, withBranches = false): Promise<void> {
+		const paths = [path];
+		if (withBranches) {
+			const tasks = this.listTasks();
+			for (let i = 0; i < paths.length; i++) {
+				for (const t of tasks) if (t.parent === paths[i] && !paths.includes(t.path)) paths.push(t.path);
+			}
+		}
+		for (const p of paths.reverse()) await this.app.fileManager.trashFile(this.requireFile(p));
 	}
 
 	// ----- helpers -----
