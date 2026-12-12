@@ -1,7 +1,7 @@
 import { normalizePath, type App, type TFile } from 'obsidian';
 import { parseLinkTarget, sanitizeTitle } from './naming';
-import { insertProgressEntry, parseProgressLog, type ProgressEntry, type ProgressLog } from './progressLog';
-import { TASK_STATUSES, type Task, type TaskStatus } from './types';
+import { extractDescription, insertProgressEntry, parseProgressLog, type ProgressEntry, type ProgressLog } from './progressLog';
+import { TASK_STATUSES, type Task, type TaskRecord, type TaskStatus } from './types';
 
 export interface NewTask {
 	title: string;
@@ -72,6 +72,18 @@ export class TaskStore {
 		if (!file || !task) return null;
 		const content = await this.app.vault.cachedRead(file);
 		return { task, log: parseProgressLog(content) };
+	}
+
+	/** All tasks with their description and progress log, read from the notes. */
+	async loadAll(): Promise<TaskRecord[]> {
+		const tasks = this.listTasks();
+		return Promise.all(
+			tasks.map(async (task) => {
+				const file = this.app.vault.getFileByPath(task.path);
+				const content = file ? await this.app.vault.cachedRead(file) : '';
+				return { task, description: extractDescription(content), log: parseProgressLog(content).entries };
+			}),
+		);
 	}
 
 	/** Direct branches of a task. */

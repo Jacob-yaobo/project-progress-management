@@ -1,13 +1,14 @@
-import { ItemView, type WorkspaceLeaf } from 'obsidian';
+import { debounce, ItemView, TFile, type WorkspaceLeaf } from 'obsidian';
 import { mount, unmount } from 'svelte';
-import Timeline from '../ui/Timeline.svelte';
-import type { TaskStore } from '../data/taskStore';
+import App from '../ui/App.svelte';
+import { today, type TaskStore } from '../data/taskStore';
 
 export const VIEW_TYPE_TIMELINE = 'project-progress-timeline';
 
-/** Obsidian view that hosts the Svelte timeline. */
+/** Obsidian view that hosts the Svelte app. */
 export class TimelineView extends ItemView {
 	private component: ReturnType<typeof mount> | undefined;
+	private listeners = new Set<() => void>();
 
 	constructor(
 		leaf: WorkspaceLeaf,
@@ -21,7 +22,7 @@ export class TimelineView extends ItemView {
 	}
 
 	getDisplayText(): string {
-		return 'Project timeline';
+		return '项目进度';
 	}
 
 	getIcon(): string {
@@ -29,21 +30,37 @@ export class TimelineView extends ItemView {
 	}
 
 	async onOpen(): Promise<void> {
-		this.render();
-		// Re-render when task notes change.
-		this.registerEvent(this.app.metadataCache.on('resolved', () => this.render()));
+		this.contentEl.addClass('pp-view');
+		const notify = debounce(() => this.listeners.forEach((fn) => fn()), 300, true);
+		this.registerEvent(this.app.metadataCache.on('changed', notify));
+		this.registerEvent(this.app.vault.on('delete', notify));
+		this.registerEvent(this.app.vault.on('rename', notify));
+
+		this.component = mount(App, {
+			target: this.contentEl,
+			props: {
+				load: () => this.store.loadAll(),
+				subscribe: (fn: () => void) => {
+					this.listeners.add(fn);
+					return () => this.listeners.delete(fn);
+				},
+				openNote: (path: string) => {
+					const file = this.app.vault.getAbstractFileByPath(path);
+					if (file instanceof TFile) void this.app.workspace.getLeaf('tab').openFile(file);
+				},
+				today,
+			},
+		});
 	}
 
 	async onClose(): Promise<void> {
+		this.listeners.clear();
 		if (this.component) await unmount(this.component);
 		this.component = undefined;
 	}
 
-	private render(): void {
-		if (this.component) void unmount(this.component);
-		this.component = mount(Timeline, {
-			target: this.contentEl,
-			props: { tasks: this.store.listTasks() },
-		});
+	/** Re-reads all task notes, e.g. after the tasks folder setting changes. */
+	refresh(): void {
+		this.listeners.forEach((fn) => fn());
 	}
 }

@@ -1,0 +1,140 @@
+<script lang="ts">
+	import { shortDate } from './timeline/dates';
+	import { barSpan, makeScale, timelineRange, type Zoom } from './timeline/scale';
+	import type { Row } from './timeline/tree';
+
+	interface Props {
+		rows: Row[];
+		zoom: Zoom;
+		today: string;
+		collapsed: ReadonlySet<string>;
+		selectedPath: string | undefined;
+		/** Incremented to scroll today into view. */
+		jumpToken: number;
+		onToggle: (path: string) => void;
+		onSelect: (path: string) => void;
+		onOpen: (path: string) => void;
+	}
+	let { rows, zoom, today, collapsed, selectedPath, jumpToken, onToggle, onSelect, onOpen }: Props = $props();
+
+	const LABEL_WIDTH = 300;
+	let scroller = $state<HTMLDivElement | undefined>(undefined);
+
+	const scale = $derived(makeScale(timelineRange(rows.map((r) => r.record), today), zoom));
+	const todayX = $derived(scale.x(today));
+
+	function scrollToToday() {
+		if (!scroller) return;
+		const visible = scroller.clientWidth - LABEL_WIDTH;
+		scroller.scrollLeft = Math.max(0, todayX - visible / 3);
+	}
+
+	$effect(() => {
+		void jumpToken;
+		void zoom;
+		// Wait for the new layout before scrolling.
+		requestAnimationFrame(scrollToToday);
+	});
+
+	function meta(row: Row): string {
+		const { task, log } = row.record;
+		const parts: string[] = [task.status];
+		if (row.depth === 0) {
+			if (task.project) parts.push(task.project);
+			if (row.childCount) parts.push(`${row.childCount} 个分支`);
+		}
+		if (log[0]) parts.push(`${shortDate(log[0].date)}更新`);
+		return parts.join(' · ');
+	}
+
+	function statusClass(status: string): string {
+		return (
+			{ 进行中: 'is-active', 受阻: 'is-blocked', 已完成: 'is-done', 已取消: 'is-cancelled', 未开始: 'is-todo' }[status] ?? 'is-todo'
+		);
+	}
+</script>
+
+<div class="pp-card pp-grid" bind:this={scroller}>
+	<div class="pp-grid-inner" style:width="{LABEL_WIDTH + scale.width}px">
+		<div class="pp-row pp-row-head">
+			<div class="pp-label pp-label-head">任务</div>
+			<div class="pp-lane" style:width="{scale.width}px">
+				{#each scale.ticks as tick (tick.day)}
+					{#if tick.month}<span class="pp-tick-month" style:left="{tick.x + 3}px">{tick.month}</span>{/if}
+					{#if tick.label}<span class="pp-tick-day" style:left="{tick.x + 3}px">{tick.label}</span>{/if}
+				{/each}
+				<div class="pp-today-line" style:left="{todayX}px"></div>
+				<span class="pp-today-tag" style:left="{todayX - 18}px">今天</span>
+			</div>
+		</div>
+
+		{#each rows as row (row.record.task.path)}
+			{@const task = row.record.task}
+			{@const log = row.record.log}
+			{@const span = barSpan(task, log[0]?.date, today)}
+			<div class="pp-row" class:is-selected={task.path === selectedPath}>
+				<div
+					class="pp-label"
+					style:padding-left="{10 + row.depth * 26}px"
+					role="button"
+					tabindex="0"
+					onclick={() => onSelect(task.path)}
+					ondblclick={() => onOpen(task.path)}
+					onkeydown={(e) => e.key === 'Enter' && onOpen(task.path)}
+				>
+					{#if row.childCount}
+						<button
+							class="pp-toggle"
+							aria-label={collapsed.has(task.path) ? '展开分支' : '收起分支'}
+							onclick={(e) => {
+								e.stopPropagation();
+								onToggle(task.path);
+							}}>{collapsed.has(task.path) ? '▸' : '▾'}</button
+						>
+					{:else if row.depth > 0}
+						<span class="pp-branch-mark">↳</span>
+					{/if}
+					<div class="pp-label-text">
+						<div class="pp-task-title" class:is-root={row.depth === 0}>{task.title}</div>
+						<div class="pp-task-meta">{meta(row)}</div>
+					</div>
+				</div>
+				<div class="pp-lane pp-lane-grid" style:width="{scale.width}px" style:--pp-day="{scale.dayWidth}px">
+					<div class="pp-today-line is-faint" style:left="{todayX}px"></div>
+					{#if span}
+						{@const left = scale.x(span[0])}
+						{@const width = Math.max(scale.dayWidth, scale.x(span[1]) - left + scale.dayWidth)}
+						<button
+							class="pp-bar {statusClass(task.status)}"
+							class:is-root={row.depth === 0}
+							style:left="{left}px"
+							style:width="{width}px"
+							aria-label="{task.title}，{task.progress}%"
+							onclick={() => onSelect(task.path)}
+							ondblclick={() => onOpen(task.path)}
+						></button>
+						{#each log as entry (entry.date + entry.note)}
+							{#if entry.date >= span[0] && entry.date <= span[1]}
+								<span class="pp-dot" style:left="{scale.x(entry.date) + scale.dayWidth / 2 - 6}px" title="{entry.date} {entry.note}"></span>
+							{/if}
+						{/each}
+						<span class="pp-bar-note" style:left="{left + width + 12}px">
+							{log[0]?.note ?? ''}
+							{#if row.depth === 0 && task.due}<span class="pp-bar-due">　截止 {shortDate(task.due)}</span>{/if}
+						</span>
+					{/if}
+				</div>
+			</div>
+		{/each}
+	</div>
+</div>
+
+<div class="pp-legend">
+	<span><i class="pp-swatch is-active"></i>进行中</span>
+	<span><i class="pp-swatch is-blocked"></i>受阻</span>
+	<span><i class="pp-swatch is-done"></i>已完成</span>
+	<span><i class="pp-swatch is-todo"></i>未开始</span>
+	<span><i class="pp-legend-dot"></i>进度记录</span>
+	<span><i class="pp-legend-today"></i>今天</span>
+	<span class="pp-legend-hint">单击选中，双击打开详情</span>
+</div>

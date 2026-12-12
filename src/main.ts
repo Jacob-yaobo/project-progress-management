@@ -13,12 +13,12 @@ export default class ProjectProgressPlugin extends Plugin {
 
 		this.registerView(VIEW_TYPE_TIMELINE, (leaf) => new TimelineView(leaf, this.store));
 
-		this.addRibbonIcon('gantt-chart', 'Open project timeline', () => {
+		this.addRibbonIcon('gantt-chart', '打开项目时间线', () => {
 			void this.activateView();
 		});
 		this.addCommand({
 			id: 'open-timeline',
-			name: 'Open project timeline',
+			name: '打开项目时间线',
 			callback: () => void this.activateView(),
 		});
 
@@ -41,5 +41,13 @@ export default class ProjectProgressPlugin extends Plugin {
 
 	async saveSettings() {
 		await this.saveData(this.settings);
+		this.refreshViews();
+	}
+
+	/** Re-reads tasks in every open timeline, e.g. after the tasks folder changes. */
+	refreshViews() {
+		for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_TIMELINE)) {
+			if (leaf.view instanceof TimelineView) leaf.view.refresh();
+		}
 	}
 }
