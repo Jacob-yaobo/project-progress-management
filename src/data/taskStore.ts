@@ -11,7 +11,7 @@ import {
 	type ProgressEntry,
 	type ProgressLog,
 } from './progressLog';
-import { TASK_STATUSES, type Task, type TaskRecord, type TaskStatus } from './types';
+import { parsePriority, TASK_STATUSES, type Priority, type Task, type TaskRecord, type TaskStatus } from './types';
 
 export interface NewTask {
 	title: string;
@@ -23,11 +23,16 @@ export interface NewTask {
 	due?: string;
 	progress?: number;
 	description?: string;
+	priority?: Priority;
+	/** Finish date; setting it marks the task done. */
+	done?: string;
 }
 
-export type TaskPatch = Partial<Pick<Task, 'project' | 'status' | 'start' | 'due' | 'progress'>> & {
+export type TaskPatch = Partial<Pick<Task, 'project' | 'status' | 'start' | 'due' | 'progress' | 'order' | 'done'>> & {
 	/** Path of the new parent, or null to make it a top-level task. */
 	parent?: string | null;
+	/** null clears it. */
+	priority?: Priority | null;
 };
 
 export interface TaskDetail {
@@ -113,6 +118,9 @@ export class TaskStore {
 		const rawProgress = Number(fm.progress ?? 0);
 		const progress = status === '已完成' ? 100 : Number.isFinite(rawProgress) ? clamp(rawProgress) : 0;
 
+		const order = Number(fm.order);
+		const done = fm.done ? String(fm.done) : undefined;
+
 		const linkText = parseLinkTarget(fm.parent);
 		const parent = linkText ? this.app.metadataCache.getFirstLinkpathDest(linkText, file.path)?.path : undefined;
 
@@ -126,6 +134,9 @@ export class TaskStore {
 			start: String(fm.start ?? ''),
 			due: fm.due ? String(fm.due) : undefined,
 			progress,
+			priority: parsePriority(fm.priority),
+			order: fm.order !== undefined && fm.order !== null && Number.isFinite(order) ? order : undefined,
+			done: status === '已完成' ? done : undefined,
 		};
 	}
 
@@ -148,6 +159,9 @@ export class TaskStore {
 			fm.start = input.start ?? today();
 			if (input.due) fm.due = input.due;
 			fm.progress = clamp(input.progress ?? 0);
+			if (input.priority) fm.priority = input.priority;
+			if (input.done) fm.status = '已完成';
+			applyDone(fm, input.done);
 		});
 		return file;
 	}
@@ -168,7 +182,13 @@ export class TaskStore {
 				if (patch.parent) fm.parent = this.linkTo(patch.parent, path);
 				else delete fm.parent;
 			}
-			if (fm.status === '已完成') fm.progress = 100;
+			if (patch.priority !== undefined) {
+				if (patch.priority) fm.priority = patch.priority;
+				else delete fm.priority;
+			}
+			if (patch.order !== undefined) fm.order = patch.order;
+			if (patch.done) fm.status = '已完成';
+			applyDone(fm, patch.done);
 		});
 	}
 
@@ -210,7 +230,16 @@ export class TaskStore {
 		const patch: TaskPatch = {};
 		if (latest.status) patch.status = latest.status;
 		if (latest.progress !== undefined) patch.progress = latest.progress;
+		if (latest.status === '已完成') patch.done = latest.end ?? latest.date;
 		if (Object.keys(patch).length) await this.updateTask(path, patch);
+	}
+
+	/** Saves a new order for siblings: the given paths get order 0, 10, 20, … */
+	async reorder(paths: string[]): Promise<void> {
+		for (const [i, path] of paths.entries()) {
+			const task = this.getTask(path);
+			if (task?.order !== i * 10) await this.updateTask(path, { order: i * 10 });
+		}
 	}
 
 	/** Replaces the free text above the progress log. */
@@ -276,6 +305,20 @@ export class TaskStore {
 	private async ensureFolder(path: string): Promise<void> {
 		if (this.app.vault.getAbstractFileByPath(path)) return;
 		await this.app.vault.createFolder(path);
+	}
+}
+
+/**
+ * Keeps `done` in step with the status: a done task has a finish date (the
+ * given one, the one it had, or today) and 100%; any other status has none.
+ */
+function applyDone(fm: Record<string, unknown>, done: string | undefined): void {
+	if (fm.status === '已完成') {
+		if (done) fm.done = done;
+		else if (!fm.done) fm.done = today();
+		fm.progress = 100;
+	} else {
+		delete fm.done;
 	}
 }
 

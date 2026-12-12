@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { ProgressEntry } from '../data/progressLog';
-	import type { TaskRecord } from '../data/types';
+	import type { Priority, TaskRecord } from '../data/types';
 	import type { TaskActions, TaskFormValues } from './actions';
 	import ConfirmDialog from './forms/ConfirmDialog.svelte';
 	import Modal from './forms/Modal.svelte';
@@ -14,6 +14,7 @@
 		ALL_PROJECTS,
 		buildRows,
 		descendantsOf,
+		siblingsOf,
 		filterTag,
 		missingParent,
 		parentOptions,
@@ -130,6 +131,8 @@
 			start: todayDate,
 			due: '',
 			description: '',
+			priority: '',
+			done: '',
 		};
 	}
 
@@ -143,6 +146,8 @@
 			start: t.start,
 			due: t.due ?? '',
 			description: r.description,
+			priority: t.priority ?? '',
+			done: t.done ?? '',
 		};
 	}
 
@@ -173,9 +178,33 @@
 		if (selectedPath && gone.has(selectedPath)) selectedPath = undefined;
 	}
 
+	/** Moves `path` before or after `target` among its siblings and saves the order. */
+	async function reorder(path: string, target: string, after: boolean) {
+		const list = siblingsOf(records, path).map((r) => r.task.path).filter((p) => p !== path);
+		let at = list.indexOf(target);
+		if (at < 0) return;
+		if (after) at++;
+		list.splice(at, 0, path);
+		try {
+			await actions.reorder(list);
+		} catch {
+			return;
+		}
+		void refresh();
+	}
+
+	async function setPriority(path: string, priority: Priority | null) {
+		try {
+			await actions.setPriority(path, priority);
+		} catch {
+			return;
+		}
+		void refresh();
+	}
+
 	function entryLabel(entry: ProgressEntry | undefined): string {
 		if (!entry) return '';
-		return [entry.date, entry.status, entry.progress !== undefined ? `${entry.progress}%` : '', entry.note]
+		return [entry.end ? `${entry.date} → ${entry.end}` : entry.date, entry.status, entry.progress !== undefined ? `${entry.progress}%` : '', entry.note]
 			.filter(Boolean)
 			.join(' · ');
 	}
@@ -274,6 +303,8 @@
 				{compact}
 				{tapOpens}
 				{spans}
+				onReorder={reorder}
+				onPriority={setPriority}
 			/>
 
 			<SelectedPanel
@@ -340,6 +371,7 @@
 				<ProgressForm
 					initial={{
 						date: entry.date,
+						end: entry.end,
 						status: entry.status ?? target.task.status,
 						progress: entry.progress ?? target.task.progress,
 						note: entry.note,

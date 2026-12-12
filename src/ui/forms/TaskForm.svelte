@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { TASK_STATUSES } from '../../data/types';
+	import { PRIORITIES, TASK_STATUSES } from '../../data/types';
 	import type { TaskFormValues } from '../actions';
 	import type { ParentOption } from '../timeline/tree';
 
@@ -37,10 +37,16 @@
 			error = '截止日期不能早于开始日期。';
 			return;
 		}
+		if (values.done && values.start && values.done < values.start) {
+			error = '完成日期不能早于开始日期。';
+			return;
+		}
 		const project = values.project.trim() || (values.parent ? projectOf(values.parent) : '');
 		busy = true;
 		try {
-			await onSubmit({ ...values, title, project, description: values.description.trim() });
+			const status = values.done ? '已完成' : values.status;
+			const done = status === '已完成' ? values.done : '';
+			await onSubmit({ ...values, title, project, status, done, description: values.description.trim() });
 		} catch {
 			busy = false; // the view already showed what went wrong; keep the form open
 		}
@@ -75,6 +81,15 @@
 
 	<div class="pp-form-row">
 		<label class="pp-form-field">
+			<span>优先级</span>
+			<select bind:value={values.priority}>
+				<option value="">不设</option>
+				{#each PRIORITIES as p (p)}
+					<option value={p}>{p}</option>
+				{/each}
+			</select>
+		</label>
+		<label class="pp-form-field">
 			<span>状态</span>
 			<select bind:value={values.status}>
 				{#each TASK_STATUSES as s (s)}
@@ -89,6 +104,10 @@
 		<label class="pp-form-field">
 			<span>截止日期（可选）</span>
 			<input type="date" bind:value={values.due} />
+		</label>
+		<label class="pp-form-field">
+			<span>完成日期（可选）</span>
+			<input type="date" bind:value={values.done} />
 		</label>
 	</div>
 

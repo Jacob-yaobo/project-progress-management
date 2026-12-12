@@ -4,7 +4,7 @@
 	import { TASK_STATUSES, type TaskStatus } from '../../data/types';
 
 	interface Props {
-		initial: { date: string; status: TaskStatus; progress: number; note: string };
+		initial: { date: string; end?: string; status: TaskStatus; progress: number; note: string };
 		submitLabel: string;
 		onSubmit: (entry: ProgressEntry) => Promise<void>;
 		onCancel?: () => void;
@@ -15,7 +15,7 @@
 	let { initial, submitLabel, onSubmit, onCancel, resetAfterSubmit = false, autofocus = false }: Props = $props();
 
 	// svelte-ignore state_referenced_locally
-	let values = $state({ ...initial });
+	let values = $state({ end: '', ...initial });
 	let error = $state('');
 	let busy = $state(false);
 	let noteInput: HTMLTextAreaElement | undefined = $state();
@@ -41,10 +41,16 @@
 			error = '请选择日期。';
 			return;
 		}
+		if (values.end && values.end < values.date) {
+			error = '截止日期不能早于开始日期。';
+			return;
+		}
 		const progress = Math.min(100, Math.max(0, Math.round(Number(values.progress) || 0)));
 		busy = true;
 		try {
-			await onSubmit({ date: values.date, status: values.status, progress, note: values.note.trim() });
+			const entry: ProgressEntry = { date: values.date, status: values.status, progress, note: values.note.trim() };
+			if (values.end && values.end > values.date) entry.end = values.end;
+			await onSubmit(entry);
 			if (resetAfterSubmit) values.note = '';
 		} catch {
 			// the view already showed what went wrong; keep what was typed
@@ -61,8 +67,12 @@
 	</label>
 	<div class="pp-form-row">
 		<label class="pp-form-field">
-			<span>日期</span>
+			<span>开始日期</span>
 			<input type="date" bind:value={values.date} />
+		</label>
+		<label class="pp-form-field">
+			<span>截止日期（可选）</span>
+			<input type="date" bind:value={values.end} />
 		</label>
 		<label class="pp-form-field">
 			<span>状态</span>

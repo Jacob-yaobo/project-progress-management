@@ -1,5 +1,5 @@
 import type { ProgressEntry } from '../data/progressLog';
-import type { TaskStatus } from '../data/types';
+import type { Priority, TaskStatus } from '../data/types';
 
 /** What the new-task / edit-task form produces. */
 export interface TaskFormValues {
@@ -12,6 +12,10 @@ export interface TaskFormValues {
 	/** '' when there is no due date. */
 	due: string;
 	description: string;
+	/** '' when there is none. */
+	priority: Priority | '';
+	/** Finish date, '' when not finished. Setting it marks the task done. */
+	done: string;
 }
 
 /**
@@ -28,4 +32,7 @@ export interface TaskActions {
 	deleteProgress: (path: string, index: number) => Promise<void>;
 	/** With `withBranches`, its branches (and theirs) are deleted too. */
 	deleteTask: (path: string, withBranches: boolean) => Promise<void>;
+	setPriority: (path: string, priority: Priority | null) => Promise<void>;
+	/** Saves this order for a set of siblings. */
+	reorder: (paths: string[]) => Promise<void>;
 }

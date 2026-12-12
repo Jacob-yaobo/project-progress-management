@@ -99,6 +99,8 @@ export class TimelineView extends ItemView {
 						start: v.start || undefined,
 						due: v.due || undefined,
 						description: v.description,
+						priority: v.priority || undefined,
+						done: v.done || undefined,
 					});
 					return file.path;
 				}),
@@ -110,6 +112,8 @@ export class TimelineView extends ItemView {
 						status: v.status,
 						start: v.start,
 						due: v.due,
+						priority: v.priority || null,
+						done: v.done || undefined,
 					});
 					await store.updateDescription(path, v.description);
 					return store.renameTask(path, v.title);
@@ -118,6 +122,8 @@ export class TimelineView extends ItemView {
 			editProgress: (path, index, entry) => guard('修改进度记录', () => store.editProgress(path, index, entry)),
 			deleteProgress: (path, index) => guard('删除进度记录', () => store.deleteProgress(path, index)),
 			deleteTask: (path, withBranches) => guard('删除任务', () => store.deleteTask(path, withBranches)),
+			setPriority: (path, priority) => guard('设置优先级', () => store.updateTask(path, { priority })),
+			reorder: (paths) => guard('调整顺序', () => store.reorder(paths)),
 		};
 	}
 

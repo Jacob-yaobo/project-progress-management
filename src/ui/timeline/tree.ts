@@ -1,4 +1,4 @@
-import { FINISHED_STATUSES, type TaskRecord } from '../../data/types';
+import { FINISHED_STATUSES, PRIORITIES, type TaskRecord } from '../../data/types';
 
 export interface Row {
 	record: TaskRecord;
@@ -16,6 +16,31 @@ export function missingParent(record: TaskRecord, knownPaths: ReadonlySet<string
 	const { parent, parentLink } = record.task;
 	if (!parentLink) return undefined;
 	return parent && knownPaths.has(parent) ? undefined : parentLink;
+}
+
+const rank = (r: TaskRecord) => (r.task.priority ? PRIORITIES.indexOf(r.task.priority) : PRIORITIES.length);
+
+/**
+ * Timeline order among siblings: priority (高, 中, 低, none), then the saved
+ * order from drag-and-drop (tasks with one first), then start date and title.
+ */
+export function compareTasks(a: TaskRecord, b: TaskRecord): number {
+	const byRank = rank(a) - rank(b);
+	if (byRank) return byRank;
+	const oa = a.task.order, ob = b.task.order;
+	if (oa !== undefined && ob !== undefined && oa !== ob) return oa - ob;
+	if ((oa === undefined) !== (ob === undefined)) return oa === undefined ? 1 : -1;
+	return a.task.start.localeCompare(b.task.start) || a.task.title.localeCompare(b.task.title, 'zh');
+}
+
+/** Siblings of a task (same parent, or both top level) in timeline order, the task included. */
+export function siblingsOf(records: TaskRecord[], path: string): TaskRecord[] {
+	const paths = new Set(records.map((r) => r.task.path));
+	const parentOf = (r: TaskRecord) => (r.task.parent && r.task.parent !== r.task.path && paths.has(r.task.parent) ? r.task.parent : '');
+	const me = records.find((r) => r.task.path === path);
+	if (!me) return [];
+	const p = parentOf(me);
+	return records.filter((r) => parentOf(r) === p).sort(compareTasks);
 }
 
 export interface Filters {
@@ -40,7 +65,7 @@ export function topLevelTasks(records: TaskRecord[]): TaskRecord[] {
 	const paths = new Set(records.map((r) => r.task.path));
 	return records
 		.filter((r) => !(r.task.parent && r.task.parent !== r.task.path && paths.has(r.task.parent)))
-		.sort((a, b) => a.task.start.localeCompare(b.task.start) || a.task.title.localeCompare(b.task.title, 'zh'));
+		.sort(compareTasks);
 }
 
 /** Projects in the order they first appear, sorted by name. */
@@ -77,8 +102,7 @@ export function buildRows(records: TaskRecord[], filters: Filters, collapsed: Re
 			roots.push(r);
 		}
 	}
-	const byStart = (a: TaskRecord, b: TaskRecord) =>
-		a.task.start.localeCompare(b.task.start) || a.task.title.localeCompare(b.task.title, 'zh');
+	const byStart = compareTasks;
 
 	const rows: Row[] = [];
 	const seen = new Set<string>();

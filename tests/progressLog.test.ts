@@ -136,3 +136,18 @@ describe('editing entries and the description', () => {
 		expect(extractDescription(replaceDescription(NOTE, ''))).toBe('');
 	});
 });
+
+describe('progress periods', () => {
+	it('parses and writes a date range', () => {
+		expect(parseEntryLine('- 2026-12-08~2026-12-10 · 进行中 · 60% · 跑实验')).toEqual({
+			date: '2026-12-08',
+			end: '2026-12-10',
+			status: '进行中',
+			progress: 60,
+			note: '跑实验',
+		});
+		expect(parseEntryLine('- 2026-12-08 → 2026-12-10 · 跑实验')).toMatchObject({ date: '2026-12-08', end: '2026-12-10' });
+		expect(formatEntry({ date: '2026-12-08', end: '2026-12-10', note: 'x' })).toBe('- 2026-12-08~2026-12-10 · x');
+		expect(parseEntryLine('- 2026-12-10~2026-12-08 · 反了')).toEqual({ date: '2026-12-10', note: '反了' });
+	});
+});
