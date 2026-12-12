@@ -2,13 +2,13 @@
 
 在 Obsidian 里用时间线管理项目进度的插件。每个任务就是 vault 里的一篇 Markdown 笔记，不开插件也能直接阅读和编辑。
 
-> 当前状态：P0 骨架。插件能打开一个“Project timeline”视图，列出任务文件夹里的任务。时间线、编辑和手机布局在后续阶段完成。
+> 当前状态：P1 数据层。插件能打开一个“Project timeline”视图，列出任务文件夹里的任务；读写任务笔记的数据层已完成。时间线、编辑界面和手机布局在后续阶段完成。
 
 ## 安装（测试版，通过 BRAT）
 
 1. 在 Obsidian 的“第三方插件”里关闭安全模式，安装并启用 **BRAT**。
 2. 打开 BRAT 设置，点“Add Beta plugin”，填入本仓库地址 `Jacob-yaobo/project-progress-management`。
-   仓库是私有的：需要在 BRAT 设置里填一个能读取本仓库的 GitHub token。
+   仓库是私有的：需要在 BRAT 设置里填一个 GitHub token。用 fine-grained token，仓库选本仓库，权限里把 **Contents** 设为 Read-only；没开这一项，BRAT 会报 404。
 3. 在“第三方插件”里启用 **Project Progress**。
 4. 点左侧栏的甘特图图标，或用命令面板运行“Project Progress: Open project timeline”。
 
@@ -32,6 +32,7 @@ npm run dev               # 监听源码，改动后自动重新构建
 | --- | --- |
 | `npm run build` | 类型检查（TypeScript + Svelte）并生成生产版 `main.js` |
 | `npm run lint` | ESLint（含 Obsidian 官方规则） |
+| `npm test` | 单元测试（vitest），覆盖进度记录解析等不依赖 Obsidian 的逻辑 |
 | `npm version patch` | 版本号加一，同步 `manifest.json` 和 `versions.json` |
 
 目录结构：
@@ -40,9 +41,10 @@ npm run dev               # 监听源码，改动后自动重新构建
 src/
   main.ts            插件入口：注册视图、命令和设置页
   settings.ts        设置项与设置页
-  data/              读写 vault 里的任务笔记
+  data/              读写 vault 里的任务笔记（taskStore）、进度记录解析（progressLog）
   views/             Obsidian 视图（ItemView），挂载 Svelte 组件
   ui/                Svelte 界面组件，对应设计稿的各个页面
+tests/               单元测试
 docs/data-format.md  数据格式说明，设计和代码共同的依据
 test-vault/          带示例任务的测试库
 ```

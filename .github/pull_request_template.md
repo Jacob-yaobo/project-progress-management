@@ -10,4 +10,5 @@
 
 - [ ] `npm run build` 通过
 - [ ] `npm run lint` 通过
+- [ ] `npm test` 通过
 - [ ] 在 test-vault 里手动试过

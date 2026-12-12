@@ -1,9 +1,41 @@
-import type { App, TFile } from 'obsidian';
+import { normalizePath, type App, type TFile } from 'obsidian';
+import { parseLinkTarget, sanitizeTitle } from './naming';
+import { insertProgressEntry, parseProgressLog, type ProgressEntry, type ProgressLog } from './progressLog';
 import { TASK_STATUSES, type Task, type TaskStatus } from './types';
 
+export interface NewTask {
+	title: string;
+	project: string;
+	/** Path of the parent task note, for a branch. */
+	parent?: string;
+	status?: TaskStatus;
+	start?: string;
+	due?: string;
+	progress?: number;
+	description?: string;
+}
+
+export type TaskPatch = Partial<Pick<Task, 'project' | 'status' | 'start' | 'due' | 'progress'>> & {
+	/** Path of the new parent, or null to make it a top-level task. */
+	parent?: string | null;
+};
+
+export interface TaskDetail {
+	task: Task;
+	log: ProgressLog;
+}
+
+/** Today's date in local time, as YYYY-MM-DD. */
+export function today(): string {
+	const d = new Date();
+	const pad = (n: number) => String(n).padStart(2, '0');
+	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 /**
- * Reads task notes from the vault. P0 only lists tasks from the metadata
- * cache; parsing of the progress log and writes come in P1.
+ * Reads and writes task notes in the vault, following docs/data-format.md.
+ * Reads come from the metadata cache; writes go through Obsidian's file APIs
+ * so links, sync and other plugins see ordinary note edits.
  */
 export class TaskStore {
 	constructor(
@@ -11,16 +43,44 @@ export class TaskStore {
 		private getFolder: () => string,
 	) {}
 
+	private get folder(): string {
+		return normalizePath(this.getFolder());
+	}
+
+	private isInFolder(file: TFile): boolean {
+		return file.path.startsWith(this.folder + '/');
+	}
+
+	// ----- reads -----
+
 	listTasks(): Task[] {
-		const folder = this.getFolder().replace(/\/+$/, '') + '/';
 		return this.app.vault
 			.getMarkdownFiles()
-			.filter((f) => f.path.startsWith(folder))
+			.filter((f) => this.isInFolder(f))
 			.map((f) => this.toTask(f))
 			.filter((t): t is Task => t !== null);
 	}
 
+	getTask(path: string): Task | null {
+		const file = this.app.vault.getFileByPath(path);
+		return file ? this.toTask(file) : null;
+	}
+
+	async getTaskDetail(path: string): Promise<TaskDetail | null> {
+		const file = this.app.vault.getFileByPath(path);
+		const task = file ? this.toTask(file) : null;
+		if (!file || !task) return null;
+		const content = await this.app.vault.cachedRead(file);
+		return { task, log: parseProgressLog(content) };
+	}
+
+	/** Direct branches of a task. */
+	getChildren(path: string): Task[] {
+		return this.listTasks().filter((t) => t.parent === path);
+	}
+
 	private toTask(file: TFile): Task | null {
+		if (!this.isInFolder(file)) return null;
 		const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
 		if (!fm || fm.type !== 'task') return null;
 
@@ -28,13 +88,11 @@ export class TaskStore {
 		const status: TaskStatus = (TASK_STATUSES as readonly string[]).includes(rawStatus)
 			? (rawStatus as TaskStatus)
 			: '未开始';
-		const progress = status === '已完成' ? 100 : Number(fm.progress ?? 0);
+		const rawProgress = Number(fm.progress ?? 0);
+		const progress = status === '已完成' ? 100 : Number.isFinite(rawProgress) ? clamp(rawProgress) : 0;
 
-		let parent: string | undefined;
-		if (typeof fm.parent === 'string') {
-			const linkText = fm.parent.replace(/^\[\[|\]\]$/g, '').split('|')[0] ?? '';
-			parent = this.app.metadataCache.getFirstLinkpathDest(linkText, file.path)?.path;
-		}
+		const linkText = parseLinkTarget(fm.parent);
+		const parent = linkText ? this.app.metadataCache.getFirstLinkpathDest(linkText, file.path)?.path : undefined;
 
 		return {
 			path: file.path,
@@ -44,7 +102,101 @@ export class TaskStore {
 			status,
 			start: String(fm.start ?? ''),
 			due: fm.due ? String(fm.due) : undefined,
-			progress: Number.isFinite(progress) ? progress : 0,
+			progress,
 		};
 	}
+
+	// ----- writes -----
+
+	/** Creates a task note (or a branch when `parent` is set) and returns it. */
+	async createTask(input: NewTask): Promise<TFile> {
+		const name = sanitizeTitle(input.title);
+		if (!name) throw new Error('Task title is empty.');
+		await this.ensureFolder(this.folder);
+		const path = this.freePath(name);
+
+		const body = input.description?.trim() ? `${input.description.trim()}\n` : '';
+		const file = await this.app.vault.create(path, `---\ntype: task\n---\n${body}`);
+		await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+			fm.type = 'task';
+			fm.project = input.project;
+			if (input.parent) fm.parent = this.linkTo(input.parent, path);
+			fm.status = input.status ?? '未开始';
+			fm.start = input.start ?? today();
+			if (input.due) fm.due = input.due;
+			fm.progress = clamp(input.progress ?? 0);
+		});
+		return file;
+	}
+
+	/** Changes frontmatter fields. Fields not in the patch, and unknown fields, are kept. */
+	async updateTask(path: string, patch: TaskPatch): Promise<void> {
+		const file = this.requireFile(path);
+		await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+			if (patch.project !== undefined) fm.project = patch.project;
+			if (patch.status !== undefined) fm.status = patch.status;
+			if (patch.start !== undefined) fm.start = patch.start;
+			if (patch.due !== undefined) {
+				if (patch.due) fm.due = patch.due;
+				else delete fm.due;
+			}
+			if (patch.progress !== undefined) fm.progress = clamp(patch.progress);
+			if (patch.parent !== undefined) {
+				if (patch.parent) fm.parent = this.linkTo(patch.parent, path);
+				else delete fm.parent;
+			}
+			if (fm.status === '已完成') fm.progress = 100;
+		});
+	}
+
+	/**
+	 * Adds an entry to the top of the progress log and copies its status and
+	 * percentage into the frontmatter.
+	 */
+	async recordProgress(path: string, entry: Omit<ProgressEntry, 'date'> & { date?: string }): Promise<void> {
+		const file = this.requireFile(path);
+		const full: ProgressEntry = { ...entry, date: entry.date ?? today() };
+		if (full.status === '已完成') full.progress = 100;
+		await this.app.vault.process(file, (content) => insertProgressEntry(content, full));
+		const patch: TaskPatch = {};
+		if (full.status) patch.status = full.status;
+		if (full.progress !== undefined) patch.progress = full.progress;
+		if (Object.keys(patch).length) await this.updateTask(path, patch);
+	}
+
+	/** Moves the note to the trash, following the user's trash setting. Branches are kept and become top-level. */
+	async deleteTask(path: string): Promise<void> {
+		await this.app.fileManager.trashFile(this.requireFile(path));
+	}
+
+	// ----- helpers -----
+
+	private requireFile(path: string): TFile {
+		const file = this.app.vault.getFileByPath(path);
+		if (!file) throw new Error(`Task note not found: ${path}`);
+		return file;
+	}
+
+	private linkTo(targetPath: string, sourcePath: string): string {
+		const target = this.requireFile(targetPath);
+		const linkText = this.app.metadataCache.fileToLinktext(target, sourcePath, true);
+		return `[[${linkText}]]`;
+	}
+
+	private freePath(name: string): string {
+		let path = normalizePath(`${this.folder}/${name}.md`);
+		for (let i = 2; this.app.vault.getAbstractFileByPath(path); i++) {
+			path = normalizePath(`${this.folder}/${name} ${i}.md`);
+		}
+		return path;
+	}
+
+	private async ensureFolder(path: string): Promise<void> {
+		if (this.app.vault.getAbstractFileByPath(path)) return;
+		await this.app.vault.createFolder(path);
+	}
+}
+
+function clamp(value: number): number {
+	return Math.min(100, Math.max(0, Math.round(value)));
 }
