@@ -10,6 +10,8 @@ export interface Tick {
 	day: number;
 	x: number;
 	label: string;
+	/** Draws a vertical grid line at this tick. */
+	grid: boolean;
 	/** Month label shown above the day labels, if this tick starts a month. */
 	month?: string;
 }
@@ -49,10 +51,11 @@ export function makeScale([startDay, endDay]: [number, number], zoom: Zoom): Sca
 		const first = day === startDay;
 		const month = dom === 1 || first ? monthLabel(day, first) : undefined;
 		const x = (day - startDay) * dayWidth;
-		if (zoom === 'day') ticks.push({ day, x, label: String(dom), month });
-		else if (zoom === 'week' && (weekday(day) === 0 || first)) ticks.push({ day, x, label: String(dom), month });
-		else if (zoom === 'week' && month) ticks.push({ day, x, label: '', month });
-		else if (zoom === 'month' && month) ticks.push({ day, x, label: '', month });
+		const monday = weekday(day) === 0;
+		if (zoom === 'day') ticks.push({ day, x, label: String(dom), grid: true, month });
+		else if (zoom === 'week' && monday) ticks.push({ day, x, label: `${Number(date.slice(5, 7))}/${dom}`, grid: true, month });
+		else if (zoom === 'week' && month) ticks.push({ day, x, label: '', grid: false, month });
+		else if (zoom === 'month' && month) ticks.push({ day, x, label: '', grid: dom === 1, month });
 	}
 	return {
 		startDay,
@@ -62,6 +65,46 @@ export function makeScale([startDay, endDay]: [number, number], zoom: Zoom): Sca
 		x: (date: string) => (toDay(date) - startDay) * dayWidth,
 		ticks,
 	};
+}
+
+/** Earlier and later of two dates; either may be missing. */
+const minDate = (a: string, b: string | undefined) => (b && b < a ? b : a);
+const maxDate = (a: string, b: string | undefined) => (b && b > a ? b : a);
+
+/**
+ * Bar spans for every task. A task's own span (barSpan, starting no later
+ * than its first progress entry) is widened to cover all of its branches,
+ * so a parent bar runs from its earliest branch to its latest one.
+ */
+export function taskSpans(records: TaskRecord[], today: string): Map<string, [string, string]> {
+	const own = new Map<string, [string, string]>();
+	for (const { task, log } of records) {
+		const span = barSpan(task, log[0]?.date, today);
+		if (!span) continue;
+		const firstLog = log.map((e) => e.date).filter(isDate).reduce<string | undefined>((a, b) => (a && a < b ? a : b), undefined);
+		const lastLog = log.map((e) => e.date).filter(isDate).reduce<string | undefined>((a, b) => (a && a > b ? a : b), undefined);
+		own.set(task.path, [minDate(span[0], firstLog), maxDate(span[1], lastLog)]);
+	}
+	const children = new Map<string, string[]>();
+	for (const { task } of records) {
+		if (!task.parent || task.parent === task.path) continue;
+		children.set(task.parent, [...(children.get(task.parent) ?? []), task.path]);
+	}
+	const out = new Map<string, [string, string]>();
+	const visit = (path: string, seen: Set<string>): [string, string] | undefined => {
+		if (out.has(path)) return out.get(path);
+		if (seen.has(path)) return own.get(path); // parent cycle
+		seen.add(path);
+		let span = own.get(path);
+		for (const kid of children.get(path) ?? []) {
+			const k = visit(kid, seen);
+			if (k) span = span ? [minDate(span[0], k[0]), maxDate(span[1], k[1])] : k;
+		}
+		if (span) out.set(path, span);
+		return span;
+	};
+	for (const { task } of records) visit(task.path, new Set());
+	return out;
 }
 
 /**

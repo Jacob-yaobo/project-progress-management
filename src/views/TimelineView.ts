@@ -51,8 +51,28 @@ export class TimelineView extends ItemView {
 				},
 				today,
 				actions: this.actions(),
+				initialCollapsed: this.loadCollapsed(),
+				saveCollapsed: (paths: string[]) => this.storeCollapsed(paths),
 			},
 		});
+	}
+
+	/** Collapsed branches are remembered per vault on this device. */
+	private get collapsedKey(): string {
+		return `project-progress:${this.app.vault.getName()}:collapsed`;
+	}
+
+	private loadCollapsed(): string[] {
+		try {
+			const value: unknown = JSON.parse(window.localStorage.getItem(this.collapsedKey) ?? '[]');
+			return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+		} catch {
+			return [];
+		}
+	}
+
+	private storeCollapsed(paths: string[]): void {
+		window.localStorage.setItem(this.collapsedKey, JSON.stringify(paths));
 	}
 
 	/** Writes for the UI. Failures show a notice and reject, so the form stays open. */
@@ -97,7 +117,7 @@ export class TimelineView extends ItemView {
 			recordProgress: (path, entry) => guard('记录进度', () => store.recordProgress(path, entry)),
 			editProgress: (path, index, entry) => guard('修改进度记录', () => store.editProgress(path, index, entry)),
 			deleteProgress: (path, index) => guard('删除进度记录', () => store.deleteProgress(path, index)),
-			deleteTask: (path) => guard('删除任务', () => store.deleteTask(path)),
+			deleteTask: (path, withBranches) => guard('删除任务', () => store.deleteTask(path, withBranches)),
 		};
 	}
 

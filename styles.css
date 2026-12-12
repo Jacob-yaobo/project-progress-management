@@ -301,9 +301,46 @@
 	flex: none;
 }
 
-.pp-lane-grid {
-	background-image: linear-gradient(to right, var(--background-modifier-border) 1px, transparent 1px);
-	background-size: var(--pp-day) 100%;
+.pp-grid-inner {
+	position: relative;
+}
+
+/* One set of grid lines for all rows, at the scale's ticks. */
+.pp-gridlines {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: var(--pp-label-width);
+	right: 0;
+	pointer-events: none;
+}
+
+.pp-gridline {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 1px;
+	background: var(--background-modifier-border);
+	opacity: 0.7;
+}
+
+/* Git-style line from a parent bar down to its branch. */
+.pp-connector {
+	position: absolute;
+	border-left: 1.5px solid var(--text-muted);
+	border-bottom: 1.5px solid var(--text-muted);
+	border-bottom-left-radius: 12px;
+	opacity: 0.55;
+	pointer-events: none;
+}
+
+.pp-legend-branch {
+	display: inline-block;
+	width: 12px;
+	height: 10px;
+	border-left: 1.5px solid var(--text-muted);
+	border-bottom: 1.5px solid var(--text-muted);
+	border-bottom-left-radius: 8px;
 }
 
 .pp-tick-month,
@@ -338,6 +375,8 @@
 .pp-today-tag {
 	position: absolute;
 	bottom: 4px;
+	transform: translateX(-50%);
+	z-index: 1;
 	padding: 0 6px;
 	border-radius: 6px;
 	background: var(--pp-highlight);

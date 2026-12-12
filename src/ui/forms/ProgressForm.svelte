@@ -24,6 +24,11 @@
 		if (autofocus) noteInput?.focus();
 	});
 
+	/** Reaching 100% means done, as in the design. */
+	function onProgressInput(event: Event & { currentTarget: HTMLInputElement }) {
+		if (Number(event.currentTarget.value) >= 100) values.status = '已完成';
+	}
+
 	function setStatus(status: TaskStatus) {
 		values.status = status;
 		if (status === '已完成') values.progress = 100;
@@ -71,8 +76,8 @@
 	<label class="pp-form-field">
 		<span>完成度</span>
 		<div class="pp-range">
-			<input type="range" min="0" max="100" step="5" bind:value={values.progress} aria-label="完成度" />
-			<input type="number" min="0" max="100" bind:value={values.progress} aria-label="完成度（%）" />
+			<input type="range" min="0" max="100" step="5" bind:value={values.progress} oninput={onProgressInput} aria-label="完成度" />
+			<input type="number" min="0" max="100" bind:value={values.progress} oninput={onProgressInput} aria-label="完成度（%）" />
 			<span class="pp-muted">%</span>
 		</div>
 	</label>

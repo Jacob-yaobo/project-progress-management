@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { shortDate } from './timeline/dates';
-	import { barSpan, makeScale, timelineRange, type Zoom } from './timeline/scale';
+	import { makeScale, timelineRange, type Zoom } from './timeline/scale';
 	import type { Row } from './timeline/tree';
 
 	interface Props {
@@ -18,6 +18,8 @@
 		compact?: boolean;
 		/** Touch screens: one tap opens the detail, since double-tap is unreliable. */
 		tapOpens?: boolean;
+		/** Bar span per task path, already widened to cover branches (taskSpans). */
+		spans: ReadonlyMap<string, [string, string]>;
 	}
 	let {
 		rows,
@@ -31,6 +33,7 @@
 		onOpen,
 		compact = false,
 		tapOpens = false,
+		spans,
 	}: Props = $props();
 
 	const LABEL_WIDTH = $derived(compact ? 132 : 300);
@@ -40,6 +43,32 @@
 
 	const scale = $derived(makeScale(timelineRange(rows.map((r) => r.record), today), zoom));
 	const todayX = $derived(scale.x(today));
+	const todayCenter = $derived(todayX + scale.dayWidth / 2);
+	const todayLabel = $derived(today ? `今天 ${Number(today.slice(5, 7))}/${Number(today.slice(8))}` : '今天');
+	const ROW_HEIGHT = $derived(compact ? 48 : 56);
+	const rowIndex = $derived(new Map(rows.map((r, i) => [r.record.task.path, i])));
+
+	/** Tick labels that would sit under the "today" tag are left out. */
+	const nearToday = (x: number) => Math.abs(x + 3 - todayCenter) < 42;
+
+	/**
+	 * Git-style connector from the parent's bar start down to this branch's
+	 * bar, when the parent row is shown above it.
+	 */
+	function connector(index: number, parent: string | undefined, barLeft: number) {
+		if (!parent) return undefined;
+		const p = rowIndex.get(parent);
+		const pSpan = spans.get(parent);
+		if (p === undefined || p >= index || !pSpan) return undefined;
+		const gap = index - p;
+		const left = Math.min(scale.x(pSpan[0]) + 10, barLeft - 12);
+		return {
+			left,
+			top: ROW_HEIGHT / 2 - gap * ROW_HEIGHT + 10,
+			height: gap * ROW_HEIGHT - 10,
+			width: Math.max(barLeft - left, 12),
+		};
+	}
 
 	function scrollToToday() {
 		if (!scroller) return;
@@ -79,17 +108,23 @@
 			<div class="pp-lane" style:width="{scale.width}px">
 				{#each scale.ticks as tick (tick.day)}
 					{#if tick.month}<span class="pp-tick-month" style:left="{tick.x + 3}px">{tick.month}</span>{/if}
-					{#if tick.label}<span class="pp-tick-day" style:left="{tick.x + 3}px">{tick.label}</span>{/if}
+					{#if tick.label && !nearToday(tick.x)}<span class="pp-tick-day" style:left="{tick.x + 3}px">{tick.label}</span>{/if}
 				{/each}
-				<div class="pp-today-line" style:left="{todayX}px"></div>
-				<span class="pp-today-tag" style:left="{todayX - 18}px">今天</span>
+				<div class="pp-today-line" style:left="{todayCenter - 1}px"></div>
+				<span class="pp-today-tag" style:left="{todayCenter}px" title={today}>{todayLabel}</span>
 			</div>
 		</div>
 
-		{#each rows as row (row.record.task.path)}
+		<div class="pp-gridlines" aria-hidden="true">
+			{#each scale.ticks as tick (tick.day)}
+				{#if tick.grid}<div class="pp-gridline" style:left="{tick.x}px"></div>{/if}
+			{/each}
+		</div>
+
+		{#each rows as row, index (row.record.task.path)}
 			{@const task = row.record.task}
 			{@const log = row.record.log}
-			{@const span = barSpan(task, log[0]?.date, today)}
+			{@const span = spans.get(task.path)}
 			<div class="pp-row" class:is-selected={task.path === selectedPath}>
 				<div
 					class="pp-label"
@@ -123,11 +158,21 @@
 						{/if}
 					</div>
 				</div>
-				<div class="pp-lane pp-lane-grid" style:width="{scale.width}px" style:--pp-day="{scale.dayWidth}px">
-					<div class="pp-today-line is-faint" style:left="{todayX}px"></div>
+				<div class="pp-lane" style:width="{scale.width}px">
+					<div class="pp-today-line is-faint" style:left="{todayCenter - 1}px"></div>
 					{#if span}
 						{@const left = scale.x(span[0])}
 						{@const width = Math.max(scale.dayWidth, scale.x(span[1]) - left + scale.dayWidth)}
+						{@const cn = row.depth > 0 ? connector(index, task.parent, left) : undefined}
+						{#if cn}
+							<div
+								class="pp-connector"
+								style:left="{cn.left}px"
+								style:top="{cn.top}px"
+								style:height="{cn.height}px"
+								style:width="{cn.width}px"
+							></div>
+						{/if}
 						<button
 							class="pp-bar {statusClass(task.status)}"
 							class:is-root={row.depth === 0}
@@ -161,6 +206,7 @@
 	<span><i class="pp-swatch is-done"></i>已完成</span>
 	<span><i class="pp-swatch is-cancelled"></i>已取消</span>
 	<span><i class="pp-swatch is-todo"></i>未开始</span>
+	<span><i class="pp-legend-branch"></i>分支</span>
 	<span><i class="pp-legend-dot"></i>进度记录</span>
 	<span><i class="pp-legend-today"></i>今天</span>
 	<span class="pp-legend-hint">{tapOpens ? '点任务打开详情' : '单击选中，双击打开详情'}</span>

@@ -9,7 +9,19 @@
 	import TaskForm from './forms/TaskForm.svelte';
 	import { toDay } from './timeline/dates';
 	import type { Zoom } from './timeline/scale';
-	import { ALL_PROJECTS, buildRows, missingParent, parentOptions, projectsOf } from './timeline/tree';
+	import { taskSpans } from './timeline/scale';
+	import {
+		ALL_PROJECTS,
+		buildRows,
+		descendantsOf,
+		filterTag,
+		missingParent,
+		parentOptions,
+		projectsOf,
+		TAG_FILTER,
+		TASK_FILTER,
+		topLevelTasks,
+	} from './timeline/tree';
 	import StatCards from './StatCards.svelte';
 	import TimelineGrid from './TimelineGrid.svelte';
 	import SelectedPanel from './SelectedPanel.svelte';
@@ -22,8 +34,11 @@
 		openNote: (path: string) => void;
 		today: () => string;
 		actions: TaskActions;
+		/** Paths collapsed last time, and where to keep them. */
+		initialCollapsed?: string[];
+		saveCollapsed?: (paths: string[]) => void;
 	}
-	let { load, subscribe, openNote, today, actions }: Props = $props();
+	let { load, subscribe, openNote, today, actions, initialCollapsed = [], saveCollapsed = () => {} }: Props = $props();
 
 	type Dialog =
 		| { kind: 'new'; parent?: string }
@@ -57,7 +72,8 @@
 	let zoom = $state<Zoom>('day');
 	let project = $state(ALL_PROJECTS);
 	let hideFinished = $state(false);
-	let collapsed = $state(new Set<string>());
+	// svelte-ignore state_referenced_locally
+	let collapsed = $state(new Set<string>(initialCollapsed));
 	let selectedPath = $state<string | undefined>(undefined);
 	let detailPath = $state<string | undefined>(undefined);
 	let jumpToken = $state(0);
@@ -77,6 +93,8 @@
 	const byPath = $derived(new Map(records.map((r) => [r.task.path, r])));
 	const projects = $derived(projectsOf(records));
 	const rows = $derived(buildRows(records, { project, hideFinished }, collapsed));
+	const spans = $derived(taskSpans(records, todayDate));
+	const roots = $derived(topLevelTasks(records));
 	const selected = $derived(selectedPath ? byPath.get(selectedPath) : undefined);
 	const detail = $derived(detailPath ? byPath.get(detailPath) : undefined);
 
@@ -106,7 +124,7 @@
 		const parentProject = parent ? byPath.get(parent)?.task.project : undefined;
 		return {
 			title: '',
-			project: parentProject ?? (project !== ALL_PROJECTS ? project : ''),
+			project: parentProject ?? filterTag(project) ?? '',
 			parent: parent ?? '',
 			status: '未开始',
 			start: todayDate,
@@ -148,10 +166,11 @@
 		if (selectedPath === oldPath) selectedPath = path;
 	}
 
-	async function deleteTask(path: string) {
-		await run(() => actions.deleteTask(path));
-		if (detailPath === path) detailPath = undefined;
-		if (selectedPath === path) selectedPath = undefined;
+	async function deleteTask(path: string, withBranches: boolean) {
+		const gone = withBranches ? descendantsOf(records, path).add(path) : new Set([path]);
+		await run(() => actions.deleteTask(path, withBranches));
+		if (detailPath && gone.has(detailPath)) detailPath = undefined;
+		if (selectedPath && gone.has(selectedPath)) selectedPath = undefined;
 	}
 
 	function entryLabel(entry: ProgressEntry | undefined): string {
@@ -166,6 +185,7 @@
 		if (next.has(path)) next.delete(path);
 		else next.add(path);
 		collapsed = next;
+		saveCollapsed([...next]);
 	}
 </script>
 
@@ -212,10 +232,21 @@
 			<label class="pp-field">
 				项目
 				<select bind:value={project}>
-					<option value={ALL_PROJECTS}>全部项目</option>
-					{#each projects as p (p)}
-						<option value={p}>{p}</option>
-					{/each}
+					<option value={ALL_PROJECTS}>全部</option>
+					{#if roots.length}
+						<optgroup label="一级任务">
+							{#each roots as r (r.task.path)}
+								<option value={TASK_FILTER + r.task.path}>{r.task.title}</option>
+							{/each}
+						</optgroup>
+					{/if}
+					{#if projects.length}
+						<optgroup label="项目标签">
+							{#each projects as p (p)}
+								<option value={TAG_FILTER + p}>{p}</option>
+							{/each}
+						</optgroup>
+					{/if}
 				</select>
 			</label>
 			<label class="pp-check"><input type="checkbox" bind:checked={hideFinished} />隐藏已完成</label>
@@ -242,6 +273,7 @@
 				onOpen={(path) => openDetail(path)}
 				{compact}
 				{tapOpens}
+				{spans}
 			/>
 
 			<SelectedPanel
@@ -286,12 +318,17 @@
 	{:else if dialog?.kind === 'deleteTask'}
 		{@const path = dialog.path}
 		{@const target = byPath.get(path)}
-		{@const kids = records.filter((r) => r.task.parent === path).length}
+		{@const below = descendantsOf(records, path).size}
+		{@const title = target?.task.title ?? path}
 		<ConfirmDialog
 			title="删除任务"
-			message={`把“${target?.task.title ?? path}”这条笔记移到回收站？${kids ? `它的 ${kids} 个分支会保留，并显示“父任务找不到”。` : ''}之后可以从回收站恢复。`}
-			confirmLabel="删除"
-			onConfirm={() => deleteTask(path)}
+			message={below
+				? `“${title}”下面有 ${below} 个分支。要把它们一起移到回收站，还是只删这一个任务？只删这一个时，分支会保留并显示“父任务找不到”。之后都可以从回收站恢复。`
+				: `把“${title}”这条笔记移到回收站？之后可以从回收站恢复。`}
+			confirmLabel={below ? `连分支一起删（${below + 1} 条笔记）` : '删除'}
+			onConfirm={() => deleteTask(path, below > 0)}
+			altLabel={below ? '只删这一个' : undefined}
+			onAlt={below ? () => deleteTask(path, false) : undefined}
 			onCancel={() => (dialog = undefined)}
 		/>
 	{:else if dialog?.kind === 'editEntry'}

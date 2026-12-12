@@ -183,3 +183,14 @@ export function replaceDescription(note: string, description: string): string {
 	if (!rest) return `${frontmatter}${text ? text + eol : ''}`;
 	return `${frontmatter}${text ? text + eol + eol : ''}${rest}`;
 }
+
+/**
+ * The entry that describes the task's current state: the one with the latest
+ * date. Among entries on the same day, the one higher in the note wins, since
+ * new entries go on top.
+ */
+export function latestEntry(entries: ProgressEntry[]): ProgressEntry | undefined {
+	let best: ProgressEntry | undefined;
+	for (const e of entries) if (!best || e.date > best.date) best = e;
+	return best;
+}
