@@ -113,7 +113,7 @@
 							onclick={() => onSelect(task.path)}
 							ondblclick={() => onOpen(task.path)}
 						></button>
-						{#each log as entry (entry.date + entry.note)}
+						{#each log as entry, i (i)}
 							{#if entry.date >= span[0] && entry.date <= span[1]}
 								<span class="pp-dot" style:left="{scale.x(entry.date) + scale.dayWidth / 2 - 6}px" title="{entry.date} {entry.note}"></span>
 							{/if}

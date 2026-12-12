@@ -37,7 +37,7 @@
 			<p class="pp-muted">还没有进度记录。</p>
 		{:else}
 			<ul>
-				{#each updates as { record, entry } (record.task.path + entry.date + entry.note)}
+				{#each updates as { record, entry }, i (i)}
 					{@const parent = parentTitle(record)}
 					<li>
 						<span class="pp-muted">{entry.date}</span>

@@ -1,6 +1,6 @@
 {
 	"name": "project-progress",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "Project Progress: a timeline-based project manager for Obsidian, with tasks stored as Markdown notes.",
 	"main": "main.js",
 	"type": "module",
@@ -20,6 +20,7 @@
 	"license": "MIT",
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
+		"@sveltejs/vite-plugin-svelte": "^7.3.3",
 		"@tsconfig/svelte": "^5.0.9",
 		"@types/node": "^26.6.12",
 		"esbuild": "^0.28.2",
@@ -28,6 +29,7 @@
 		"eslint-plugin-obsidianmd": "^0.6.0",
 		"globals": "^17.15.0",
 		"jiti": "^2.7.0",
+		"jsdom": "^31.2.0",
 		"obsidian": "^1.16.0",
 		"svelte": "^5.60.2",
 		"svelte-check": "^4.8.0",

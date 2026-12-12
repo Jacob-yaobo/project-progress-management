@@ -56,7 +56,7 @@
 				<p class="pp-muted">还没有进度记录。</p>
 			{:else}
 				<ul class="pp-log">
-					{#each record.log as entry (entry.date + entry.note)}
+					{#each record.log as entry, i (i)}
 						<li>
 							<span class="pp-muted">{entry.date}</span>
 							<span>
