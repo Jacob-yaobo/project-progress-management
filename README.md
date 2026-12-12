@@ -1,5 +1,14 @@
 # Project Progress
 
+Plan projects on a timeline in Obsidian. Each task is a plain Markdown note in your vault, with its dates, status and progress log stored in the note itself, so your data stays readable without the plugin. The interface is in Chinese.
+
+- Day, week and month timeline with branches (subtasks), filtered by project
+- Create, edit and delete tasks, and record progress, from the timeline
+- Works on desktop and mobile, follows your theme and dark mode
+- No network access, no telemetry: the plugin only works with notes in the task folder you choose
+
+---
+
 在 Obsidian 里用时间线管理项目进度的插件。每个任务就是 vault 里的一篇 Markdown 笔记，不开插件也能直接阅读和编辑。
 
 > 当前状态：0.4.0。可以按日、周、月查看任务时间线，按项目筛选；在插件里新建任务、添加分支、编辑和删除任务，记录、修改和删除进度记录。所有改动都直接写进任务笔记。手机和窄窗格会切换到紧凑布局，点一下任务就打开详情。
@@ -7,10 +16,17 @@
 ## 安装（测试版，通过 BRAT）
 
 1. 在 Obsidian 的“第三方插件”里关闭安全模式，安装并启用 **BRAT**。
-2. 打开 BRAT 设置，点“Add Beta plugin”，填入本仓库地址 `Jacob-yaobo/project-progress-management`。
-   仓库是私有的：需要在 BRAT 设置里填一个 GitHub token。用 fine-grained token，仓库选本仓库，权限里把 **Contents** 设为 Read-only；没开这一项，BRAT 会报 404。
+2. 打开 BRAT 设置，点“Add Beta plugin”，填入本仓库地址 `Jacob-yaobo/project-progress-management`，版本选最新。不需要 GitHub token。
 3. 在“第三方插件”里启用 **Project Progress**。
 4. 点左侧栏的甘特图图标，或用命令面板运行“Project Progress: 打开项目时间线”。
+
+BRAT 会自动检查更新，有新版本时会提示。
+
+## 隐私
+
+插件不联网，也不收集任何使用数据。它只读写你在设置里指定的任务文件夹（默认 `Projects/tasks/`）里的笔记；改任务名时，Obsidian 会按你的“自动更新内部链接”设置更新其他笔记里指向它的链接；删除任务时按 Obsidian 的回收站设置处理。
+
+第一次用请看 [上手指南](docs/getting-started.md)。想先看效果，可以在 [Releases](https://github.com/Jacob-yaobo/project-progress-management/releases/latest) 下载示例库 `example-vault.zip`。
 
 任务笔记默认放在 `Projects/tasks/`，可以在插件设置里修改。笔记格式见 [docs/data-format.md](docs/data-format.md)。
 
@@ -47,7 +63,8 @@ src/
   ui/timeline/       时间线的日期、刻度和行排序（纯函数，有单元测试）
 tests/               单元测试
 docs/data-format.md  数据格式说明，设计和代码共同的依据
-test-vault/          带示例任务的测试库
+test-vault/          开发用的测试库
+example-vault/       给新用户的示例库，发版时打包成 example-vault.zip
 ```
 
 ## 发布
@@ -62,3 +79,12 @@ git push --follow-tags
 也可以不打 tag：在 GitHub 的 Actions 页面选 “Release Obsidian plugin”，点 “Run workflow”。它会按 `manifest.json` 里的版本号创建 tag 和 Release。
 
 协作流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+## 贡献者
+
+- [Jacob-yaobo](https://github.com/Jacob-yaobo)：作者
+- [zhangjueyazhang](https://github.com/zhangjueyazhang)：界面设计
+
+## 许可证
+
+[MIT](LICENSE)
