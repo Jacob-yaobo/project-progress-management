@@ -14,9 +14,7 @@
 	--pp-blocked-text: #7a2e18;
 	--pp-selected-bg: rgba(95, 180, 229, 0.16);
 	--pp-done: var(--text-faint);
-	--pp-serif: 'Times New Roman', Times, 'SimSun', '宋体', 'Songti SC', 'STSong', serif;
-	/* English in Times New Roman; Chinese in SimSun (Songti SC on Apple devices). */
-	--pp-sans: 'Times New Roman', Times, 'SimSun', '宋体', 'Songti SC', 'STSong', serif;
+	--pp-serif: Georgia, 'Noto Serif SC', 'Songti SC', serif;
 	--pp-radius-l: 16px;
 	--pp-radius-m: 10px;
 	--pp-label-width: 300px;
@@ -34,7 +32,6 @@
 }
 
 .pp-app {
-	font-family: var(--pp-sans);
 	max-width: 1440px;
 	margin: 0 auto;
 	padding: 28px 32px 40px;
@@ -42,14 +39,6 @@
 	flex-direction: column;
 	gap: 18px;
 	color: var(--text-normal);
-}
-
-/* Controls keep the plugin's fonts too. */
-.pp-app button,
-.pp-app input,
-.pp-app select,
-.pp-app textarea {
-	font-family: inherit;
 }
 
 /* ---------- header ---------- */
@@ -64,7 +53,7 @@
 .pp-title {
 	margin: 0;
 	font-family: var(--pp-serif);
-	font-weight: 700;
+	font-weight: 400;
 	font-size: 36px;
 	line-height: 1.1;
 	color: var(--pp-heading);
