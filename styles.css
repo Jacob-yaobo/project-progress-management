@@ -15,8 +15,8 @@
 	--pp-selected-bg: rgba(95, 180, 229, 0.16);
 	--pp-done: var(--text-faint);
 	--pp-serif: 'Times New Roman', Times, 'SimSun', '宋体', 'Songti SC', 'STSong', serif;
-	/* English in the interface font; Chinese in SimSun (Songti SC on Apple devices). */
-	--pp-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'SimSun', '宋体', 'Songti SC', 'STSong', sans-serif;
+	/* English in Times New Roman; Chinese in SimSun (Songti SC on Apple devices). */
+	--pp-sans: 'Times New Roman', Times, 'SimSun', '宋体', 'Songti SC', 'STSong', serif;
 	--pp-radius-l: 16px;
 	--pp-radius-m: 10px;
 	--pp-label-width: 300px;
