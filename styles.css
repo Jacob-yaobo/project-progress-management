@@ -250,6 +250,23 @@
 
 .pp-row.is-selected .pp-label {
 	background: linear-gradient(var(--pp-selected-bg), var(--pp-selected-bg)), var(--background-primary);
+	background: linear-gradient(color-mix(in srgb, var(--pp-c, var(--pp-primary)) 12%, transparent), color-mix(in srgb, var(--pp-c, var(--pp-primary)) 12%, transparent)), var(--background-primary);
+}
+
+/* The project's colour in front of a task name: a square for top-level tasks, a dot for branches. */
+.pp-color-mark {
+	flex: none;
+	display: inline-block;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--pp-c, var(--pp-primary));
+}
+
+.pp-color-mark.is-root {
+	width: 10px;
+	height: 10px;
+	border-radius: 3px;
 }
 
 .pp-view button.pp-toggle {
@@ -426,29 +443,40 @@
 	height: 20px;
 }
 
-.pp-bar.is-active {
-	background: var(--pp-primary);
+/*
+ * Bars take the task's colour (--pp-c, set per row from the project palette).
+ * The filled part is the progress; the status shows in the bar's style.
+ */
+.pp-bar {
+	background: color-mix(in srgb, var(--pp-c, var(--pp-primary)) 26%, transparent);
+}
+
+.pp-bar-fill {
+	display: block;
+	height: 100%;
+	background: var(--pp-c, var(--pp-primary));
 }
 
 .pp-bar.is-blocked {
-	background: var(--pp-highlight);
+	background: repeating-linear-gradient(
+		-45deg,
+		color-mix(in srgb, var(--pp-c, var(--pp-primary)) 55%, transparent) 0 2px,
+		color-mix(in srgb, var(--pp-c, var(--pp-primary)) 12%, transparent) 2px 6px
+	);
 }
 
 .pp-bar.is-done {
-	background: var(--pp-done);
-	opacity: 0.6;
+	opacity: 0.5;
 }
 
-/* Cancelled: hollow and hatched, so it reads differently from done. */
 .pp-bar.is-cancelled {
-	background: repeating-linear-gradient(-45deg, var(--pp-done) 0 2px, transparent 2px 6px);
-	border: 1px solid var(--pp-done);
-	opacity: 0.8;
+	background: var(--pp-done);
+	opacity: 0.45;
 }
 
 .pp-bar.is-todo {
 	background: transparent;
-	border: 1.5px dashed var(--text-muted);
+	border: 1.5px dashed var(--pp-c, var(--text-muted));
 }
 
 .pp-dot {
@@ -459,8 +487,13 @@
 	box-sizing: border-box;
 	border-radius: 50%;
 	background: var(--background-primary);
-	border: 2.5px solid var(--pp-highlight);
+	border: 2.5px solid var(--pp-c, var(--pp-highlight));
 	pointer-events: auto;
+}
+
+/* An open to-do (`- [ ]`) on the timeline. */
+.pp-dot.is-todo {
+	border-style: dashed;
 }
 
 .pp-bar-note {
@@ -498,30 +531,37 @@
 	display: inline-block;
 	width: 22px;
 	height: 10px;
+	box-sizing: border-box;
+	overflow: hidden;
 	border-radius: 999px;
+	background: color-mix(in srgb, var(--pp-primary) 26%, transparent);
 }
 
-.pp-swatch.is-active {
+.pp-swatch .pp-bar-fill {
 	background: var(--pp-primary);
 }
 
 .pp-swatch.is-blocked {
-	background: var(--pp-highlight);
+	background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--pp-primary) 55%, transparent) 0 2px, transparent 2px 5px);
 }
 
 .pp-swatch.is-done {
-	background: var(--pp-done);
-	opacity: 0.6;
+	opacity: 0.5;
 }
 
 .pp-swatch.is-cancelled {
-	box-sizing: border-box;
-	background: repeating-linear-gradient(-45deg, var(--pp-done) 0 2px, transparent 2px 5px);
-	border: 1px solid var(--pp-done);
+	background: var(--pp-done);
+	opacity: 0.45;
 }
 
 .pp-swatch.is-todo {
-	border: 1.5px dashed var(--text-muted);
+	background: transparent;
+	border: 1.5px dashed var(--pp-primary);
+}
+
+.pp-legend-title {
+	color: var(--text-normal);
+	font-weight: 600;
 }
 
 .pp-legend-dot {
@@ -530,7 +570,11 @@
 	height: 10px;
 	box-sizing: border-box;
 	border-radius: 50%;
-	border: 2px solid var(--pp-highlight);
+	border: 2px solid var(--pp-primary);
+}
+
+.pp-legend-dot.is-todo {
+	border-style: dashed;
 }
 
 .pp-legend-today {
@@ -552,37 +596,6 @@
 	align-items: stretch;
 }
 
-.pp-selected {
-	flex: 1 1 300px;
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
-	padding: 24px;
-	border-radius: var(--pp-radius-l);
-	background: var(--pp-primary);
-	color: var(--pp-on-primary);
-}
-
-.pp-selected h2 {
-	margin: 0;
-	font-family: var(--pp-serif);
-	font-weight: 400;
-	font-size: 24px;
-	line-height: 1.2;
-	color: inherit;
-}
-
-.pp-selected-kicker {
-	margin: 0;
-	font-size: var(--font-ui-smaller);
-	color: var(--pp-on-primary-muted);
-}
-
-.pp-selected-meta {
-	margin: 0;
-	opacity: 0.9;
-}
-
 .pp-spacer {
 	flex: 1;
 }
@@ -592,8 +605,7 @@
 	padding: 20px 24px;
 }
 
-.pp-recent h3,
-.pp-detail-side h3 {
+.pp-recent h3 {
 	margin: 0 0 6px;
 	font-size: var(--font-ui-medium);
 	font-weight: 700;
@@ -621,41 +633,241 @@
 	border-bottom: 0;
 }
 
-/* ---------- task detail ---------- */
-.pp-back {
-	align-self: flex-start;
-	color: var(--pp-primary);
-	text-decoration: none;
+/* ---------- layout: timeline with the detail beside it ---------- */
+.pp-main {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
 }
 
+.pp-main.has-side {
+	flex-direction: row;
+	align-items: flex-start;
+	gap: 16px;
+}
+
+.pp-main-col {
+	flex: 1 1 0;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+}
+
+/* ---------- task detail (side panel or bottom sheet) ---------- */
 .pp-detail {
 	display: flex;
-	flex-wrap: wrap;
-	gap: 40px;
-	padding: 32px;
+	flex-direction: column;
+	gap: 16px;
+	padding: 20px;
+	box-sizing: border-box;
+	overflow-y: auto;
+	overscroll-behavior: contain;
 }
 
-.pp-detail-main {
-	flex: 11 1 380px;
+/* Beside the timeline: stays in view while the timeline scrolls. */
+.pp-detail.is-side {
+	flex: 0 0 400px;
+	position: sticky;
+	top: 12px;
+	max-height: calc(100vh - 140px);
+	box-shadow: 0 12px 32px rgba(17, 29, 78, 0.1);
+}
+
+/* Narrow panes and phones: slides up from the bottom, over the timeline. */
+.pp-detail.is-sheet {
+	position: sticky;
+	bottom: 0;
+	z-index: 5;
+	max-height: 55vh;
+	margin: 0 -32px -40px;
+	padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+	border-radius: var(--pp-radius-l) var(--pp-radius-l) 0 0;
+	box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.14);
+}
+
+.is-compact .pp-detail.is-sheet {
+	margin: 0 -16px -24px;
+}
+
+.pp-sheet-handle {
+	flex: none;
+	align-self: center;
+	width: 40px;
+	height: 5px;
+	margin: -8px 0 -4px;
+	border-radius: 999px;
+	background: var(--background-modifier-border);
+}
+
+.pp-detail-head {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+}
+
+.pp-detail-headtext {
+	flex: 1;
 	min-width: 0;
 	display: flex;
 	flex-direction: column;
-	gap: 12px;
+	gap: 6px;
 }
 
-.pp-detail-side {
-	flex: 10 1 340px;
-	min-width: 0;
-	display: flex;
-	flex-direction: column;
-	gap: 28px;
-}
-
-.pp-detail-titlebar {
+.pp-crumbs {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 12px;
+	gap: 4px;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+
+.pp-view .pp-crumbs button.pp-link {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.pp-detail-title {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0;
+	font-family: var(--pp-serif);
+	font-weight: 400;
+	font-size: 24px;
+	line-height: 1.25;
+	color: var(--pp-primary);
+	overflow-wrap: anywhere;
+}
+
+.pp-view button.pp-icon-btn {
+	flex: none;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	border-radius: 8px;
+	box-shadow: none;
+}
+
+.pp-detail-pills {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 8px;
+}
+
+.pp-detail h3 {
+	margin: 0 0 8px;
+	font-size: var(--font-ui-medium);
+	font-weight: 700;
+}
+
+.pp-color-pick p {
+	margin: 8px 0 0;
+}
+
+.pp-swatches {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.pp-view button.pp-swatch-btn {
+	width: 26px;
+	height: 26px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: var(--pp-swatch);
+	box-shadow: none;
+}
+
+.pp-view button.pp-swatch-btn.is-auto {
+	width: auto;
+	padding: 0 10px;
+	border-radius: 999px;
+	background: var(--background-modifier-hover);
+	font-size: var(--font-ui-smaller);
+}
+
+.pp-view button.pp-swatch-btn.is-active {
+	box-shadow:
+		0 0 0 2px var(--background-primary),
+		0 0 0 4px var(--pp-swatch, var(--text-muted));
+}
+
+.pp-entry-check {
+	margin: 2px 0 0;
+	accent-color: var(--pp-c, var(--pp-primary));
+	cursor: pointer;
+}
+
+.pp-detail .pp-log li {
+	grid-template-columns: 16px 76px minmax(0, 1fr);
+	gap: 10px;
+}
+
+.pp-log li.is-todo .pp-entry-note {
+	font-weight: 600;
+}
+
+.pp-todo-check {
+	align-self: flex-start;
+}
+
+.pp-view button.pp-branch-card {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 6px;
+	width: 100%;
+	height: auto;
+	padding: 10px 12px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--pp-radius-m);
+	background: var(--background-primary);
+	box-shadow: none;
+	text-align: left;
+	white-space: normal;
+}
+
+.pp-branch-top {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.pp-branch-name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-weight: 600;
+}
+
+.pp-branch-track {
+	display: block;
+	height: 4px;
+	overflow: hidden;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--pp-c, var(--pp-primary)) 22%, transparent);
+}
+
+.pp-branch-note {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.pp-recent .pp-color-mark {
+	margin-right: 6px;
+	vertical-align: 1px;
 }
 
 .pp-detail .pp-sub {
@@ -711,7 +923,21 @@
 .pp-progress-fill {
 	height: 100%;
 	border-radius: 99px;
-	background: var(--pp-primary);
+	background: var(--pp-c, var(--pp-primary));
+}
+
+.pp-detail .pp-progress {
+	align-items: center;
+	gap: 12px;
+}
+
+.pp-detail .pp-progress-track {
+	margin-bottom: 0;
+	background: color-mix(in srgb, var(--pp-c, var(--pp-primary)) 22%, transparent);
+}
+
+.pp-detail .pp-progress-num {
+	font-size: 22px;
 }
 
 .pp-description {
@@ -729,45 +955,12 @@
 	gap: 10px;
 }
 
-.pp-branches li {
+.pp-branches {
 	display: flex;
-	align-items: center;
-	gap: 10px;
-	padding: 10px 0;
-	border-bottom: 1px solid var(--background-modifier-border);
+	flex-direction: column;
+	gap: 8px;
 }
 
-.pp-dot-small {
-	flex: none;
-	width: 9px;
-	height: 9px;
-	border-radius: 50%;
-	box-sizing: border-box;
-}
-
-.pp-dot-small.is-active {
-	background: var(--pp-primary);
-}
-
-.pp-dot-small.is-blocked {
-	background: var(--pp-highlight);
-}
-
-.pp-dot-small.is-done {
-	background: var(--pp-done);
-}
-
-.pp-dot-small.is-cancelled {
-	background: repeating-linear-gradient(-45deg, var(--pp-done) 0 1.5px, transparent 1.5px 3px);
-	border: 1px solid var(--pp-done);
-}
-
-.pp-dot-small.is-todo {
-	border: 1.5px dashed var(--text-muted);
-}
-
-/* ---------- buttons for editing ---------- */
-.pp-btn-primary,
 .pp-view button.pp-btn-primary {
 	background: var(--pp-primary);
 	color: var(--pp-on-primary);
@@ -795,18 +988,6 @@
 	color: var(--pp-blocked-text);
 }
 
-.pp-selected-actions {
-	display: flex;
-	align-items: center;
-	flex-wrap: wrap;
-	gap: 16px;
-}
-
-.pp-view button.pp-link.pp-on-primary {
-	color: var(--pp-on-primary);
-	text-decoration-color: var(--pp-on-primary-muted);
-}
-
 .pp-entry-actions {
 	display: inline-flex;
 	gap: 10px;
@@ -828,8 +1009,7 @@
 
 /* ---------- forms ---------- */
 .pp-record {
-	margin-top: 24px;
-	padding-top: 20px;
+	padding-top: 16px;
 	border-top: 1px solid var(--background-modifier-border);
 }
 
@@ -1064,10 +1244,6 @@
 	margin-left: 0;
 }
 
-.is-compact .pp-selected {
-	padding: 20px;
-}
-
 .is-compact .pp-recent {
 	flex-basis: 100%;
 	padding: 16px;
@@ -1086,21 +1262,11 @@
 }
 
 .is-compact .pp-detail {
-	gap: 24px;
-	padding: 20px 16px;
+	padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px));
 }
 
-.is-compact .pp-detail-main,
-.is-compact .pp-detail-side {
-	flex-basis: 100%;
-}
-
-.is-compact .pp-detail .pp-title {
-	font-size: 26px;
-}
-
-.is-compact .pp-progress-num {
-	font-size: 44px;
+.is-compact .pp-detail-title {
+	font-size: 20px;
 }
 
 .pp-app.is-compact .pp-modal-backdrop {

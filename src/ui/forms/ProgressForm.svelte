@@ -5,18 +5,25 @@
 	import { statusLabel, t } from '../../i18n';
 
 	interface Props {
-		initial: { date: string; end?: string; status: TaskStatus; progress: number; note: string };
+		/** `checked` is the entry's box, when it has one (false = an open to-do). */
+		initial: { date: string; end?: string; status: TaskStatus; progress: number; note: string; checked?: boolean };
 		submitLabel: string;
 		onSubmit: (entry: ProgressEntry) => Promise<void>;
 		onCancel?: () => void;
 		/** Clears the note after a successful submit, for the always-visible form. */
 		resetAfterSubmit?: boolean;
 		autofocus?: boolean;
+		/** Shows "add as a to-do", which saves the entry as `- [ ]`. On when editing an entry that has a box. */
+		allowTodo?: boolean;
 	}
-	let { initial, submitLabel, onSubmit, onCancel, resetAfterSubmit = false, autofocus = false }: Props = $props();
+	let { initial, submitLabel, onSubmit, onCancel, resetAfterSubmit = false, autofocus = false, allowTodo = false }: Props = $props();
 
 	// svelte-ignore state_referenced_locally
 	let values = $state({ end: '', ...initial });
+	// svelte-ignore state_referenced_locally
+	let todo = $state(initial.checked === false);
+	// svelte-ignore state_referenced_locally
+	const showTodo = allowTodo || initial.checked !== undefined;
 	let error = $state('');
 	let busy = $state(false);
 	let noteInput: HTMLTextAreaElement | undefined = $state();
@@ -51,6 +58,8 @@
 		try {
 			const entry: ProgressEntry = { date: values.date, status: values.status, progress, note: values.note.trim() };
 			if (values.end && values.end > values.date) entry.end = values.end;
+			if (todo) entry.checked = false;
+			else if (initial.checked !== undefined) entry.checked = true;
 			await onSubmit(entry);
 			if (resetAfterSubmit) values.note = '';
 		} catch {
@@ -92,6 +101,9 @@
 			<span class="pp-muted">%</span>
 		</div>
 	</label>
+	{#if showTodo}
+		<label class="pp-check pp-todo-check"><input type="checkbox" bind:checked={todo} />{t('asTodo')}</label>
+	{/if}
 	{#if error}<p class="pp-form-error" role="alert">{error}</p>{/if}
 	<div class="pp-form-actions">
 		<button type="submit" class="pp-btn pp-btn-primary" disabled={busy}>{submitLabel}</button>

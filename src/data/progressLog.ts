@@ -17,7 +17,15 @@ export interface ProgressEntry {
 	/** 0–100 */
 	progress?: number;
 	note: string;
+	/**
+	 * Checkbox in front of the entry: false for `- [ ]` (an open to-do),
+	 * true for `- [x]`. Undefined for a line without a box, which counts as done.
+	 */
+	checked?: boolean;
 }
+
+/** An entry written as `- [ ]`: a to-do that is not done yet. */
+export const isOpenTodo = (entry: ProgressEntry): boolean => entry.checked === false;
 
 export interface ProgressLog {
 	/** Newest first, in the order they appear in the note. */
@@ -40,9 +48,9 @@ function isStatus(value: string): value is TaskStatus {
 
 /** Parses one list line such as `- 2026-12-08 · 进行中 · 62% · 说明`. Returns null if it is not an entry. */
 export function parseEntryLine(line: string): ProgressEntry | null {
-	const item = /^\s*[-*+]\s+(.*)$/.exec(line);
-	if (!item?.[1]) return null;
-	const text = item[1].trim();
+	const item = /^\s*[-*+]\s+(?:\[([ xX])\]\s+)?(.*)$/.exec(line);
+	if (!item?.[2]) return null;
+	const text = item[2].trim();
 
 	const separator = text.includes(' · ') ? '·' : text.includes('|') ? '|' : text.includes(' - ') ? ' - ' : null;
 	const fields = separator ? text.split(separator).map((f) => f.trim()) : [text];
@@ -53,6 +61,7 @@ export function parseEntryLine(line: string): ProgressEntry | null {
 	if (!DATE_RE.test(date)) return null;
 
 	const entry: ProgressEntry = { date, note: '' };
+	if (item[1] !== undefined) entry.checked = item[1] !== ' ';
 	if (range?.[2] && range[2] > date) entry.end = range[2];
 	// Status and percentage are optional and come before the note, in that order.
 	if (fields[0] !== undefined && isStatus(fields[0])) {
@@ -106,7 +115,8 @@ export function formatEntry(entry: ProgressEntry): string {
 	if (entry.status) fields.push(entry.status);
 	if (entry.progress !== undefined) fields.push(`${Math.round(entry.progress)}%`);
 	if (entry.note.trim()) fields.push(entry.note.trim().replace(/\r?\n/g, ' '));
-	return `- ${fields.join(CANONICAL_SEPARATOR)}`;
+	const box = entry.checked === undefined ? '' : entry.checked ? '[x] ' : '[ ] ';
+	return `- ${box}${fields.join(CANONICAL_SEPARATOR)}`;
 }
 
 /**
@@ -174,6 +184,13 @@ export function replaceProgressEntry(note: string, index: number, entry: Progres
 	return editEntryLine(note, index, formatEntry(entry));
 }
 
+/** Ticks or unticks the box of the entry at `index`, adding a box if the line had none. */
+export function setEntryChecked(note: string, index: number, checked: boolean): string {
+	const entry = parseProgressLog(note).entries[index];
+	if (!entry) throw new Error(`Progress entry ${index} not found.`);
+	return editEntryLine(note, index, formatEntry({ ...entry, checked }));
+}
+
 /** Removes the entry at `index` (0 = newest, as returned by parseProgressLog). */
 export function removeProgressEntry(note: string, index: number): string {
 	return editEntryLine(note, index, null);
@@ -194,11 +211,12 @@ export function replaceDescription(note: string, description: string): string {
 /**
  * The entry that describes the task's current state: the one with the latest
  * date. Among entries on the same day, the one higher in the note wins, since
- * new entries go on top.
+ * new entries go on top. Open to-dos (`- [ ]`) are plans, not progress, so
+ * they are skipped.
  */
 export function latestEntry(entries: ProgressEntry[]): ProgressEntry | undefined {
 	let best: ProgressEntry | undefined;
 	const last = (e: ProgressEntry) => (e.end && e.end > e.date ? e.end : e.date);
-	for (const e of entries) if (!best || last(e) > last(best)) best = e;
+	for (const e of entries) if (!isOpenTodo(e) && (!best || last(e) > last(best))) best = e;
 	return best;
 }

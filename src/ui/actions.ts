@@ -30,6 +30,10 @@ export interface TaskActions {
 	recordProgress: (path: string, entry: ProgressEntry) => Promise<void>;
 	editProgress: (path: string, index: number, entry: ProgressEntry) => Promise<void>;
 	deleteProgress: (path: string, index: number) => Promise<void>;
+	/** Ticks or unticks the box of a progress entry. */
+	checkProgress: (path: string, index: number, checked: boolean) => Promise<void>;
+	/** Sets a top-level task's colour; null goes back to the automatic one. */
+	setColor: (path: string, color: string | null) => Promise<void>;
 	/** With `withBranches`, its branches (and theirs) are deleted too. */
 	deleteTask: (path: string, withBranches: boolean) => Promise<void>;
 	setPriority: (path: string, priority: Priority | null) => Promise<void>;

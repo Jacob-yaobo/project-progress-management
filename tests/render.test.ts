@@ -40,10 +40,9 @@ describe('lists with duplicate progress entries', () => {
 	it('TaskDetail shows every entry', () => {
 		const { target, destroy } = render(TaskDetail, {
 			record,
-			parent: undefined,
 			missingParent: undefined,
 			branches: [],
-			onBack: () => {},
+			onClose: () => {},
 			onOpen: () => {},
 			openNote: () => {},
 			...detailCallbacks,
@@ -54,12 +53,9 @@ describe('lists with duplicate progress entries', () => {
 
 	it('SelectedPanel shows every recent update', () => {
 		const { target, destroy } = render(SelectedPanel, {
-			selected: record,
-			branchCount: 0,
 			updates: record.log.map((entry) => ({ record, entry })),
 			parentTitle: () => undefined,
 			onOpen: () => {},
-			onRecord: () => {},
 		});
 		expect(target.querySelectorAll('.pp-recent li')).toHaveLength(4);
 		destroy();
@@ -122,10 +118,9 @@ describe('orphan branches and cancelled tasks', () => {
 	it('flags it in the task detail too', () => {
 		const { target, destroy } = render(TaskDetail, {
 			record: orphan,
-			parent: undefined,
 			missingParent: '已删除的父任务',
 			branches: [],
-			onBack: () => {},
+			onClose: () => {},
 			onOpen: () => {},
 			openNote: () => {},
 			...detailCallbacks,

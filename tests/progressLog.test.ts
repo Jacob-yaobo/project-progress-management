@@ -3,11 +3,13 @@ import {
 	extractDescription,
 	formatEntry,
 	insertProgressEntry,
+	latestEntry,
 	parseEntryLine,
 	parseProgressLog,
 	removeProgressEntry,
 	replaceDescription,
 	replaceProgressEntry,
+	setEntryChecked,
 } from '../src/data/progressLog';
 
 const NOTE = `---
@@ -151,3 +153,23 @@ describe('progress periods', () => {
 		expect(parseEntryLine('- 2026-12-10~2026-12-08 · 反了')).toEqual({ date: '2026-12-10', note: '反了' });
 	});
 });
+
+describe('to-do boxes (0.9.0)', () => {
+	it('reads [ ] and [x] and keeps lines without a box as done', () => {
+		const note = ['## 进度记录', '', '- [ ] 2026-12-16 · 进行中 · 60% · 接入 PET', '- [x] 2026-12-10 · 进行中 · 50% · 结构重构', '- 2026-12-02 · 进行中 · 10% · 打包'].join('\n');
+		const { entries, unparsed } = parseProgressLog(note);
+		expect(unparsed).toEqual([]);
+		expect(entries.map((e) => e.checked)).toEqual([false, true, undefined]);
+		expect(entries[0]?.note).toBe('接入 PET');
+		// An open to-do is a plan: the task's state comes from the latest finished entry.
+		expect(latestEntry(entries)?.date).toBe('2026-12-10');
+		expect(formatEntry(entries[0]!)).toBe('- [ ] 2026-12-16 · 进行中 · 60% · 接入 PET');
+		expect(formatEntry(entries[2]!)).toBe('- 2026-12-02 · 进行中 · 10% · 打包');
+
+		const ticked = setEntryChecked(note, 0, true);
+		expect(ticked.split('\n')[2]).toBe('- [x] 2026-12-16 · 进行中 · 60% · 接入 PET');
+		const boxed = setEntryChecked(note, 2, false);
+		expect(boxed.split('\n')[4]).toBe('- [ ] 2026-12-02 · 进行中 · 10% · 打包');
+	});
+});
+

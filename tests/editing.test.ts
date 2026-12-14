@@ -31,6 +31,8 @@ function fakeActions(): TaskActions & { [K in keyof TaskActions]: ReturnType<typ
 		recordProgress: vi.fn(() => Promise.resolve()),
 		editProgress: vi.fn(() => Promise.resolve()),
 		deleteProgress: vi.fn(() => Promise.resolve()),
+		checkProgress: vi.fn(() => Promise.resolve()),
+		setColor: vi.fn(() => Promise.resolve()),
 		deleteTask: vi.fn(() => Promise.resolve()),
 		setPriority: vi.fn(() => Promise.resolve()),
 		reorder: vi.fn(() => Promise.resolve()),
@@ -190,7 +192,7 @@ describe('task detail', () => {
 		const r = await renderApp(actions);
 		r.target.querySelector<HTMLElement>('.pp-row:not(.pp-row-head) .pp-label')?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
 		flushSync();
-		expect(r.target.querySelector('.pp-detail h1')?.textContent).toBe('父');
+		expect(r.target.querySelector('.pp-detail-title')?.textContent).toBe('父');
 		return r;
 	}
 
@@ -205,7 +207,7 @@ describe('task detail', () => {
 		type(field(form, '任务名称'), '补实验');
 		await submit(form);
 		expect(actions.createTask).toHaveBeenCalledWith(expect.objectContaining({ title: '补实验', parent: 'T/父.md', project: '论文' }));
-		expect(target.querySelector('.pp-detail h1')?.textContent).toBe('父');
+		expect(target.querySelector('.pp-detail-title')?.textContent).toBe('父');
 		destroy();
 	});
 
@@ -314,7 +316,82 @@ describe('narrow view (phone)', () => {
 
 		target.querySelector<HTMLElement>('.pp-row:not(.pp-row-head) .pp-label')!.click();
 		flushSync();
-		expect(target.querySelector('.pp-detail h1')?.textContent).toBe('父');
+		expect(target.querySelector('.pp-detail-title')?.textContent).toBe('父');
+		// On a narrow screen the detail slides up over the timeline.
+		expect(target.querySelector('.pp-detail')?.classList.contains('is-sheet')).toBe(true);
+		destroy();
+	});
+});
+
+describe('detail beside the timeline (0.9.0)', () => {
+	it('opens on a single click and keeps the timeline on screen', async () => {
+		const actions = fakeActions();
+		const { target, destroy } = await renderApp(actions);
+		target.querySelector<HTMLElement>('.pp-row:not(.pp-row-head) .pp-label')!.click();
+		flushSync();
+		expect(target.querySelector('.pp-detail.is-side .pp-detail-title')?.textContent).toBe('父');
+		expect(target.querySelector('.pp-grid')).not.toBeNull();
+		expect(target.querySelector('.pp-row.is-selected')?.getAttribute('data-row')).toBe('T/父.md');
+		button(target, '✕').click();
+		flushSync();
+		expect(target.querySelector('.pp-detail')).toBeNull();
+		destroy();
+	});
+
+	it('opens a branch from the detail and goes back up through the path', async () => {
+		const { target, destroy } = await renderApp(fakeActions());
+		target.querySelector<HTMLElement>('.pp-row:not(.pp-row-head) .pp-label')!.click();
+		flushSync();
+		target.querySelector<HTMLButtonElement>('.pp-branch-card')!.click();
+		flushSync();
+		expect(target.querySelector('.pp-detail-title')?.textContent).toBe('子');
+		expect(target.querySelector('.pp-crumbs')?.textContent).toContain('父');
+		button(target.querySelector('.pp-crumbs')!, '父').click();
+		flushSync();
+		expect(target.querySelector('.pp-detail-title')?.textContent).toBe('父');
+		destroy();
+	});
+
+	it('ticks a progress entry and saves a project colour', async () => {
+		const actions = fakeActions();
+		const { target, destroy } = await renderApp(actions);
+		target.querySelector<HTMLElement>('.pp-row:not(.pp-row-head) .pp-label')!.click();
+		flushSync();
+		const box = target.querySelector<HTMLInputElement>('.pp-log .pp-entry-check')!;
+		expect(box.checked).toBe(true);
+		box.click();
+		await settle();
+		expect(actions.checkProgress).toHaveBeenCalledWith('T/父.md', 0, false);
+
+		target.querySelector<HTMLButtonElement>('.pp-swatch-btn[aria-label="颜色 3"]')!.click();
+		await settle();
+		expect(actions.setColor).toHaveBeenCalledWith('T/父.md', '#c8643f');
+		button(target, '自动').click();
+		await settle();
+		expect(actions.setColor).toHaveBeenLastCalledWith('T/父.md', null);
+		destroy();
+	});
+
+	it('records an entry as a to-do', async () => {
+		const actions = fakeActions();
+		const { target, destroy } = await renderApp(actions);
+		target.querySelector<HTMLElement>('.pp-row:not(.pp-row-head) .pp-label')!.click();
+		flushSync();
+		const form = target.querySelector<HTMLFormElement>('.pp-record form')!;
+		type(field(form, '做了什么'), '下周补实验');
+		form.querySelector<HTMLInputElement>('.pp-todo-check input')!.click();
+		await submit(form);
+		expect(actions.recordProgress).toHaveBeenCalledWith('T/父.md', expect.objectContaining({ note: '下周补实验', checked: false }));
+		destroy();
+	});
+
+	it('colours each project and shades its branches', async () => {
+		const { target, destroy } = await renderApp(fakeActions());
+		const colorOf = (path: string) => target.querySelector<HTMLElement>(`.pp-row[data-row="${path}"]`)?.style.getPropertyValue('--pp-c');
+		const root = colorOf('T/父.md');
+		expect(root).toMatch(/^#[0-9a-f]{6}$/);
+		expect(colorOf('T/子.md')).not.toBe(root);
+		expect(colorOf('T/别的.md')).not.toBe(root);
 		destroy();
 	});
 });

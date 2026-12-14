@@ -32,6 +32,17 @@ export interface Task {
 	order?: number;
 	/** Date the task was finished, YYYY-MM-DD. */
 	done?: string;
+	/** Colour chosen for a top-level task, `#rrggbb`. Branches take shades of it. */
+	color?: string;
+}
+
+/** Reads a `#rgb` or `#rrggbb` colour; anything else counts as none. */
+export function parseColor(value: unknown): string | undefined {
+	if (typeof value !== 'string') return undefined;
+	const v = value.trim().toLowerCase();
+	if (/^#[0-9a-f]{6}$/.test(v)) return v;
+	const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/.exec(v);
+	return short ? `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}` : undefined;
 }
 
 /** A task together with what the plugin reads from the note body. */
