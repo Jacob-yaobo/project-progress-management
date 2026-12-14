@@ -1,6 +1,6 @@
 import * as obsidian from 'obsidian';
 import { Plugin } from 'obsidian';
-import { langFromCode, setLanguage, t } from './i18n';
+import { langFromCode, resolveLanguage, setLanguage, t, type LanguagePref } from './i18n';
 import { DEFAULT_SETTINGS, ProjectProgressSettingTab, type ProjectProgressSettings } from './settings';
 import { TaskStore } from './data/taskStore';
 import { TimelineView, VIEW_TYPE_TIMELINE } from './views/TimelineView';
@@ -20,11 +20,11 @@ export default class ProjectProgressPlugin extends Plugin {
 	store!: TaskStore;
 
 	async onload() {
-		setLanguage(langFromCode(obsidianLanguage()));
 		await this.loadSettings();
+		this.applyLanguage();
 		this.store = new TaskStore(this.app, () => this.settings.tasksFolder);
 
-		this.registerView(VIEW_TYPE_TIMELINE, (leaf) => new TimelineView(leaf, this.store));
+		this.registerView(VIEW_TYPE_TIMELINE, (leaf) => new TimelineView(leaf, this.store, (lang) => void this.setLanguagePref(lang)));
 
 		this.addRibbonIcon('gantt-chart', t('openTimeline'), () => {
 			void this.activateView();
@@ -46,6 +46,23 @@ export default class ProjectProgressPlugin extends Plugin {
 			await leaf.setViewState({ type: VIEW_TYPE_TIMELINE, active: true });
 		}
 		await workspace.revealLeaf(leaf);
+	}
+
+	/** Shows the interface in the language the settings ask for. */
+	applyLanguage() {
+		setLanguage(resolveLanguage(this.settings.language, obsidianLanguage()));
+	}
+
+	/** Saves a language choice and switches open views to it right away. */
+	async setLanguagePref(pref: LanguagePref) {
+		this.settings.language = pref;
+		this.applyLanguage();
+		await this.saveData(this.settings);
+	}
+
+	/** Obsidian's own language as shown in the settings: 中文 or English. */
+	obsidianLanguageName(): string {
+		return langFromCode(obsidianLanguage()) === 'zh' ? '中文' : 'English';
 	}
 
 	async loadSettings() {

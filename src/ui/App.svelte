@@ -8,7 +8,7 @@
 	import ProgressForm from './forms/ProgressForm.svelte';
 	import TaskForm from './forms/TaskForm.svelte';
 	import { toDay } from './timeline/dates';
-	import { statusLabel, t } from '../i18n';
+	import { getLang, onLanguageChange, statusLabel, t, type Lang } from '../i18n';
 	import type { Zoom } from './timeline/scale';
 	import { taskSpans } from './timeline/scale';
 	import {
@@ -39,8 +39,15 @@
 		/** Paths collapsed last time, and where to keep them. */
 		initialCollapsed?: string[];
 		saveCollapsed?: (paths: string[]) => void;
+		/** Called when the 中 / EN switch on the toolbar is used. */
+		chooseLanguage?: (lang: Lang) => void;
 	}
-	let { load, subscribe, openNote, today, actions, initialCollapsed = [], saveCollapsed = () => {} }: Props = $props();
+	let { load, subscribe, openNote, today, actions, initialCollapsed = [], saveCollapsed = () => {}, chooseLanguage = () => {} }: Props = $props();
+
+	// Interface text is read through t() at render time; redraw everything
+	// below when the language changes (from the toolbar or the settings).
+	let lang = $state<Lang>(getLang());
+	$effect(() => onLanguageChange((next) => (lang = next)));
 
 	type Dialog =
 		| { kind: 'new'; parent?: string }
@@ -234,6 +241,7 @@
 </script>
 
 <div class="pp-app" class:is-compact={compact} class:is-short={short} bind:clientWidth={width}>
+	{#key lang}
 	{#if detail}
 		<TaskDetail
 			record={detail}
@@ -296,6 +304,11 @@
 			<label class="pp-check"><input type="checkbox" bind:checked={hideFinished} />{t('hideFinished')}</label>
 			<button class="pp-btn" onclick={() => jumpToken++}>{t('jumpToday')}</button>
 			<span class="pp-spacer"></span>
+			<div class="pp-segmented pp-lang" role="group" aria-label={t('language')} title={t('language')}>
+				{#each [['zh', '中'], ['en', 'EN']] as [value, label] (value)}
+					<button class:is-active={lang === value} aria-pressed={lang === value} onclick={() => chooseLanguage(value as Lang)}>{label}</button>
+				{/each}
+			</div>
 			<button class="pp-btn pp-btn-primary" onclick={() => (dialog = { kind: 'new' })}>{t('newTask')}</button>
 		</div>
 
@@ -409,4 +422,5 @@
 			onCancel={() => (dialog = undefined)}
 		/>
 	{/if}
+	{/key}
 </div>
