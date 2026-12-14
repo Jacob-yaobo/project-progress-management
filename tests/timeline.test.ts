@@ -32,15 +32,22 @@ describe('scale', () => {
 		const scale = makeScale([toDay('2026-11-29'), toDay('2026-12-05')], 'day');
 		expect(scale.x('2026-12-01')).toBe(40);
 		expect(scale.width).toBe(140);
-		expect(scale.ticks[0]?.month).toBe('2026年11月');
-		expect(scale.ticks.find((t) => t.label === '1')?.month).toBe('12月');
+		const roomy = makeScale([toDay('2026-11-20'), toDay('2026-12-05')], 'day');
+		expect(roomy.ticks[0]?.month).toBe('2026年11月');
+		expect(roomy.ticks.find((t) => t.label === '1')?.month).toBe('12月');
+	});
+
+	it('drops a month label that would overlap the next and keeps the year', () => {
+		const scale = makeScale([toDay('2026-11-29'), toDay('2026-12-05')], 'day');
+		expect(scale.ticks.filter((t) => t.month).map((t) => t.month)).toEqual(['2026年12月']);
+		expect(scale.ticks.find((t) => t.label === '1')?.month).toBe('2026年12月');
 	});
 
 	it('labels Mondays in week view and months only in month view', () => {
 		const week = makeScale([toDay('2026-12-01'), toDay('2026-12-31')], 'week');
 		expect(week.ticks.filter((t) => t.label).map((t) => t.label)).toEqual(['12/7', '12/14', '12/21', '12/28']);
 		expect(week.ticks.filter((t) => t.grid).length).toBe(4);
-		const month = makeScale([toDay('2026-11-15'), toDay('2027-02-10')], 'month');
+		const month = makeScale([toDay('2026-11-01'), toDay('2027-02-10')], 'month');
 		expect(month.ticks.map((t) => t.month)).toEqual(['2026年11月', '12月', '2027年1月', '2月']);
 	});
 });

@@ -42,6 +42,27 @@ function monthLabel(day: number, withYear: boolean): string {
 	return withYear || month === 1 ? `${d.slice(0, 4)}年${month}月` : `${month}月`;
 }
 
+/** Rough width of a month label at 12px: digits are narrow, CJK characters wide. */
+export function monthLabelWidth(label: string): number {
+	return [...label].reduce((w, c) => w + (/[0-9]/.test(c) ? 7 : 12), 0);
+}
+
+/**
+ * Drops month labels that would run into the next one, which happens when the
+ * range starts a few days before a month ends. The year moves to the next label
+ * so it is still shown.
+ */
+function dropCrowdedMonths(ticks: Tick[]): void {
+	const labelled = ticks.filter((t) => t.month);
+	for (let i = 0; i < labelled.length - 1; i++) {
+		const cur = labelled[i]!;
+		const next = labelled[i + 1]!;
+		if (cur.x + 3 + monthLabelWidth(cur.month!) + 8 <= next.x + 3) continue;
+		if (cur.month!.includes('年') && !next.month!.includes('年')) next.month = monthLabel(next.day, true);
+		cur.month = undefined;
+	}
+}
+
 export function makeScale([startDay, endDay]: [number, number], zoom: Zoom): Scale {
 	const dayWidth = DAY_WIDTH[zoom];
 	const ticks: Tick[] = [];
@@ -57,6 +78,7 @@ export function makeScale([startDay, endDay]: [number, number], zoom: Zoom): Sca
 		else if (zoom === 'week' && month) ticks.push({ day, x, label: '', grid: false, month });
 		else if (zoom === 'month' && month) ticks.push({ day, x, label: '', grid: dom === 1, month });
 	}
+	dropCrowdedMonths(ticks);
 	return {
 		startDay,
 		endDay,

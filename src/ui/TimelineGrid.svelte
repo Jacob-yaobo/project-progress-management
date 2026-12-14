@@ -17,6 +17,8 @@
 		onOpen: (path: string) => void;
 		/** Narrow pane, e.g. a phone: slimmer label column, no notes beside bars. */
 		compact?: boolean;
+		/** Phone held sideways: a narrower label column leaves more room for bars. */
+		short?: boolean;
 		/** Touch screens: one tap opens the detail, since double-tap is unreliable. */
 		tapOpens?: boolean;
 		/** Bar span per task path, already widened to cover branches (taskSpans). */
@@ -36,13 +38,14 @@
 		onSelect,
 		onOpen,
 		compact = false,
+		short = false,
 		tapOpens = false,
 		spans,
 		onReorder,
 		onPriority,
 	}: Props = $props();
 
-	const LABEL_WIDTH = $derived(compact ? 132 : 380);
+	const LABEL_WIDTH = $derived(compact ? 132 : short ? 300 : 380);
 	/** Grip and priority come first on wide screens, so the tree indents after them. */
 	const LEAD = $derived(compact ? 8 : 88);
 
