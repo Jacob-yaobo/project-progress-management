@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { langFromCode, monthDay, priorityLabel, setLanguage, statusLabel, t } from '../src/i18n';
+import { getLang, langFromCode, monthDay, onLanguageChange, priorityLabel, resolveLanguage, setLanguage, statusLabel, t } from '../src/i18n';
 import { shortDate, toDay } from '../src/ui/timeline/dates';
 import { makeScale } from '../src/ui/timeline/scale';
 
@@ -40,5 +40,27 @@ describe('i18n', () => {
 		expect(crowded.ticks.filter((tick) => tick.month).map((tick) => tick.month)).toEqual(['Dec 2026']);
 		const month = makeScale([toDay('2026-11-01'), toDay('2027-02-10')], 'month');
 		expect(month.ticks.map((tick) => tick.month)).toEqual(['Nov 2026', 'Dec', 'Jan 2027', 'Feb']);
+	});
+});
+
+describe('choosing the interface language', () => {
+	it('follows Obsidian unless a language is picked', () => {
+		expect(resolveLanguage('auto', 'zh-CN')).toBe('zh');
+		expect(resolveLanguage('auto', 'fr')).toBe('en');
+		expect(resolveLanguage(undefined, 'zh')).toBe('zh');
+		expect(resolveLanguage('en', 'zh')).toBe('en');
+		expect(resolveLanguage('zh', 'en')).toBe('zh');
+	});
+
+	it('tells listeners when the language changes, and only then', () => {
+		const seen: string[] = [];
+		const stop = onLanguageChange((lang) => seen.push(lang));
+		setLanguage('zh');
+		setLanguage('en');
+		setLanguage('en');
+		stop();
+		setLanguage('zh');
+		expect(seen).toEqual(['en']);
+		expect(getLang()).toBe('zh');
 	});
 });

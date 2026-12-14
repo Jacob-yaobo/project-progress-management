@@ -1,14 +1,17 @@
 import { App, PluginSettingTab, Setting, normalizePath } from 'obsidian';
 import type ProjectProgressPlugin from './main';
-import { t } from './i18n';
+import { type LanguagePref, t } from './i18n';
 
 export interface ProjectProgressSettings {
 	/** Vault folder that holds task notes (scanned recursively). */
 	tasksFolder: string;
+	/** Interface language: follow Obsidian (`auto`), or always Chinese / English. */
+	language: LanguagePref;
 }
 
 export const DEFAULT_SETTINGS: ProjectProgressSettings = {
 	tasksFolder: 'Projects/tasks',
+	language: 'auto',
 };
 
 export class ProjectProgressSettingTab extends PluginSettingTab {
@@ -35,6 +38,22 @@ export class ProjectProgressSettingTab extends PluginSettingTab {
 							value.trim() || DEFAULT_SETTINGS.tasksFolder,
 						);
 						await this.plugin.saveSettings();
+					}),
+			);
+
+		new Setting(containerEl)
+			.setName(t('setLanguage'))
+			.setDesc(t('setLanguageDesc'))
+			.addDropdown((dropdown) =>
+				dropdown
+					.addOption('auto', t('langAuto', { lang: this.plugin.obsidianLanguageName() }))
+					.addOption('zh', '中文')
+					.addOption('en', 'English')
+					.setValue(this.plugin.settings.language)
+					.onChange(async (value) => {
+						await this.plugin.setLanguagePref(value as LanguagePref);
+						// Redraw so the labels here switch language too.
+						this.display();
 					}),
 			);
 	}

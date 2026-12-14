@@ -5,6 +5,8 @@ import type { TaskRecord } from '../src/data/types';
 import SelectedPanel from '../src/ui/SelectedPanel.svelte';
 import TaskDetail from '../src/ui/TaskDetail.svelte';
 import TimelineGrid from '../src/ui/TimelineGrid.svelte';
+import App from '../src/ui/App.svelte';
+import { setLanguage, type Lang } from '../src/i18n';
 import { taskSpans } from '../src/ui/timeline/scale';
 
 // Two entries with the same date and note: this used to crash the view
@@ -146,5 +148,37 @@ describe('orphan branches and cancelled tasks', () => {
 		expect(legend).toContain('已完成');
 		expect(legend).toContain('已取消');
 		destroy();
+	});
+});
+
+describe('language switch on the toolbar', () => {
+	it('asks for the other language and redraws when it changes', async () => {
+		setLanguage('zh');
+		const picked: Lang[] = [];
+		const { target, destroy } = render(App, {
+			load: () => Promise.resolve([record]),
+			subscribe: () => () => {},
+			openNote: () => {},
+			today: () => '2026-12-12',
+			actions: {} as never,
+			chooseLanguage: (lang: Lang) => {
+				picked.push(lang);
+				setLanguage(lang);
+			},
+		});
+		await Promise.resolve();
+		flushSync();
+		const buttons = () => [...target.querySelectorAll<HTMLButtonElement>('.pp-lang button')];
+		expect(buttons().map((b) => b.textContent)).toEqual(['中', 'EN']);
+		expect(buttons()[0]?.classList.contains('is-active')).toBe(true);
+		expect(target.querySelector('.pp-btn-primary')?.textContent).toContain('新建任务');
+
+		buttons()[1]?.click();
+		flushSync();
+		expect(picked).toEqual(['en']);
+		expect(buttons()[1]?.classList.contains('is-active')).toBe(true);
+		expect(target.querySelector('.pp-btn-primary')?.textContent).toContain('New task');
+		destroy();
+		setLanguage('zh');
 	});
 });

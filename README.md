@@ -1,6 +1,6 @@
 # Project Progress
 
-Plan projects on a timeline in Obsidian. Each task is a plain Markdown note in your vault, with its dates, status and progress log stored in the note itself, so your data stays readable without the plugin. The interface follows Obsidian's language: Chinese when Obsidian is set to Chinese, English otherwise. The values stored in notes (statuses, priorities, the `## 进度记录` heading) are the same in both, so a shared vault works for everyone.
+Plan projects on a timeline in Obsidian. Each task is a plain Markdown note in your vault, with its dates, status and progress log stored in the note itself, so your data stays readable without the plugin. The interface follows Obsidian's language by default (Chinese when Obsidian is set to Chinese, English otherwise); you can also pick Chinese or English in the plugin settings or with the 中 / EN switch on the timeline toolbar. The values stored in notes (statuses, priorities, the `## 进度记录` heading) are the same in both, so a shared vault works for everyone.
 
 - Day, week and month timeline with branches (subtasks), filtered by project
 - Create, edit and delete tasks, and record progress, from the timeline
@@ -11,7 +11,7 @@ Plan projects on a timeline in Obsidian. Each task is a plain Markdown note in y
 
 在 Obsidian 里用时间线管理项目进度的插件。每个任务就是 vault 里的一篇 Markdown 笔记，不开插件也能直接阅读和编辑。
 
-> 当前状态：0.5.0。可以按日、周、月查看任务时间线，按一级任务或项目标签筛选；在插件里新建任务、添加分支、编辑和删除任务，设优先级、拖动排序，记录、修改和删除进度记录（可以记一段时间）。所有改动都直接写进任务笔记。手机和窄窗格会切换到紧凑布局。
+> 当前状态：0.7.0。界面支持中文和英文，默认跟随 Obsidian 的语言（下一版起可以在插件设置或时间线工具栏的“中 / EN”开关里手动选择）。可以按日、周、月查看任务时间线，按一级任务或项目标签筛选；在插件里新建任务、添加分支、编辑和删除任务，设优先级、拖动排序，记录、修改和删除进度记录（可以记一段时间）。所有改动都直接写进任务笔记。手机和窄窗格会切换到紧凑布局。
 
 ## 安装（测试版，通过 BRAT）
 

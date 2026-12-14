@@ -3,7 +3,7 @@ import { mount, unmount } from 'svelte';
 import App from '../ui/App.svelte';
 import { today, type TaskStore } from '../data/taskStore';
 import type { TaskActions, TaskFormValues } from '../ui/actions';
-import { t, type Key } from '../i18n';
+import { t, type Key, type Lang } from '../i18n';
 
 export const VIEW_TYPE_TIMELINE = 'project-progress-timeline';
 
@@ -15,6 +15,8 @@ export class TimelineView extends ItemView {
 	constructor(
 		leaf: WorkspaceLeaf,
 		private store: TaskStore,
+		/** Saves the language picked on the toolbar. */
+		private chooseLanguage: (lang: Lang) => void = () => {},
 	) {
 		super(leaf);
 	}
@@ -54,6 +56,7 @@ export class TimelineView extends ItemView {
 				actions: this.actions(),
 				initialCollapsed: this.loadCollapsed(),
 				saveCollapsed: (paths: string[]) => this.storeCollapsed(paths),
+				chooseLanguage: (lang: Lang) => this.chooseLanguage(lang),
 			},
 		});
 	}

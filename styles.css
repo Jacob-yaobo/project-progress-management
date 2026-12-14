@@ -118,6 +118,11 @@
 	cursor: pointer;
 }
 
+.pp-view .pp-lang button {
+	min-width: 44px;
+	padding: 0 10px;
+}
+
 .pp-view .pp-segmented button.is-active {
 	background: var(--background-primary);
 	color: var(--text-normal);
@@ -992,6 +997,10 @@
 
 .is-compact .pp-toolbar > .pp-segmented {
 	order: -1;
+}
+
+.is-compact .pp-toolbar > .pp-segmented.pp-lang {
+	order: 0;
 }
 
 .is-compact .pp-toolbar > .pp-field {

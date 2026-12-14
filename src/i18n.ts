@@ -1,6 +1,7 @@
 /**
- * Interface text in Chinese and English. The plugin follows Obsidian's own
- * language setting: Chinese for zh*, English for everything else.
+ * Interface text in Chinese and English. By default the plugin follows
+ * Obsidian's own language setting (Chinese for zh*, English for everything
+ * else); the user can also pick a language in the settings or on the toolbar.
  *
  * Only what the user reads is translated. Values stored in notes (statuses,
  * priorities, the `## 进度记录` heading) stay as defined in docs/data-format.md,
@@ -10,10 +11,22 @@ import type { Priority, TaskStatus } from './data/types';
 
 export type Lang = 'zh' | 'en';
 
+/** The user's choice: follow Obsidian, or a fixed language. */
+export type LanguagePref = 'auto' | Lang;
+
 let current: Lang = 'zh';
+const listeners = new Set<(lang: Lang) => void>();
 
 export function setLanguage(lang: Lang): void {
+	if (lang === current) return;
 	current = lang;
+	listeners.forEach((fn) => fn(lang));
+}
+
+/** Calls `fn` whenever the language changes; returns an unsubscribe function. */
+export function onLanguageChange(fn: (lang: Lang) => void): () => void {
+	listeners.add(fn);
+	return () => listeners.delete(fn);
 }
 
 export function getLang(): Lang {
@@ -23,6 +36,11 @@ export function getLang(): Lang {
 /** Maps an Obsidian language code (e.g. `zh`, `zh-TW`, `en`, `de`) to ours. */
 export function langFromCode(code: string | null | undefined): Lang {
 	return code && code.toLowerCase().startsWith('zh') ? 'zh' : 'en';
+}
+
+/** The language to show for a saved preference, given Obsidian's language code. */
+export function resolveLanguage(pref: LanguagePref | undefined, obsidianCode: string | null | undefined): Lang {
+	return pref === 'zh' || pref === 'en' ? pref : langFromCode(obsidianCode);
 }
 
 const zh = {
@@ -144,6 +162,10 @@ const zh = {
 	// settings
 	setFolder: '任务文件夹',
 	setFolderDesc: '存放任务笔记的文件夹，包含子文件夹。',
+	setLanguage: '界面语言',
+	setLanguageDesc: '默认跟随 Obsidian 的语言。选“中文”或“English”后，插件界面固定用这种语言。时间线工具栏上的“中 / EN”切换的也是这一项。',
+	langAuto: '跟随 Obsidian（当前：{lang}）',
+	language: '界面语言',
 };
 
 export type Key = keyof typeof zh;
@@ -260,6 +282,10 @@ const en: Record<Key, string> = {
 	colon: ': ',
 	setFolder: 'Tasks folder',
 	setFolderDesc: 'Folder that holds your task notes. Subfolders are included.',
+	setLanguage: 'Interface language',
+	setLanguageDesc: 'Follows Obsidian’s language by default. Pick 中文 or English to keep the plugin in that language. The 中 / EN switch on the timeline toolbar changes this same setting.',
+	langAuto: 'Follow Obsidian (now: {lang})',
+	language: 'Interface language',
 };
 
 const dicts: Record<Lang, Record<Key, string>> = { zh, en };
