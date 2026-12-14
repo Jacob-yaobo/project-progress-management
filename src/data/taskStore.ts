@@ -8,11 +8,12 @@ import {
 	parseProgressLog,
 	removeProgressEntry,
 	replaceDescription,
+	setEntryChecked,
 	replaceProgressEntry,
 	type ProgressEntry,
 	type ProgressLog,
 } from './progressLog';
-import { parsePriority, TASK_STATUSES, type Priority, type Task, type TaskRecord, type TaskStatus } from './types';
+import { parseColor, parsePriority, TASK_STATUSES, type Priority, type Task, type TaskRecord, type TaskStatus } from './types';
 
 export interface NewTask {
 	title: string;
@@ -34,6 +35,8 @@ export type TaskPatch = Partial<Pick<Task, 'project' | 'status' | 'start' | 'due
 	parent?: string | null;
 	/** null clears it. */
 	priority?: Priority | null;
+	/** `#rrggbb`, or null to go back to the automatic colour. */
+	color?: string | null;
 };
 
 export interface TaskDetail {
@@ -138,6 +141,7 @@ export class TaskStore {
 			priority: parsePriority(fm.priority),
 			order: fm.order !== undefined && fm.order !== null && Number.isFinite(order) ? order : undefined,
 			done: status === '已完成' ? done : undefined,
+			color: parseColor(fm.color),
 		};
 	}
 
@@ -188,6 +192,11 @@ export class TaskStore {
 				else delete fm.priority;
 			}
 			if (patch.order !== undefined) fm.order = patch.order;
+			if (patch.color !== undefined) {
+				const color = parseColor(patch.color);
+				if (color) fm.color = color;
+				else delete fm.color;
+			}
 			if (patch.done) fm.status = '已完成';
 			applyDone(fm, patch.done);
 		});
@@ -211,6 +220,12 @@ export class TaskStore {
 		const full: ProgressEntry = { ...entry };
 		if (full.status === '已完成') full.progress = 100;
 		await this.app.vault.process(file, (content) => replaceProgressEntry(content, index, full));
+		await this.syncFromLog(path);
+	}
+
+	/** Ticks or unticks an entry's box (a to-do), then updates the frontmatter from the latest finished entry. */
+	async setEntryChecked(path: string, index: number, checked: boolean): Promise<void> {
+		await this.app.vault.process(this.requireFile(path), (content) => setEntryChecked(content, index, checked));
 		await this.syncFromLog(path);
 	}
 

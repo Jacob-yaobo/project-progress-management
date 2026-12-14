@@ -4,6 +4,7 @@ import type { Task, TaskRecord } from '../src/data/types';
 import { addDays, shortDate, toDay, weekday } from '../src/ui/timeline/dates';
 import { barSpan, makeScale, timelineRange } from '../src/ui/timeline/scale';
 import { ALL_PROJECTS, buildRows, missingParent, projectsOf } from '../src/ui/timeline/tree';
+import { taskColors } from '../src/ui/timeline/colors';
 
 function rec(path: string, opts: Partial<Task> = {}, logDates: string[] = []): TaskRecord {
 	return {
@@ -133,5 +134,17 @@ describe('extractDescription', () => {
 	it('returns the text before the progress section', () => {
 		expect(extractDescription('---\ntype: task\n---\n说明文字\n\n## 进度记录\n\n- 2026-12-01 · x\n')).toBe('说明文字');
 		expect(extractDescription('---\ntype: task\n---\n')).toBe('');
+	});
+});
+
+describe('project colours (0.9.0)', () => {
+	it('uses a chosen colour, shades branches, and keeps colours when tasks are reordered', () => {
+		const records = [rec('B.md'), rec('A.md', { color: '#123456' }), rec('A1.md', { parent: 'A.md' }), rec('A2.md', { parent: 'A.md' })];
+		const colors = taskColors(records, false);
+		expect(colors.get('A.md')).toBe('#123456');
+		expect(colors.get('A1.md')).not.toBe(colors.get('A2.md'));
+		expect(colors.get('A1.md')).not.toBe('#123456');
+		expect(taskColors([...records].reverse(), false).get('B.md')).toBe(colors.get('B.md'));
+		expect(taskColors(records, true).get('A.md')).not.toBe('#123456');
 	});
 });

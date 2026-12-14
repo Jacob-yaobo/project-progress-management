@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import type { ProgressEntry } from '../data/progressLog';
+	import { isOpenTodo, type ProgressEntry } from '../data/progressLog';
+	import { taskColors } from './timeline/colors';
 	import type { Priority, TaskRecord } from '../data/types';
 	import type { TaskActions, TaskFormValues } from './actions';
 	import ConfirmDialog from './forms/ConfirmDialog.svelte';
@@ -60,6 +61,18 @@
 	/** Width of the view; 0 until measured (and in tests), which counts as wide. */
 	let width = $state(0);
 	const compact = $derived(width > 0 && width < 600);
+	/** Below this width the detail slides up from the bottom instead of sitting beside the timeline. */
+	const sheet = $derived(width > 0 && width < 900);
+
+	// Bar colours are lighter in a dark theme; follow Obsidian's theme class on <body>.
+	const isDark = () => typeof document !== 'undefined' && document.body.classList.contains('theme-dark');
+	let dark = $state(isDark());
+	$effect(() => {
+		if (typeof MutationObserver === 'undefined') return;
+		const observer = new MutationObserver(() => (dark = isDark()));
+		observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+		return () => observer.disconnect();
+	});
 	const coarsePointer = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
 	const tapOpens = $derived(compact || coarsePointer);
 
@@ -118,8 +131,21 @@
 	const rows = $derived(buildRows(records, { project, hideFinished }, collapsed));
 	const spans = $derived(taskSpans(records, todayDate));
 	const roots = $derived(topLevelTasks(records));
-	const selected = $derived(selectedPath ? byPath.get(selectedPath) : undefined);
 	const detail = $derived(detailPath ? byPath.get(detailPath) : undefined);
+	const colors = $derived(taskColors(records, dark));
+
+	/** Parent, grandparent, … of a task, top-level first. */
+	function ancestorsOf(r: TaskRecord): TaskRecord[] {
+		const list: TaskRecord[] = [];
+		const seen = new Set<string>([r.task.path]);
+		let parent = r.task.parent ? byPath.get(r.task.parent) : undefined;
+		while (parent && !seen.has(parent.task.path)) {
+			seen.add(parent.task.path);
+			list.unshift(parent);
+			parent = parent.task.parent ? byPath.get(parent.task.parent) : undefined;
+		}
+		return list;
+	}
 
 	const stats = $derived.by(() => {
 		const since = toDay(todayDate) - 7;
@@ -127,20 +153,35 @@
 			active: records.filter((r) => r.task.status === '进行中').length,
 			blocked: records.filter((r) => r.task.status === '受阻').length,
 			done: records.filter((r) => r.task.status === '已完成').length,
-			recent: records.reduce((n, r) => n + r.log.filter((e) => toDay(e.date) > since).length, 0),
+			recent: records.reduce((n, r) => n + r.log.filter((e) => !isOpenTodo(e) && toDay(e.date) > since).length, 0),
 		};
 	});
 
 	const recentUpdates = $derived(
 		records
-			.flatMap((r) => r.log.map((entry) => ({ record: r, entry })))
+			.flatMap((r) => r.log.filter((e) => !isOpenTodo(e)).map((entry) => ({ record: r, entry })))
 			.sort((a, b) => b.entry.date.localeCompare(a.entry.date))
 			.slice(0, 6),
 	);
 
 	function openDetail(path: string, focus = false) {
 		focusProgress = focus;
+		selectedPath = path;
 		detailPath = path;
+	}
+
+	function closeDetail() {
+		detailPath = undefined;
+	}
+
+	/** Runs a quick write from the detail (a tick, a colour) and re-reads the notes. */
+	async function quick(write: () => Promise<void>) {
+		try {
+			await write();
+		} catch {
+			// the view already showed what went wrong
+		}
+		void refresh();
 	}
 
 	function newTaskValues(parent?: string): TaskFormValues {
@@ -242,110 +283,109 @@
 
 <div class="pp-app" class:is-compact={compact} class:is-short={short} bind:clientWidth={width}>
 	{#key lang}
-	{#if detail}
-		<TaskDetail
-			record={detail}
-			parent={detail.task.parent ? byPath.get(detail.task.parent) : undefined}
-			missingParent={missingParent(detail, new Set(byPath.keys()))}
-			branches={records.filter((r) => r.task.parent === detail.task.path).sort((a, b) => a.task.start.localeCompare(b.task.start))}
-			onBack={() => (detailPath = undefined)}
-			onOpen={(path) => openDetail(path)}
-			{openNote}
-			today={todayDate}
-			{focusProgress}
-			onEdit={() => (dialog = { kind: 'edit', path: detail.task.path })}
-			onAddBranch={() => (dialog = { kind: 'new', parent: detail.task.path })}
-			onDelete={() => (dialog = { kind: 'deleteTask', path: detail.task.path })}
-			onRecord={(entry) => run(() => actions.recordProgress(detail.task.path, entry))}
-			onEditEntry={(index) => (dialog = { kind: 'editEntry', path: detail.task.path, index })}
-			onDeleteEntry={(index) => (dialog = { kind: 'deleteEntry', path: detail.task.path, index })}
-		/>
-	{:else if detailPath}
-		<button class="pp-link pp-back" onclick={() => (detailPath = undefined)}>{t('back')}</button>
+	<header class="pp-head">
+		<div>
+			<h1 class="pp-title">{t('title')}</h1>
+			<p class="pp-sub">{t('todayCount', { date: todayDate, n: records.length })}</p>
+		</div>
+		<StatCards {stats} />
+	</header>
+
+	<div class="pp-toolbar">
+		<div class="pp-segmented" role="group" aria-label={t('zoom')}>
+			{#each [['day', t('zoomDay')], ['week', t('zoomWeek')], ['month', t('zoomMonth')]] as [value, label] (value)}
+				<button class:is-active={zoom === value} onclick={() => setZoom(value as Zoom)}>{label}</button>
+			{/each}
+		</div>
+		<label class="pp-field">
+			{t('project')}
+			<select bind:value={project}>
+				<option value={ALL_PROJECTS}>{t('all')}</option>
+				{#if roots.length}
+					<optgroup label={t('topLevelTasks')}>
+						{#each roots as r (r.task.path)}
+							<option value={TASK_FILTER + r.task.path}>{r.task.title}</option>
+						{/each}
+					</optgroup>
+				{/if}
+				{#if projects.length}
+					<optgroup label={t('projectTags')}>
+						{#each projects as p (p)}
+							<option value={TAG_FILTER + p}>{p}</option>
+						{/each}
+					</optgroup>
+				{/if}
+			</select>
+		</label>
+		<label class="pp-check"><input type="checkbox" bind:checked={hideFinished} />{t('hideFinished')}</label>
+		<button class="pp-btn" onclick={() => jumpToken++}>{t('jumpToday')}</button>
+		<span class="pp-spacer"></span>
+		<div class="pp-segmented pp-lang" role="group" aria-label={t('language')} title={t('language')}>
+			{#each [['zh', '中'], ['en', 'EN']] as [value, label] (value)}
+				<button class:is-active={lang === value} aria-pressed={lang === value} onclick={() => chooseLanguage(value as Lang)}>{label}</button>
+			{/each}
+		</div>
+		<button class="pp-btn pp-btn-primary" onclick={() => (dialog = { kind: 'new' })}>{t('newTask')}</button>
+	</div>
+
+	{#if loaded && records.length === 0}
 		<div class="pp-card pp-empty">
-			<p>{t('loadingTask')}</p>
-			<p class="pp-small">{t('loadingTaskHint')}</p>
+			<p>{t('emptyTitle')}</p>
+			<p>{t('emptyBefore')} <code>type: task</code>{t('emptyAfter')}</p>
 		</div>
 	{:else}
-		<header class="pp-head">
-			<div>
-				<h1 class="pp-title">{t('title')}</h1>
-				<p class="pp-sub">{t('todayCount', { date: todayDate, n: records.length })}</p>
-			</div>
-			<StatCards {stats} />
-		</header>
+		<div class="pp-main" class:has-side={detail && !sheet}>
+		<div class="pp-main-col">
+		<TimelineGrid
+			{rows}
+			{colors}
+			{zoom}
+			today={todayDate}
+			{collapsed}
+			{selectedPath}
+			{jumpToken}
+			onToggle={toggle}
+			onSelect={(path) => openDetail(path)}
+			onOpen={(path) => openDetail(path)}
+			{compact}
+			{short}
+			{tapOpens}
+			{spans}
+			onReorder={reorder}
+			onPriority={setPriority}
+		/>
 
-		<div class="pp-toolbar">
-			<div class="pp-segmented" role="group" aria-label={t('zoom')}>
-				{#each [['day', t('zoomDay')], ['week', t('zoomWeek')], ['month', t('zoomMonth')]] as [value, label] (value)}
-					<button class:is-active={zoom === value} onclick={() => setZoom(value as Zoom)}>{label}</button>
-				{/each}
-			</div>
-			<label class="pp-field">
-				{t('project')}
-				<select bind:value={project}>
-					<option value={ALL_PROJECTS}>{t('all')}</option>
-					{#if roots.length}
-						<optgroup label={t('topLevelTasks')}>
-							{#each roots as r (r.task.path)}
-								<option value={TASK_FILTER + r.task.path}>{r.task.title}</option>
-							{/each}
-						</optgroup>
-					{/if}
-					{#if projects.length}
-						<optgroup label={t('projectTags')}>
-							{#each projects as p (p)}
-								<option value={TAG_FILTER + p}>{p}</option>
-							{/each}
-						</optgroup>
-					{/if}
-				</select>
-			</label>
-			<label class="pp-check"><input type="checkbox" bind:checked={hideFinished} />{t('hideFinished')}</label>
-			<button class="pp-btn" onclick={() => jumpToken++}>{t('jumpToday')}</button>
-			<span class="pp-spacer"></span>
-			<div class="pp-segmented pp-lang" role="group" aria-label={t('language')} title={t('language')}>
-				{#each [['zh', '中'], ['en', 'EN']] as [value, label] (value)}
-					<button class:is-active={lang === value} aria-pressed={lang === value} onclick={() => chooseLanguage(value as Lang)}>{label}</button>
-				{/each}
-			</div>
-			<button class="pp-btn pp-btn-primary" onclick={() => (dialog = { kind: 'new' })}>{t('newTask')}</button>
+		<SelectedPanel
+			updates={recentUpdates}
+			parentTitle={(r) => (r.task.parent ? byPath.get(r.task.parent)?.task.title : undefined)}
+			onOpen={(path) => openDetail(path)}
+			{colors}
+		/>
 		</div>
-
-		{#if loaded && records.length === 0}
-			<div class="pp-card pp-empty">
-				<p>{t('emptyTitle')}</p>
-				<p>{t('emptyBefore')} <code>type: task</code>{t('emptyAfter')}</p>
-			</div>
-		{:else}
-			<TimelineGrid
-				{rows}
-				{zoom}
+		{#if detail}
+			<TaskDetail
+				record={detail}
+				ancestors={ancestorsOf(detail)}
+				missingParent={missingParent(detail, new Set(byPath.keys()))}
+				branches={records.filter((r) => r.task.parent === detail.task.path).sort((a, b) => a.task.start.localeCompare(b.task.start))}
+				{colors}
+				layout={sheet ? 'sheet' : 'side'}
+				onClose={closeDetail}
+				onOpen={(path) => openDetail(path)}
+				{openNote}
 				today={todayDate}
-				{collapsed}
-				{selectedPath}
-				{jumpToken}
-				onToggle={toggle}
-				onSelect={(path) => (selectedPath = path)}
-				onOpen={(path) => openDetail(path)}
-				{compact}
-				{short}
-				{tapOpens}
-				{spans}
-				onReorder={reorder}
-				onPriority={setPriority}
-			/>
-
-			<SelectedPanel
-				{selected}
-				branchCount={selected ? records.filter((r) => r.task.parent === selected.task.path).length : 0}
-				updates={recentUpdates}
-				parentTitle={(r) => (r.task.parent ? byPath.get(r.task.parent)?.task.title : undefined)}
-				onOpen={(path) => openDetail(path)}
-				onRecord={(path) => openDetail(path, true)}
-				hideEmpty={tapOpens}
+				{focusProgress}
+				onEdit={() => (dialog = { kind: 'edit', path: detail.task.path })}
+				onAddBranch={() => (dialog = { kind: 'new', parent: detail.task.path })}
+				onDelete={() => (dialog = { kind: 'deleteTask', path: detail.task.path })}
+				onRecord={(entry) => run(() => actions.recordProgress(detail.task.path, entry))}
+				onEditEntry={(index) => (dialog = { kind: 'editEntry', path: detail.task.path, index })}
+				onDeleteEntry={(index) => (dialog = { kind: 'deleteEntry', path: detail.task.path, index })}
+				onCheckEntry={(index, checked) => quick(() => actions.checkProgress(detail.task.path, index, checked))}
+				onColor={(color) => quick(() => actions.setColor(detail.task.path, color))}
 			/>
 		{/if}
+		</div>
 	{/if}
 
 	{#if dialog?.kind === 'new'}
@@ -404,9 +444,11 @@
 						status: entry.status ?? target.task.status,
 						progress: entry.progress ?? target.task.progress,
 						note: entry.note,
+						checked: entry.checked,
 					}}
 					submitLabel={t('save')}
 					autofocus
+					allowTodo
 					onSubmit={(e) => run(() => actions.editProgress(path, index, e))}
 					onCancel={() => (dialog = undefined)}
 				/>
