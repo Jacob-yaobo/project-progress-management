@@ -1,5 +1,6 @@
 import { fromDay, isDate, toDay, weekday } from './dates';
 import type { Task, TaskRecord } from '../../data/types';
+import { monthHeading } from '../../i18n';
 
 export type Zoom = 'day' | 'week' | 'month';
 
@@ -39,12 +40,12 @@ export function timelineRange(records: TaskRecord[], today: string): [number, nu
 function monthLabel(day: number, withYear: boolean): string {
 	const d = fromDay(day);
 	const month = Number(d.slice(5, 7));
-	return withYear || month === 1 ? `${d.slice(0, 4)}年${month}月` : `${month}月`;
+	return monthHeading(d.slice(0, 4), month, withYear || month === 1);
 }
 
-/** Rough width of a month label at 12px: digits are narrow, CJK characters wide. */
+/** Rough width of a month label at 12px: digits and Latin letters are narrow, CJK characters wide. */
 export function monthLabelWidth(label: string): number {
-	return [...label].reduce((w, c) => w + (/[0-9]/.test(c) ? 7 : 12), 0);
+	return [...label].reduce((w, c) => w + (/[0-9A-Za-z ]/.test(c) ? 7 : 12), 0);
 }
 
 /**
@@ -52,13 +53,15 @@ export function monthLabelWidth(label: string): number {
  * range starts a few days before a month ends. The year moves to the next label
  * so it is still shown.
  */
+const HAS_YEAR = /\d{4}/;
+
 function dropCrowdedMonths(ticks: Tick[]): void {
 	const labelled = ticks.filter((t) => t.month);
 	for (let i = 0; i < labelled.length - 1; i++) {
 		const cur = labelled[i]!;
 		const next = labelled[i + 1]!;
 		if (cur.x + 3 + monthLabelWidth(cur.month!) + 8 <= next.x + 3) continue;
-		if (cur.month!.includes('年') && !next.month!.includes('年')) next.month = monthLabel(next.day, true);
+		if (HAS_YEAR.test(cur.month!) && !HAS_YEAR.test(next.month!)) next.month = monthLabel(next.day, true);
 		cur.month = undefined;
 	}
 }

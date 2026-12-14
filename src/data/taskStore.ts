@@ -1,5 +1,6 @@
 import { normalizePath, type App, type TFile } from 'obsidian';
 import { parseLinkTarget, sanitizeTitle } from './naming';
+import { t } from '../i18n';
 import {
 	extractDescription,
 	insertProgressEntry,
@@ -259,7 +260,7 @@ export class TaskStore {
 		if (name === file.basename) return path;
 		const dir = file.parent?.path ?? this.folder;
 		const target = normalizePath(`${dir}/${name}.md`);
-		if (this.app.vault.getAbstractFileByPath(target)) throw new Error(`已经有一个叫“${name}”的笔记了。`);
+		if (this.app.vault.getAbstractFileByPath(target)) throw new Error(t('errNoteExists', { name }));
 		await this.app.fileManager.renameFile(file, target);
 		return target;
 	}

@@ -2,6 +2,7 @@
 	import type { ProgressEntry } from '../data/progressLog';
 	import type { TaskRecord } from '../data/types';
 	import { shortDate } from './timeline/dates';
+	import { t } from '../i18n';
 
 	interface Props {
 		selected: TaskRecord | undefined;
@@ -20,29 +21,29 @@
 	{#if selected || !hideEmpty}
 	<section class="pp-selected">
 		{#if selected}
-			<p class="pp-selected-kicker">已选中</p>
+			<p class="pp-selected-kicker">{t('selected')}</p>
 			<h2>{selected.task.title}</h2>
 			<p class="pp-selected-meta">
 				{selected.task.progress}%{#if selected.task.due}
-					· 截止 {shortDate(selected.task.due)}{/if}{#if branchCount}
-					· {branchCount} 个分支{/if}
+					· {t('dueOn', { date: shortDate(selected.task.due) })}{/if}{#if branchCount}
+					· {t('branches', { n: branchCount })}{/if}
 			</p>
 			<span class="pp-spacer"></span>
 			<div class="pp-selected-actions">
-				<button class="pp-btn-inverse" onclick={() => onRecord(selected.task.path)}>记录进度 →</button>
-				<button class="pp-link pp-on-primary" onclick={() => onOpen(selected.task.path)}>查看详情</button>
+				<button class="pp-btn-inverse" onclick={() => onRecord(selected.task.path)}>{t('logProgressArrow')}</button>
+				<button class="pp-link pp-on-primary" onclick={() => onOpen(selected.task.path)}>{t('viewDetails')}</button>
 			</div>
 		{:else}
-			<p class="pp-selected-kicker">未选中任务</p>
-			<p class="pp-selected-meta">在时间线上单击一个任务查看概要，双击打开详情。</p>
+			<p class="pp-selected-kicker">{t('noSelection')}</p>
+			<p class="pp-selected-meta">{t('noSelectionHint')}</p>
 		{/if}
 	</section>
 	{/if}
 
 	<section class="pp-card pp-recent">
-		<h3>最近更新</h3>
+		<h3>{t('recentUpdates')}</h3>
 		{#if updates.length === 0}
-			<p class="pp-muted">还没有进度记录。</p>
+			<p class="pp-muted">{t('noEntries')}</p>
 		{:else}
 			<ul>
 				{#each updates as { record, entry }, i (i)}
@@ -51,7 +52,7 @@
 						<span class="pp-muted">{entry.date}</span>
 						<span>
 							{#if parent}<span class="pp-muted">{parent} / </span>{/if}
-							<button class="pp-link" onclick={() => onOpen(record.task.path)}>{record.task.title}</button>{entry.note ? `：${entry.note}` : ''}
+							<button class="pp-link" onclick={() => onOpen(record.task.path)}>{record.task.title}</button>{entry.note ? `${t('colon')}${entry.note}` : ''}
 						</span>
 					</li>
 				{/each}

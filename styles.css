@@ -1308,6 +1308,16 @@
 	gap: 8px;
 }
 
+/* Keeps the toolbar on one line in landscape, also with the longer English labels. */
+.pp-app.is-short .pp-field select {
+	max-width: 160px;
+}
+
+.pp-app.is-short .pp-toolbar .pp-btn,
+.pp-app.is-short .pp-check {
+	white-space: nowrap;
+}
+
 .pp-app.is-short .pp-legend {
 	display: none;
 }

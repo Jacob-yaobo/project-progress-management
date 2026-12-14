@@ -8,6 +8,7 @@
 	import ProgressForm from './forms/ProgressForm.svelte';
 	import TaskForm from './forms/TaskForm.svelte';
 	import { toDay } from './timeline/dates';
+	import { statusLabel, t } from '../i18n';
 	import type { Zoom } from './timeline/scale';
 	import { taskSpans } from './timeline/scale';
 	import {
@@ -218,7 +219,7 @@
 
 	function entryLabel(entry: ProgressEntry | undefined): string {
 		if (!entry) return '';
-		return [entry.end ? `${entry.date} → ${entry.end}` : entry.date, entry.status, entry.progress !== undefined ? `${entry.progress}%` : '', entry.note]
+		return [entry.end ? `${entry.date} → ${entry.end}` : entry.date, entry.status ? statusLabel(entry.status) : '', entry.progress !== undefined ? `${entry.progress}%` : '', entry.note]
 			.filter(Boolean)
 			.join(' · ');
 	}
@@ -252,39 +253,39 @@
 			onDeleteEntry={(index) => (dialog = { kind: 'deleteEntry', path: detail.task.path, index })}
 		/>
 	{:else if detailPath}
-		<button class="pp-link pp-back" onclick={() => (detailPath = undefined)}>← 返回时间线</button>
+		<button class="pp-link pp-back" onclick={() => (detailPath = undefined)}>{t('back')}</button>
 		<div class="pp-card pp-empty">
-			<p>正在读取任务…</p>
-			<p class="pp-small">如果一直停在这里，这条笔记可能已经被改名、删除或移出了任务文件夹。</p>
+			<p>{t('loadingTask')}</p>
+			<p class="pp-small">{t('loadingTaskHint')}</p>
 		</div>
 	{:else}
 		<header class="pp-head">
 			<div>
-				<h1 class="pp-title">项目进度</h1>
-				<p class="pp-sub">今天 {todayDate} · {records.length} 个任务</p>
+				<h1 class="pp-title">{t('title')}</h1>
+				<p class="pp-sub">{t('todayCount', { date: todayDate, n: records.length })}</p>
 			</div>
 			<StatCards {stats} />
 		</header>
 
 		<div class="pp-toolbar">
-			<div class="pp-segmented" role="group" aria-label="缩放">
-				{#each [['day', '按日'], ['week', '按周'], ['month', '按月']] as [value, label] (value)}
+			<div class="pp-segmented" role="group" aria-label={t('zoom')}>
+				{#each [['day', t('zoomDay')], ['week', t('zoomWeek')], ['month', t('zoomMonth')]] as [value, label] (value)}
 					<button class:is-active={zoom === value} onclick={() => setZoom(value as Zoom)}>{label}</button>
 				{/each}
 			</div>
 			<label class="pp-field">
-				项目
+				{t('project')}
 				<select bind:value={project}>
-					<option value={ALL_PROJECTS}>全部</option>
+					<option value={ALL_PROJECTS}>{t('all')}</option>
 					{#if roots.length}
-						<optgroup label="一级任务">
+						<optgroup label={t('topLevelTasks')}>
 							{#each roots as r (r.task.path)}
 								<option value={TASK_FILTER + r.task.path}>{r.task.title}</option>
 							{/each}
 						</optgroup>
 					{/if}
 					{#if projects.length}
-						<optgroup label="项目标签">
+						<optgroup label={t('projectTags')}>
 							{#each projects as p (p)}
 								<option value={TAG_FILTER + p}>{p}</option>
 							{/each}
@@ -292,16 +293,16 @@
 					{/if}
 				</select>
 			</label>
-			<label class="pp-check"><input type="checkbox" bind:checked={hideFinished} />隐藏已完成</label>
-			<button class="pp-btn" onclick={() => jumpToken++}>跳到今天</button>
+			<label class="pp-check"><input type="checkbox" bind:checked={hideFinished} />{t('hideFinished')}</label>
+			<button class="pp-btn" onclick={() => jumpToken++}>{t('jumpToday')}</button>
 			<span class="pp-spacer"></span>
-			<button class="pp-btn pp-btn-primary" onclick={() => (dialog = { kind: 'new' })}>＋ 新建任务</button>
+			<button class="pp-btn pp-btn-primary" onclick={() => (dialog = { kind: 'new' })}>{t('newTask')}</button>
 		</div>
 
 		{#if loaded && records.length === 0}
 			<div class="pp-card pp-empty">
-				<p>还没有任务笔记。</p>
-				<p>点右上角的“＋ 新建任务”开始。也可以在插件设置里指定的任务文件夹中手动新建笔记，属性里写上 <code>type: task</code>。格式见插件仓库的 docs/data-format.md。</p>
+				<p>{t('emptyTitle')}</p>
+				<p>{t('emptyBefore')} <code>type: task</code>{t('emptyAfter')}</p>
 			</div>
 		{:else}
 			<TimelineGrid
@@ -336,7 +337,7 @@
 
 	{#if dialog?.kind === 'new'}
 		{@const parentPath = dialog.parent}
-		<Modal title={parentPath ? '添加分支' : '新建任务'} onClose={() => (dialog = undefined)}>
+		<Modal title={parentPath ? t('dialogAddBranch') : t('dialogNewTask')} onClose={() => (dialog = undefined)}>
 			<TaskForm
 				initial={newTaskValues(parentPath)}
 				parentOptions={parentOptions(records)}
@@ -350,7 +351,7 @@
 		{@const path = dialog.path}
 		{@const target = byPath.get(path)}
 		{#if target}
-			<Modal title="编辑任务" onClose={() => (dialog = undefined)}>
+			<Modal title={t('dialogEditTask')} onClose={() => (dialog = undefined)}>
 				<TaskForm
 					initial={editValues(target)}
 					parentOptions={parentOptions(records, path)}
@@ -367,13 +368,13 @@
 		{@const below = descendantsOf(records, path).size}
 		{@const title = target?.task.title ?? path}
 		<ConfirmDialog
-			title="删除任务"
+			title={t('dialogDeleteTask')}
 			message={below
-				? `“${title}”下面有 ${below} 个分支。要把它们一起移到回收站，还是只删这一个任务？只删这一个时，分支会保留并显示“父任务找不到”。之后都可以从回收站恢复。`
-				: `把“${title}”这条笔记移到回收站？之后可以从回收站恢复。`}
-			confirmLabel={below ? `连分支一起删（${below + 1} 条笔记）` : '删除'}
+				? t('deleteWithBranches', { title, n: below })
+				: t('deleteOne', { title })}
+			confirmLabel={below ? t('deleteAll', { n: below + 1 }) : t('delete')}
 			onConfirm={() => deleteTask(path, below > 0)}
-			altLabel={below ? '只删这一个' : undefined}
+			altLabel={below ? t('deleteOnlyThis') : undefined}
 			onAlt={below ? () => deleteTask(path, false) : undefined}
 			onCancel={() => (dialog = undefined)}
 		/>
@@ -382,7 +383,7 @@
 		{@const target = byPath.get(path)}
 		{@const entry = target?.log[index]}
 		{#if target && entry}
-			<Modal title="修改进度记录" onClose={() => (dialog = undefined)}>
+			<Modal title={t('dialogEditEntry')} onClose={() => (dialog = undefined)}>
 				<ProgressForm
 					initial={{
 						date: entry.date,
@@ -391,7 +392,7 @@
 						progress: entry.progress ?? target.task.progress,
 						note: entry.note,
 					}}
-					submitLabel="保存"
+					submitLabel={t('save')}
 					autofocus
 					onSubmit={(e) => run(() => actions.editProgress(path, index, e))}
 					onCancel={() => (dialog = undefined)}
@@ -401,9 +402,9 @@
 	{:else if dialog?.kind === 'deleteEntry'}
 		{@const { path, index } = dialog}
 		<ConfirmDialog
-			title="删除进度记录"
-			message={`删除这条记录？\n${entryLabel(byPath.get(path)?.log[index])}`}
-			confirmLabel="删除"
+			title={t('dialogDeleteEntry')}
+			message={`${t('deleteEntry')}\n${entryLabel(byPath.get(path)?.log[index])}`}
+			confirmLabel={t('delete')}
 			onConfirm={() => run(() => actions.deleteProgress(path, index))}
 			onCancel={() => (dialog = undefined)}
 		/>
