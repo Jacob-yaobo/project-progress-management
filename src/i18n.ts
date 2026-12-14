@@ -46,7 +46,7 @@ export function resolveLanguage(pref: LanguagePref | undefined, obsidianCode: st
 const zh = {
 	viewTitle: '项目进度',
 	openTimeline: '打开项目时间线',
-	title: '项目进度',
+	title: '项目管理',
 	todayCount: '今天 {date} · {n} 个任务',
 	zoom: '缩放',
 	zoomDay: '按日',
