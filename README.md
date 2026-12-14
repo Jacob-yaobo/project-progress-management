@@ -1,6 +1,6 @@
 # Project Progress
 
-Plan projects on a timeline in Obsidian. Each task is a plain Markdown note in your vault, with its dates, status and progress log stored in the note itself, so your data stays readable without the plugin. The interface is in Chinese.
+Plan projects on a timeline in Obsidian. Each task is a plain Markdown note in your vault, with its dates, status and progress log stored in the note itself, so your data stays readable without the plugin. The interface follows Obsidian's language: Chinese when Obsidian is set to Chinese, English otherwise. The values stored in notes (statuses, priorities, the `## 进度记录` heading) are the same in both, so a shared vault works for everyone.
 
 - Day, week and month timeline with branches (subtasks), filtered by project
 - Create, edit and delete tasks, and record progress, from the timeline

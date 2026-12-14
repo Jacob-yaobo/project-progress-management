@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Modal from './Modal.svelte';
+	import { t } from '../../i18n';
 
 	interface Props {
 		title: string;
@@ -31,6 +32,6 @@
 		{#if altLabel && onAlt}
 			<button class="pp-btn pp-btn-danger-text" disabled={busy} onclick={() => confirm(onAlt)}>{altLabel}</button>
 		{/if}
-		<button class="pp-btn" onclick={onCancel}>取消</button>
+		<button class="pp-btn" onclick={onCancel}>{t('cancel')}</button>
 	</div>
 </Modal>

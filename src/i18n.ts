@@ -1,0 +1,303 @@
+/**
+ * Interface text in Chinese and English. The plugin follows Obsidian's own
+ * language setting: Chinese for zh*, English for everything else.
+ *
+ * Only what the user reads is translated. Values stored in notes (statuses,
+ * priorities, the `## 进度记录` heading) stay as defined in docs/data-format.md,
+ * so a vault works the same whatever language each person uses.
+ */
+import type { Priority, TaskStatus } from './data/types';
+
+export type Lang = 'zh' | 'en';
+
+let current: Lang = 'zh';
+
+export function setLanguage(lang: Lang): void {
+	current = lang;
+}
+
+export function getLang(): Lang {
+	return current;
+}
+
+/** Maps an Obsidian language code (e.g. `zh`, `zh-TW`, `en`, `de`) to ours. */
+export function langFromCode(code: string | null | undefined): Lang {
+	return code && code.toLowerCase().startsWith('zh') ? 'zh' : 'en';
+}
+
+const zh = {
+	viewTitle: '项目进度',
+	openTimeline: '打开项目时间线',
+	title: '项目进度',
+	todayCount: '今天 {date} · {n} 个任务',
+	zoom: '缩放',
+	zoomDay: '按日',
+	zoomWeek: '按周',
+	zoomMonth: '按月',
+	project: '项目',
+	all: '全部',
+	topLevelTasks: '一级任务',
+	projectTags: '项目标签',
+	hideFinished: '隐藏已完成',
+	jumpToday: '跳到今天',
+	newTask: '＋ 新建任务',
+	loadingTask: '正在读取任务…',
+	loadingTaskHint: '如果一直停在这里，这条笔记可能已经被改名、删除或移出了任务文件夹。',
+	emptyTitle: '还没有任务笔记。',
+	emptyBefore: '点右上角的“＋ 新建任务”开始。也可以在插件设置里指定的任务文件夹中手动新建笔记，属性里写上',
+	emptyAfter: '。格式见插件仓库的 docs/data-format.md。',
+	back: '← 返回时间线',
+	dialogNewTask: '新建任务',
+	dialogAddBranch: '添加分支',
+	dialogEditTask: '编辑任务',
+	dialogDeleteTask: '删除任务',
+	deleteWithBranches: '“{title}”下面有 {n} 个分支。要把它们一起移到回收站，还是只删这一个任务？只删这一个时，分支会保留并显示“父任务找不到”。之后都可以从回收站恢复。',
+	deleteOne: '把“{title}”这条笔记移到回收站？之后可以从回收站恢复。',
+	deleteAll: '连分支一起删（{n} 条笔记）',
+	deleteOnlyThis: '只删这一个',
+	delete: '删除',
+	dialogEditEntry: '修改进度记录',
+	dialogDeleteEntry: '删除进度记录',
+	deleteEntry: '删除这条记录？',
+	save: '保存',
+	cancel: '取消',
+	edit: '编辑',
+	addBranch: '＋ 添加分支',
+	openNote: '打开笔记',
+	// timeline
+	tasksColumn: '任务',
+	today: '今天',
+	todayTag: '今天 {md}',
+	branches: '{n} 个分支',
+	updatedOn: '{date}更新',
+	startedOn: '{date} 开始',
+	doneOn: '{date} 完成',
+	dueOn: '截止 {date}',
+	dragToSort: '拖动排序',
+	dragToSortLabel: '拖动排序：{title}（也可以用上下方向键）',
+	priority: '优先级',
+	priorityOf: '优先级：{title}',
+	priorityPill: '优先级 {p}',
+	expandBranches: '展开分支',
+	collapseBranches: '收起分支',
+	missingParent: '⚠ 父任务找不到：{name}',
+	missingParentTitle: 'parent: [[{name}]] 指向的笔记不存在或不是任务，暂按顶层任务显示',
+	missingParentDetail: '⚠ 父任务找不到：笔记里写的 parent 是 [[{name}]]，但没有这个任务笔记。可能被改名、删除或不在任务文件夹里。现在按顶层任务显示。',
+	branchOf: '属于',
+	legendBranch: '分支',
+	legendEntry: '进度记录',
+	legendPeriod: '进度时间段',
+	hintTap: '点任务打开详情',
+	hintClick: '单击选中，双击打开详情',
+	// stats
+	statActive: '进行中',
+	statBlocked: '受阻',
+	statDone: '已完成',
+	statRecent: '近 7 天更新',
+	// panels
+	selected: '已选中',
+	logProgressArrow: '记录进度 →',
+	viewDetails: '查看详情',
+	noSelection: '未选中任务',
+	noSelectionHint: '在时间线上单击一个任务查看概要，双击打开详情。',
+	recentUpdates: '最近更新',
+	noEntries: '还没有进度记录。',
+	// detail
+	logOnce: '记录一次进度',
+	logProgress: '记录进度',
+	progressLog: '进度记录（{n}）',
+	branchList: '分支（{n}）',
+	noBranches: '没有分支。',
+	// forms
+	whatHappened: '做了什么 / 卡在哪',
+	whatHappenedPlaceholder: '例如：返修已经提交',
+	startDate: '开始日期',
+	dueDateOptional: '截止日期（可选）',
+	doneDateOptional: '完成日期（可选）',
+	status: '状态',
+	progress: '完成度',
+	progressPercent: '完成度（%）',
+	taskName: '任务名称',
+	taskNamePlaceholder: '例如：论文返修',
+	branchOfOptional: '作为哪个任务的分支（可选）',
+	noParent: '无（独立任务）',
+	projectOptional: '所属项目（可选）',
+	sameAsParent: '留空则跟父任务相同',
+	noPriority: '不设',
+	notesOptional: '说明（可选）',
+	errPickDate: '请选择日期。',
+	errDueBeforeStart: '截止日期不能早于开始日期。',
+	errDoneBeforeStart: '完成日期不能早于开始日期。',
+	errNoName: '请填写任务名称。',
+	errNoteExists: '已经有一个叫“{name}”的笔记了。',
+	// notices
+	failed: '{what}失败：{message}',
+	actCreate: '新建任务',
+	actSave: '保存任务',
+	actRecord: '记录进度',
+	actEditEntry: '修改进度记录',
+	actDeleteEntry: '删除进度记录',
+	actDeleteTask: '删除任务',
+	actPriority: '设置优先级',
+	actReorder: '调整顺序',
+	colon: '：',
+	// settings
+	setFolder: '任务文件夹',
+	setFolderDesc: '存放任务笔记的文件夹，包含子文件夹。',
+};
+
+export type Key = keyof typeof zh;
+
+const en: Record<Key, string> = {
+	viewTitle: 'Project Progress',
+	openTimeline: 'Open project timeline',
+	title: 'Project Progress',
+	todayCount: 'Today {date} · {n} tasks',
+	zoom: 'Zoom',
+	zoomDay: 'Day',
+	zoomWeek: 'Week',
+	zoomMonth: 'Month',
+	project: 'Project',
+	all: 'All',
+	topLevelTasks: 'Top-level tasks',
+	projectTags: 'Project tags',
+	hideFinished: 'Hide finished',
+	jumpToday: 'Today',
+	newTask: '＋ New task',
+	loadingTask: 'Loading task…',
+	loadingTaskHint: 'If this does not go away, the note may have been renamed, deleted or moved out of the tasks folder.',
+	emptyTitle: 'No task notes yet.',
+	emptyBefore: 'Click “＋ New task” to start. You can also create notes yourself in the tasks folder set in the plugin settings, with the property',
+	emptyAfter: '. The format is described in docs/data-format.md in the plugin repository.',
+	back: '← Back to timeline',
+	dialogNewTask: 'New task',
+	dialogAddBranch: 'Add branch',
+	dialogEditTask: 'Edit task',
+	dialogDeleteTask: 'Delete task',
+	deleteWithBranches: '“{title}” has {n} branches below it. Move them to the trash too, or only this task? If you delete only this one, its branches stay and show “parent not found”. Everything can be restored from the trash.',
+	deleteOne: 'Move the note “{title}” to the trash? You can restore it from the trash later.',
+	deleteAll: 'Delete with branches ({n} notes)',
+	deleteOnlyThis: 'Only this one',
+	delete: 'Delete',
+	dialogEditEntry: 'Edit progress entry',
+	dialogDeleteEntry: 'Delete progress entry',
+	deleteEntry: 'Delete this entry?',
+	save: 'Save',
+	cancel: 'Cancel',
+	edit: 'Edit',
+	addBranch: '＋ Add branch',
+	openNote: 'Open note',
+	tasksColumn: 'Tasks',
+	today: 'Today',
+	todayTag: 'Today {md}',
+	branches: '{n} branches',
+	updatedOn: 'updated {date}',
+	startedOn: 'started {date}',
+	doneOn: 'done {date}',
+	dueOn: 'due {date}',
+	dragToSort: 'Drag to reorder',
+	dragToSortLabel: 'Drag to reorder: {title} (or use the up and down arrow keys)',
+	priority: 'Priority',
+	priorityOf: 'Priority: {title}',
+	priorityPill: 'Priority: {p}',
+	expandBranches: 'Expand branches',
+	collapseBranches: 'Collapse branches',
+	missingParent: '⚠ Parent not found: {name}',
+	missingParentTitle: 'parent: [[{name}]] points to a note that does not exist or is not a task; shown as a top-level task',
+	missingParentDetail: '⚠ Parent not found: the note says parent is [[{name}]], but there is no such task note. It may have been renamed, deleted or moved out of the tasks folder. Shown as a top-level task for now.',
+	branchOf: 'Branch of',
+	legendBranch: 'Branch',
+	legendEntry: 'Progress entry',
+	legendPeriod: 'Progress period',
+	hintTap: 'Tap a task for details',
+	hintClick: 'Click to select, double-click for details',
+	statActive: 'In progress',
+	statBlocked: 'Blocked',
+	statDone: 'Done',
+	statRecent: 'Updates, 7 days',
+	selected: 'Selected',
+	logProgressArrow: 'Log progress →',
+	viewDetails: 'View details',
+	noSelection: 'No task selected',
+	noSelectionHint: 'Click a task on the timeline for a summary; double-click for details.',
+	recentUpdates: 'Recent updates',
+	noEntries: 'No progress entries yet.',
+	logOnce: 'Log progress',
+	logProgress: 'Log progress',
+	progressLog: 'Progress log ({n})',
+	branchList: 'Branches ({n})',
+	noBranches: 'No branches.',
+	whatHappened: 'What got done / what’s blocking',
+	whatHappenedPlaceholder: 'e.g. Revision submitted',
+	startDate: 'Start date',
+	dueDateOptional: 'Due date (optional)',
+	doneDateOptional: 'Finish date (optional)',
+	status: 'Status',
+	progress: 'Progress',
+	progressPercent: 'Progress (%)',
+	taskName: 'Task name',
+	taskNamePlaceholder: 'e.g. Paper revision',
+	branchOfOptional: 'Branch of (optional)',
+	noParent: 'None (top-level task)',
+	projectOptional: 'Project (optional)',
+	sameAsParent: 'Leave empty to use the parent’s',
+	noPriority: 'None',
+	notesOptional: 'Notes (optional)',
+	errPickDate: 'Please pick a date.',
+	errDueBeforeStart: 'The due date cannot be before the start date.',
+	errDoneBeforeStart: 'The finish date cannot be before the start date.',
+	errNoName: 'Please enter a task name.',
+	errNoteExists: 'A note named “{name}” already exists.',
+	failed: '{what} failed: {message}',
+	actCreate: 'Creating the task',
+	actSave: 'Saving the task',
+	actRecord: 'Logging progress',
+	actEditEntry: 'Editing the entry',
+	actDeleteEntry: 'Deleting the entry',
+	actDeleteTask: 'Deleting the task',
+	actPriority: 'Setting the priority',
+	actReorder: 'Reordering',
+	colon: ': ',
+	setFolder: 'Tasks folder',
+	setFolderDesc: 'Folder that holds your task notes. Subfolders are included.',
+};
+
+const dicts: Record<Lang, Record<Key, string>> = { zh, en };
+
+/** Text for `key` in the current language, with `{name}` placeholders filled. */
+export function t(key: Key, vars: Record<string, string | number> = {}): string {
+	return dicts[current][key].replace(/\{(\w+)\}/g, (m, name: string) => (name in vars ? String(vars[name]) : m));
+}
+
+const STATUS_EN: Record<TaskStatus, string> = {
+	未开始: 'Not started',
+	进行中: 'In progress',
+	受阻: 'Blocked',
+	已完成: 'Done',
+	已取消: 'Cancelled',
+};
+
+/** How a stored status is shown. */
+export function statusLabel(status: string): string {
+	return current === 'en' ? (STATUS_EN[status as TaskStatus] ?? status) : status;
+}
+
+const PRIORITY_EN: Record<Priority, [string, string]> = { 高: ['High', 'High'], 中: ['Medium', 'Med'], 低: ['Low', 'Low'] };
+
+/** How a stored priority is shown; `short` for the narrow chip on the timeline. */
+export function priorityLabel(p: Priority, short = false): string {
+	return current === 'en' ? PRIORITY_EN[p][short ? 1 : 0] : p;
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** Month and day: `12月8日` or `Dec 8`. */
+export function monthDay(month: number, day: number): string {
+	return current === 'en' ? `${MONTHS[month - 1]} ${day}` : `${month}月${day}日`;
+}
+
+/** Month heading on the timeline: `2026年12月` / `12月`, or `Dec 2026` / `Dec`. */
+export function monthHeading(year: string, month: number, withYear: boolean): string {
+	if (current === 'en') return withYear ? `${MONTHS[month - 1]} ${year}` : MONTHS[month - 1]!;
+	return withYear ? `${year}年${month}月` : `${month}月`;
+}

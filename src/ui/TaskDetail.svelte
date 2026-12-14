@@ -3,6 +3,7 @@
 	import { PRIORITIES, type TaskRecord } from '../data/types';
 	import ProgressForm from './forms/ProgressForm.svelte';
 	import { shortDate } from './timeline/dates';
+	import { priorityLabel, statusLabel, t } from '../i18n';
 
 	interface Props {
 		record: TaskRecord;
@@ -45,8 +46,8 @@
 	const metaLine = $derived(
 		[
 			task.project,
-			task.start ? `${shortDate(task.start)} 开始` : '',
-			task.done ? `${shortDate(task.done)} 完成` : task.due ? `截止 ${shortDate(task.due)}` : '',
+			task.start ? t('startedOn', { date: shortDate(task.start) }) : '',
+			task.done ? t('doneOn', { date: shortDate(task.done) }) : task.due ? t('dueOn', { date: shortDate(task.due) }) : '',
 		]
 			.filter(Boolean)
 			.join(' · '),
@@ -57,19 +58,19 @@
 	}
 </script>
 
-<button class="pp-link pp-back" onclick={onBack}>← 返回时间线</button>
+<button class="pp-link pp-back" onclick={onBack}>{t('back')}</button>
 
 <div class="pp-card pp-detail">
 	<div class="pp-detail-main">
 		<div class="pp-detail-titlebar">
 			<h1 class="pp-title">{task.title}</h1>
-			<span class="pp-pill {dotClass(task.status)}">{task.status}</span>
-			{#if task.priority}<span class="pp-pill is-prio-{PRIORITIES.indexOf(task.priority)}">优先级 {task.priority}</span>{/if}
+			<span class="pp-pill {dotClass(task.status)}">{statusLabel(task.status)}</span>
+			{#if task.priority}<span class="pp-pill is-prio-{PRIORITIES.indexOf(task.priority)}">{t('priorityPill', { p: priorityLabel(task.priority) })}</span>{/if}
 		</div>
 		{#if missingParent}
-			<p class="pp-sub pp-warning">⚠ 父任务找不到：笔记里写的 parent 是 [[{missingParent}]]，但没有这个任务笔记。可能被改名、删除或不在任务文件夹里。现在按顶层任务显示。</p>
+			<p class="pp-sub pp-warning">{t('missingParentDetail', { name: missingParent })}</p>
 		{:else if parent}
-			<p class="pp-sub">属于 <button class="pp-link" onclick={() => onOpen(parent.task.path)}>{parent.task.title}</button></p>
+			<p class="pp-sub">{t('branchOf')} <button class="pp-link" onclick={() => onOpen(parent.task.path)}>{parent.task.title}</button></p>
 		{/if}
 		<p class="pp-sub">{metaLine}</p>
 		<div class="pp-progress">
@@ -80,19 +81,19 @@
 			<p class="pp-description">{record.description}</p>
 		{/if}
 		<div class="pp-actions">
-			<button class="pp-btn" onclick={onEdit}>编辑</button>
-			<button class="pp-btn" onclick={onAddBranch}>＋ 添加分支</button>
-			<button class="pp-btn" onclick={() => openNote(task.path)}>打开笔记</button>
+			<button class="pp-btn" onclick={onEdit}>{t('edit')}</button>
+			<button class="pp-btn" onclick={onAddBranch}>{t('addBranch')}</button>
+			<button class="pp-btn" onclick={() => openNote(task.path)}>{t('openNote')}</button>
 			<span class="pp-spacer"></span>
-			<button class="pp-btn pp-btn-danger-text" onclick={onDelete}>删除</button>
+			<button class="pp-btn pp-btn-danger-text" onclick={onDelete}>{t('delete')}</button>
 		</div>
 
 		<section class="pp-record">
-			<h3>记录一次进度</h3>
+			<h3>{t('logOnce')}</h3>
 			{#key `${task.path}|${record.log.length}|${task.status}|${task.progress}`}
 				<ProgressForm
 					initial={{ date: today, status: task.status === '未开始' ? '进行中' : task.status, progress: task.progress, note: '' }}
-					submitLabel="记录进度"
+					submitLabel={t('logProgress')}
 					autofocus={focusProgress}
 					onSubmit={onRecord}
 				/>
@@ -102,9 +103,9 @@
 
 	<div class="pp-detail-side">
 		<section>
-			<h3>进度记录（{record.log.length}）</h3>
+			<h3>{t('progressLog', { n: record.log.length })}</h3>
 			{#if record.log.length === 0}
-				<p class="pp-muted">还没有进度记录。</p>
+				<p class="pp-muted">{t('noEntries')}</p>
 			{:else}
 				<ul class="pp-log">
 					{#each record.log as entry, i (i)}
@@ -114,12 +115,12 @@
 								{entry.note}
 								{#if entry.status || entry.progress !== undefined}
 									<br /><span class="pp-muted pp-small"
-										>{[entry.status, entry.progress !== undefined ? `${entry.progress}%` : ''].filter(Boolean).join(' · ')}</span
+										>{[entry.status ? statusLabel(entry.status) : '', entry.progress !== undefined ? `${entry.progress}%` : ''].filter(Boolean).join(' · ')}</span
 									>
 								{/if}
 								<span class="pp-entry-actions">
-									<button class="pp-link pp-small" onclick={() => onEditEntry(i)}>编辑</button>
-									<button class="pp-link pp-small" onclick={() => onDeleteEntry(i)}>删除</button>
+									<button class="pp-link pp-small" onclick={() => onEditEntry(i)}>{t('edit')}</button>
+									<button class="pp-link pp-small" onclick={() => onDeleteEntry(i)}>{t('delete')}</button>
 								</span>
 							</span>
 						</li>
@@ -128,9 +129,9 @@
 			{/if}
 		</section>
 		<section>
-			<h3>分支（{branches.length}）</h3>
+			<h3>{t('branchList', { n: branches.length })}</h3>
 			{#if branches.length === 0}
-				<p class="pp-muted">没有分支。</p>
+				<p class="pp-muted">{t('noBranches')}</p>
 			{:else}
 				<ul class="pp-branches">
 					{#each branches as b (b.task.path)}

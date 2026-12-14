@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { PRIORITIES, TASK_STATUSES } from '../../data/types';
 	import type { TaskFormValues } from '../actions';
+	import { priorityLabel, statusLabel, t } from '../../i18n';
 	import type { ParentOption } from '../timeline/tree';
 
 	interface Props {
@@ -14,7 +15,7 @@
 		onSubmit: (values: TaskFormValues) => Promise<void>;
 		onCancel: () => void;
 	}
-	let { initial, parentOptions, projects, projectOf, submitLabel = '保存', onSubmit, onCancel }: Props = $props();
+	let { initial, parentOptions, projects, projectOf, submitLabel = t('save'), onSubmit, onCancel }: Props = $props();
 
 	// The form edits a copy; `initial` is only read once.
 	// svelte-ignore state_referenced_locally
@@ -30,15 +31,15 @@
 		error = '';
 		const title = values.title.trim();
 		if (!title) {
-			error = '请填写任务名称。';
+			error = t('errNoName');
 			return;
 		}
 		if (values.due && values.start && values.due < values.start) {
-			error = '截止日期不能早于开始日期。';
+			error = t('errDueBeforeStart');
 			return;
 		}
 		if (values.done && values.start && values.done < values.start) {
-			error = '完成日期不能早于开始日期。';
+			error = t('errDoneBeforeStart');
 			return;
 		}
 		const project = values.project.trim() || (values.parent ? projectOf(values.parent) : '');
@@ -55,14 +56,14 @@
 
 <form class="pp-form" onsubmit={submit}>
 	<label class="pp-form-field">
-		<span>任务名称</span>
-		<input type="text" bind:this={titleInput} bind:value={values.title} placeholder="例如：论文返修" />
+		<span>{t('taskName')}</span>
+		<input type="text" bind:this={titleInput} bind:value={values.title} placeholder={t('taskNamePlaceholder')} />
 	</label>
 
 	<label class="pp-form-field">
-		<span>作为哪个任务的分支（可选）</span>
+		<span>{t('branchOfOptional')}</span>
 		<select bind:value={values.parent}>
-			<option value="">无（独立任务）</option>
+			<option value="">{t('noParent')}</option>
 			{#each parentOptions as option (option.path)}
 				<option value={option.path}>{option.label}</option>
 			{/each}
@@ -70,8 +71,8 @@
 	</label>
 
 	<label class="pp-form-field">
-		<span>所属项目（可选）</span>
-		<input type="text" list="pp-project-list" bind:value={values.project} placeholder={values.parent ? '留空则跟父任务相同' : ''} />
+		<span>{t('projectOptional')}</span>
+		<input type="text" list="pp-project-list" bind:value={values.project} placeholder={values.parent ? t('sameAsParent') : ''} />
 		<datalist id="pp-project-list">
 			{#each projects as p (p)}
 				<option value={p}></option>
@@ -81,38 +82,38 @@
 
 	<div class="pp-form-row">
 		<label class="pp-form-field">
-			<span>优先级</span>
+			<span>{t('priority')}</span>
 			<select bind:value={values.priority}>
-				<option value="">不设</option>
+				<option value="">{t('noPriority')}</option>
 				{#each PRIORITIES as p (p)}
-					<option value={p}>{p}</option>
+					<option value={p}>{priorityLabel(p)}</option>
 				{/each}
 			</select>
 		</label>
 		<label class="pp-form-field">
-			<span>状态</span>
+			<span>{t('status')}</span>
 			<select bind:value={values.status}>
 				{#each TASK_STATUSES as s (s)}
-					<option value={s}>{s}</option>
+					<option value={s}>{statusLabel(s)}</option>
 				{/each}
 			</select>
 		</label>
 		<label class="pp-form-field">
-			<span>开始日期</span>
+			<span>{t('startDate')}</span>
 			<input type="date" bind:value={values.start} />
 		</label>
 		<label class="pp-form-field">
-			<span>截止日期（可选）</span>
+			<span>{t('dueDateOptional')}</span>
 			<input type="date" bind:value={values.due} />
 		</label>
 		<label class="pp-form-field">
-			<span>完成日期（可选）</span>
+			<span>{t('doneDateOptional')}</span>
 			<input type="date" bind:value={values.done} />
 		</label>
 	</div>
 
 	<label class="pp-form-field">
-		<span>说明（可选）</span>
+		<span>{t('notesOptional')}</span>
 		<textarea rows="3" bind:value={values.description}></textarea>
 	</label>
 
@@ -120,6 +121,6 @@
 
 	<div class="pp-form-actions">
 		<button type="submit" class="pp-btn pp-btn-primary" disabled={busy}>{submitLabel}</button>
-		<button type="button" class="pp-btn" onclick={onCancel}>取消</button>
+		<button type="button" class="pp-btn" onclick={onCancel}>{t('cancel')}</button>
 	</div>
 </form>

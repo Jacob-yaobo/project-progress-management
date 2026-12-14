@@ -3,6 +3,7 @@ import { mount, unmount } from 'svelte';
 import App from '../ui/App.svelte';
 import { today, type TaskStore } from '../data/taskStore';
 import type { TaskActions, TaskFormValues } from '../ui/actions';
+import { t, type Key } from '../i18n';
 
 export const VIEW_TYPE_TIMELINE = 'project-progress-timeline';
 
@@ -23,7 +24,7 @@ export class TimelineView extends ItemView {
 	}
 
 	getDisplayText(): string {
-		return '项目进度';
+		return t('viewTitle');
 	}
 
 	getIcon(): string {
@@ -78,19 +79,19 @@ export class TimelineView extends ItemView {
 	/** Writes for the UI. Failures show a notice and reject, so the form stays open. */
 	private actions(): TaskActions {
 		const store = this.store;
-		const guard = async <T>(what: string, run: () => Promise<T>): Promise<T> => {
+		const guard = async <T>(what: Key, run: () => Promise<T>): Promise<T> => {
 			try {
 				return await run();
 			} catch (error) {
 				const message = error instanceof Error ? error.message : String(error);
-				new Notice(`${what}失败：${message}`);
+				new Notice(t('failed', { what: t(what), message }));
 				throw error;
 			}
 		};
 		const parentOf = (v: TaskFormValues) => (v.parent ? v.parent : undefined);
 		return {
 			createTask: (v) =>
-				guard('新建任务', async () => {
+				guard('actCreate', async () => {
 					const file = await store.createTask({
 						title: v.title,
 						project: v.project,
@@ -105,7 +106,7 @@ export class TimelineView extends ItemView {
 					return file.path;
 				}),
 			saveTask: (path, v) =>
-				guard('保存任务', async () => {
+				guard('actSave', async () => {
 					await store.updateTask(path, {
 						project: v.project,
 						parent: v.parent || null,
@@ -118,12 +119,12 @@ export class TimelineView extends ItemView {
 					await store.updateDescription(path, v.description);
 					return store.renameTask(path, v.title);
 				}),
-			recordProgress: (path, entry) => guard('记录进度', () => store.recordProgress(path, entry)),
-			editProgress: (path, index, entry) => guard('修改进度记录', () => store.editProgress(path, index, entry)),
-			deleteProgress: (path, index) => guard('删除进度记录', () => store.deleteProgress(path, index)),
-			deleteTask: (path, withBranches) => guard('删除任务', () => store.deleteTask(path, withBranches)),
-			setPriority: (path, priority) => guard('设置优先级', () => store.updateTask(path, { priority })),
-			reorder: (paths) => guard('调整顺序', () => store.reorder(paths)),
+			recordProgress: (path, entry) => guard('actRecord', () => store.recordProgress(path, entry)),
+			editProgress: (path, index, entry) => guard('actEditEntry', () => store.editProgress(path, index, entry)),
+			deleteProgress: (path, index) => guard('actDeleteEntry', () => store.deleteProgress(path, index)),
+			deleteTask: (path, withBranches) => guard('actDeleteTask', () => store.deleteTask(path, withBranches)),
+			setPriority: (path, priority) => guard('actPriority', () => store.updateTask(path, { priority })),
+			reorder: (paths) => guard('actReorder', () => store.reorder(paths)),
 		};
 	}
 

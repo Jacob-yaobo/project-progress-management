@@ -3,6 +3,7 @@
 	import { makeScale, timelineRange, type Zoom } from './timeline/scale';
 	import type { Row } from './timeline/tree';
 	import { PRIORITIES, type Priority } from '../data/types';
+	import { priorityLabel, statusLabel, t } from '../i18n';
 
 	interface Props {
 		rows: Row[];
@@ -106,7 +107,7 @@
 	const scale = $derived(makeScale(timelineRange(rows.map((r) => r.record), today), zoom));
 	const todayX = $derived(scale.x(today));
 	const todayCenter = $derived(todayX + scale.dayWidth / 2);
-	const todayLabel = $derived(today ? `今天 ${Number(today.slice(5, 7))}/${Number(today.slice(8))}` : '今天');
+	const todayLabel = $derived(today ? t('todayTag', { md: `${Number(today.slice(5, 7))}/${Number(today.slice(8))}` }) : t('today'));
 	const ROW_HEIGHT = $derived(compact ? 48 : 56);
 	const rowIndex = $derived(new Map(rows.map((r, i) => [r.record.task.path, i])));
 
@@ -147,12 +148,12 @@
 
 	function meta(row: Row): string {
 		const { task, log } = row.record;
-		const parts: string[] = [task.status];
+		const parts: string[] = [statusLabel(task.status)];
 		if (row.depth === 0) {
 			if (task.project) parts.push(task.project);
-			if (row.childCount) parts.push(`${row.childCount} 个分支`);
+			if (row.childCount) parts.push(t('branches', { n: row.childCount }));
 		}
-		if (log[0]) parts.push(`${shortDate(log[0].date)}更新`);
+		if (log[0]) parts.push(t('updatedOn', { date: shortDate(log[0].date) }));
 		return parts.join(' · ');
 	}
 
@@ -166,7 +167,7 @@
 <div class="pp-card pp-grid" class:is-compact={compact} style:--pp-label-width="{LABEL_WIDTH}px" bind:this={scroller}>
 	<div class="pp-grid-inner" style:width="{LABEL_WIDTH + scale.width}px">
 		<div class="pp-row pp-row-head">
-			<div class="pp-label pp-label-head">任务</div>
+			<div class="pp-label pp-label-head">{t('tasksColumn')}</div>
 			<div class="pp-lane" style:width="{scale.width}px">
 				{#each scale.ticks as tick (tick.day)}
 					{#if tick.month}<span class="pp-tick-month" style:left="{tick.x + 3}px">{tick.month}</span>{/if}
@@ -207,8 +208,8 @@
 					{#if !compact}
 						<button
 							class="pp-grip"
-							aria-label="拖动排序：{task.title}（也可以用上下方向键）"
-							title="拖动排序"
+							aria-label={t('dragToSortLabel', { title: task.title })}
+							title={t('dragToSort')}
 							onclick={(e) => e.stopPropagation()}
 							onpointerdown={(e) => startDrag(e, task.path)}
 							onpointermove={moveDrag}
@@ -217,12 +218,12 @@
 							onkeydown={(e) => keyMove(e, row)}>⋮⋮</button
 						>
 						{#if task.status === '已完成'}
-							<span class="pp-prio is-done" role="img" aria-label="已完成" title="已完成">✓</span>
+							<span class="pp-prio is-done" role="img" aria-label={statusLabel('已完成')} title={statusLabel('已完成')}>✓</span>
 						{:else}
 							<select
 								class="pp-prio {task.priority ? `is-${PRIORITIES.indexOf(task.priority)}` : ''}"
-								aria-label="优先级：{task.title}"
-								title="优先级"
+								aria-label={t('priorityOf', { title: task.title })}
+								title={t('priority')}
 								value={task.priority ?? ''}
 								onclick={(e) => e.stopPropagation()}
 								ondblclick={(e) => e.stopPropagation()}
@@ -230,7 +231,7 @@
 							>
 								<option value="">–</option>
 								{#each PRIORITIES as p (p)}
-									<option value={p}>{p}</option>
+									<option value={p}>{priorityLabel(p, true)}</option>
 								{/each}
 							</select>
 						{/if}
@@ -238,7 +239,7 @@
 					{#if row.childCount}
 						<button
 							class="pp-toggle"
-							aria-label={collapsed.has(task.path) ? '展开分支' : '收起分支'}
+							aria-label={collapsed.has(task.path) ? t('expandBranches') : t('collapseBranches')}
 							onclick={(e) => {
 								e.stopPropagation();
 								onToggle(task.path);
@@ -250,8 +251,8 @@
 					<div class="pp-label-text">
 						<div class="pp-task-title" class:is-root={row.depth === 0} class:is-cancelled={task.status === '已取消'}>{task.title}</div>
 						{#if row.missingParent}
-							<div class="pp-task-meta pp-warning" title="parent: [[{row.missingParent}]] 指向的笔记不存在或不是任务，暂按顶层任务显示">
-								⚠ 父任务找不到：{row.missingParent}
+							<div class="pp-task-meta pp-warning" title={t('missingParentTitle', { name: row.missingParent })}>
+								{t('missingParent', { name: row.missingParent })}
 							</div>
 						{:else}
 							<div class="pp-task-meta">{meta(row)}</div>
@@ -296,7 +297,7 @@
 						{#if !compact}
 							<span class="pp-bar-note" style:left="{noteX(left + width, log)}px">
 								{log[0]?.note ?? ''}
-								{#if row.depth === 0 && task.due}<span class="pp-bar-due">　截止 {shortDate(task.due)}</span>{/if}
+								{#if row.depth === 0 && task.due}<span class="pp-bar-due">　{t('dueOn', { date: shortDate(task.due) })}</span>{/if}
 							</span>
 						{/if}
 					{/if}
@@ -307,14 +308,14 @@
 </div>
 
 <div class="pp-legend">
-	<span><i class="pp-swatch is-active"></i>进行中</span>
-	<span><i class="pp-swatch is-blocked"></i>受阻</span>
-	<span><i class="pp-swatch is-done"></i>已完成</span>
-	<span><i class="pp-swatch is-cancelled"></i>已取消</span>
-	<span><i class="pp-swatch is-todo"></i>未开始</span>
-	<span><i class="pp-legend-branch"></i>分支</span>
-	<span><i class="pp-legend-dot"></i>进度记录</span>
-	<span><i class="pp-legend-seg"></i>进度时间段</span>
-	<span><i class="pp-legend-today"></i>今天</span>
-	<span class="pp-legend-hint">{tapOpens ? '点任务打开详情' : '单击选中，双击打开详情'}</span>
+	<span><i class="pp-swatch is-active"></i>{statusLabel('进行中')}</span>
+	<span><i class="pp-swatch is-blocked"></i>{statusLabel('受阻')}</span>
+	<span><i class="pp-swatch is-done"></i>{statusLabel('已完成')}</span>
+	<span><i class="pp-swatch is-cancelled"></i>{statusLabel('已取消')}</span>
+	<span><i class="pp-swatch is-todo"></i>{statusLabel('未开始')}</span>
+	<span><i class="pp-legend-branch"></i>{t('legendBranch')}</span>
+	<span><i class="pp-legend-dot"></i>{t('legendEntry')}</span>
+	<span><i class="pp-legend-seg"></i>{t('legendPeriod')}</span>
+	<span><i class="pp-legend-today"></i>{t('today')}</span>
+	<span class="pp-legend-hint">{tapOpens ? t('hintTap') : t('hintClick')}</span>
 </div>

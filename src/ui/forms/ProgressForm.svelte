@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import type { ProgressEntry } from '../../data/progressLog';
 	import { TASK_STATUSES, type TaskStatus } from '../../data/types';
+	import { statusLabel, t } from '../../i18n';
 
 	interface Props {
 		initial: { date: string; end?: string; status: TaskStatus; progress: number; note: string };
@@ -38,11 +39,11 @@
 		event.preventDefault();
 		error = '';
 		if (!values.date) {
-			error = '请选择日期。';
+			error = t('errPickDate');
 			return;
 		}
 		if (values.end && values.end < values.date) {
-			error = '截止日期不能早于开始日期。';
+			error = t('errDueBeforeStart');
 			return;
 		}
 		const progress = Math.min(100, Math.max(0, Math.round(Number(values.progress) || 0)));
@@ -62,38 +63,38 @@
 
 <form class="pp-form pp-progress-form" onsubmit={submit}>
 	<label class="pp-form-field">
-		<span>做了什么 / 卡在哪</span>
-		<textarea rows="2" bind:this={noteInput} bind:value={values.note} placeholder="例如：返修已经提交"></textarea>
+		<span>{t('whatHappened')}</span>
+		<textarea rows="2" bind:this={noteInput} bind:value={values.note} placeholder={t('whatHappenedPlaceholder')}></textarea>
 	</label>
 	<div class="pp-form-row">
 		<label class="pp-form-field">
-			<span>开始日期</span>
+			<span>{t('startDate')}</span>
 			<input type="date" bind:value={values.date} />
 		</label>
 		<label class="pp-form-field">
-			<span>截止日期（可选）</span>
+			<span>{t('dueDateOptional')}</span>
 			<input type="date" bind:value={values.end} />
 		</label>
 		<label class="pp-form-field">
-			<span>状态</span>
+			<span>{t('status')}</span>
 			<select value={values.status} onchange={(e) => setStatus(e.currentTarget.value as TaskStatus)}>
 				{#each TASK_STATUSES as s (s)}
-					<option value={s}>{s}</option>
+					<option value={s}>{statusLabel(s)}</option>
 				{/each}
 			</select>
 		</label>
 	</div>
 	<label class="pp-form-field">
-		<span>完成度</span>
+		<span>{t('progress')}</span>
 		<div class="pp-range">
-			<input type="range" min="0" max="100" step="5" bind:value={values.progress} oninput={onProgressInput} aria-label="完成度" />
-			<input type="number" min="0" max="100" bind:value={values.progress} oninput={onProgressInput} aria-label="完成度（%）" />
+			<input type="range" min="0" max="100" step="5" bind:value={values.progress} oninput={onProgressInput} aria-label={t('progress')} />
+			<input type="number" min="0" max="100" bind:value={values.progress} oninput={onProgressInput} aria-label={t('progressPercent')} />
 			<span class="pp-muted">%</span>
 		</div>
 	</label>
 	{#if error}<p class="pp-form-error" role="alert">{error}</p>{/if}
 	<div class="pp-form-actions">
 		<button type="submit" class="pp-btn pp-btn-primary" disabled={busy}>{submitLabel}</button>
-		{#if onCancel}<button type="button" class="pp-btn" onclick={onCancel}>取消</button>{/if}
+		{#if onCancel}<button type="button" class="pp-btn" onclick={onCancel}>{t('cancel')}</button>{/if}
 	</div>
 </form>

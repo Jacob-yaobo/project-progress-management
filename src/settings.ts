@@ -1,5 +1,6 @@
 import { App, PluginSettingTab, Setting, normalizePath } from 'obsidian';
 import type ProjectProgressPlugin from './main';
+import { t } from './i18n';
 
 export interface ProjectProgressSettings {
 	/** Vault folder that holds task notes (scanned recursively). */
@@ -23,8 +24,8 @@ export class ProjectProgressSettingTab extends PluginSettingTab {
 		containerEl.empty();
 
 		new Setting(containerEl)
-			.setName('Tasks folder')
-			.setDesc('Folder that holds your task notes. Subfolders are included.')
+			.setName(t('setFolder'))
+			.setDesc(t('setFolderDesc'))
 			.addText((text) =>
 				text
 					.setPlaceholder(DEFAULT_SETTINGS.tasksFolder)
