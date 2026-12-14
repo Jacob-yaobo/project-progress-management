@@ -19,7 +19,8 @@ export interface ProgressEntry {
 	note: string;
 	/**
 	 * Checkbox in front of the entry: false for `- [ ]` (an open to-do),
-	 * true for `- [x]`. Undefined for a line without a box, which counts as done.
+	 * true for `- [x]`. Undefined for a line without a box: shown unticked,
+	 * but it still counts as progress, unlike an open to-do.
 	 */
 	checked?: boolean;
 }

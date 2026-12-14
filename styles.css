@@ -14,7 +14,9 @@
 	--pp-blocked-text: #7a2e18;
 	--pp-selected-bg: rgba(95, 180, 229, 0.16);
 	--pp-done: var(--text-faint);
-	--pp-serif: 'Times New Roman', Times, 'Noto Serif SC', 'Songti SC', serif;
+	--pp-serif: 'Times New Roman', Times, 'SimSun', '宋体', 'Songti SC', 'STSong', serif;
+	/* English in the interface font; Chinese in SimSun (Songti SC on Apple devices). */
+	--pp-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'SimSun', '宋体', 'Songti SC', 'STSong', sans-serif;
 	--pp-radius-l: 16px;
 	--pp-radius-m: 10px;
 	--pp-label-width: 300px;
@@ -32,6 +34,7 @@
 }
 
 .pp-app {
+	font-family: var(--pp-sans);
 	max-width: 1440px;
 	margin: 0 auto;
 	padding: 28px 32px 40px;
@@ -39,6 +42,14 @@
 	flex-direction: column;
 	gap: 18px;
 	color: var(--text-normal);
+}
+
+/* Controls keep the plugin's fonts too. */
+.pp-app button,
+.pp-app input,
+.pp-app select,
+.pp-app textarea {
+	font-family: inherit;
 }
 
 /* ---------- header ---------- */
@@ -401,12 +412,13 @@
 	position: absolute;
 	top: 0;
 	bottom: 0;
-	width: 2px;
+	width: 1px;
 	background: var(--pp-highlight);
+	opacity: 0.6;
 }
 
 .pp-today-line.is-faint {
-	opacity: 0.75;
+	opacity: 0.4;
 }
 
 .pp-today-tag {

@@ -358,10 +358,11 @@ describe('detail beside the timeline (0.9.0)', () => {
 		target.querySelector<HTMLElement>('.pp-row:not(.pp-row-head) .pp-label')!.click();
 		flushSync();
 		const box = target.querySelector<HTMLInputElement>('.pp-log .pp-entry-check')!;
-		expect(box.checked).toBe(true);
+		// Boxes start unticked; ticking one writes `- [x]`.
+		expect(box.checked).toBe(false);
 		box.click();
 		await settle();
-		expect(actions.checkProgress).toHaveBeenCalledWith('T/父.md', 0, false);
+		expect(actions.checkProgress).toHaveBeenCalledWith('T/父.md', 0, true);
 
 		target.querySelector<HTMLButtonElement>('.pp-swatch-btn[aria-label="颜色 3"]')!.click();
 		await settle();

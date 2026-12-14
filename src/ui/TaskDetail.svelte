@@ -161,9 +161,9 @@
 						<input
 							type="checkbox"
 							class="pp-entry-check"
-							checked={!open}
-							aria-label={open ? t('markDone') : t('markNotDone')}
-							title={open ? t('markDone') : t('markNotDone')}
+							checked={entry.checked === true}
+							aria-label={entry.checked ? t('markNotDone') : t('markDone')}
+							title={entry.checked ? t('markNotDone') : t('markDone')}
 							onchange={(e) => onCheckEntry(i, e.currentTarget.checked)}
 						/>
 						<span class="pp-muted">{entry.date}{#if entry.end}<br />→ {entry.end}{/if}</span>
