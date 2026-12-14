@@ -55,6 +55,20 @@
 	const coarsePointer = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
 	const tapOpens = $derived(compact || coarsePointer);
 
+	// A phone held sideways is wide enough for the full layout but only about
+	// 400px tall: tighten the header so more of the timeline fits on screen.
+	const SHORT_QUERY = '(orientation: landscape) and (max-height: 500px)';
+	let shortScreen = $state(false);
+	const short = $derived(shortScreen && !compact);
+	$effect(() => {
+		if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+		const media = window.matchMedia(SHORT_QUERY);
+		shortScreen = media.matches;
+		const onChange = () => (shortScreen = media.matches);
+		media.addEventListener('change', onChange);
+		return () => media.removeEventListener('change', onChange);
+	});
+
 	// Days are too narrow to read on a phone: start in week view, as in the
 	// design, unless the zoom was already changed.
 	let zoomChosen = false;
@@ -218,7 +232,7 @@
 	}
 </script>
 
-<div class="pp-app" class:is-compact={compact} bind:clientWidth={width}>
+<div class="pp-app" class:is-compact={compact} class:is-short={short} bind:clientWidth={width}>
 	{#if detail}
 		<TaskDetail
 			record={detail}
@@ -301,6 +315,7 @@
 				onSelect={(path) => (selectedPath = path)}
 				onOpen={(path) => openDetail(path)}
 				{compact}
+				{short}
 				{tapOpens}
 				{spans}
 				onReorder={reorder}

@@ -107,7 +107,7 @@
 	border-radius: 12px;
 }
 
-.pp-segmented button {
+.pp-view .pp-segmented button {
 	min-height: 34px;
 	padding: 0 14px;
 	border: 0;
@@ -118,7 +118,7 @@
 	cursor: pointer;
 }
 
-.pp-segmented button.is-active {
+.pp-view .pp-segmented button.is-active {
 	background: var(--background-primary);
 	color: var(--text-normal);
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
@@ -143,18 +143,22 @@
 	border-radius: var(--pp-radius-m);
 }
 
-.pp-btn-inverse {
+.pp-view button.pp-btn-inverse {
 	align-self: flex-start;
 	min-height: 40px;
 	padding: 0 18px;
 	border: 0;
 	border-radius: var(--pp-radius-m);
 	background: var(--pp-on-primary);
+	box-shadow: none;
 	color: var(--pp-primary);
 	font-weight: 600;
 	cursor: pointer;
 }
 
+/* Obsidian styles every button with a background and shadow; button.pp-link
+   outranks that, so links stay plain text on coloured panels too. */
+.pp-view button.pp-link,
 .pp-link {
 	padding: 0;
 	height: auto;
@@ -169,9 +173,11 @@
 	cursor: pointer;
 }
 
+.pp-view button.pp-link:hover,
 .pp-link:hover {
 	color: var(--pp-primary);
 	background: none;
+	box-shadow: none;
 }
 
 /* ---------- cards ---------- */
@@ -241,17 +247,23 @@
 	background: linear-gradient(var(--pp-selected-bg), var(--pp-selected-bg)), var(--background-primary);
 }
 
-.pp-toggle {
+.pp-view button.pp-toggle {
 	flex: none;
 	width: 26px;
 	height: 26px;
 	padding: 0;
 	border: 0;
 	border-radius: 7px;
-	background: var(--background-modifier-hover);
+	background: transparent;
 	box-shadow: none;
 	color: var(--text-muted);
-	font-size: 12px;
+	font-size: 22px;
+	line-height: 26px;
+}
+
+.pp-view button.pp-toggle:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
 }
 
 .pp-branch-mark {
@@ -397,6 +409,11 @@
 	border-radius: 999px;
 	box-shadow: none;
 	cursor: pointer;
+}
+
+/* Obsidian gives every button a shadow; bars are buttons. */
+.pp-view button.pp-bar {
+	box-shadow: none;
 }
 
 .pp-bar.is-root {
@@ -1005,8 +1022,11 @@
 	width: 20px;
 }
 
-.pp-grid.is-compact .pp-toggle {
+.pp-view .pp-grid.is-compact button.pp-toggle {
+	width: 20px;
 	height: 20px;
+	font-size: 18px;
+	line-height: 20px;
 }
 
 .pp-grid.is-compact .pp-task-title {
@@ -1241,4 +1261,53 @@
 	width: 16px;
 	height: 2px;
 	background: var(--pp-highlight);
+}
+
+/* ---------- phone held sideways (wide but short) ---------- */
+.pp-app.is-short {
+	padding: 10px 16px 16px;
+	gap: 10px;
+}
+
+.pp-app.is-short .pp-head {
+	align-items: center;
+	gap: 8px 16px;
+}
+
+.pp-app.is-short .pp-title {
+	font-size: 22px;
+}
+
+.pp-app.is-short .pp-sub {
+	margin: 2px 0 0;
+	font-size: var(--font-ui-smaller);
+}
+
+.pp-app.is-short .pp-stats {
+	gap: 6px;
+}
+
+.pp-app.is-short .pp-stat {
+	display: flex;
+	align-items: baseline;
+	gap: 6px;
+	min-width: 0;
+	padding: 4px 10px;
+	border-radius: 10px;
+}
+
+.pp-app.is-short .pp-stat-num {
+	font-size: 18px;
+}
+
+.pp-app.is-short .pp-stat-label {
+	font-size: 11px;
+}
+
+.pp-app.is-short .pp-toolbar {
+	gap: 8px;
+}
+
+.pp-app.is-short .pp-legend {
+	display: none;
 }
