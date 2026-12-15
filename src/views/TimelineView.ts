@@ -120,7 +120,7 @@ export class TimelineView extends ItemView {
 						done: v.done || undefined,
 					});
 					await store.updateDescription(path, v.description);
-					return store.renameTask(path, v.title);
+					return store.renameTask(path, v.title, v.parent || null);
 				}),
 			recordProgress: (path, entry) => guard('actRecord', () => store.recordProgress(path, entry)),
 			editProgress: (path, index, entry) => guard('actEditEntry', () => store.editProgress(path, index, entry)),

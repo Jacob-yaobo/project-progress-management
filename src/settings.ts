@@ -7,11 +7,14 @@ export interface ProjectProgressSettings {
 	tasksFolder: string;
 	/** Interface language: follow Obsidian (`auto`), or always Chinese / English. */
 	language: LanguagePref;
+	/** Set once notes from before 0.10.0 have had their `title` property filled in. */
+	titlesBackfilled: boolean;
 }
 
 export const DEFAULT_SETTINGS: ProjectProgressSettings = {
 	tasksFolder: 'Projects/tasks',
 	language: 'auto',
+	titlesBackfilled: false,
 };
 
 export class ProjectProgressSettingTab extends PluginSettingTab {
