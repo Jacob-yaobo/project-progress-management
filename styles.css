@@ -8,6 +8,8 @@
 	--pp-primary: #111d4e;
 	/* Titles and big numbers: navy in light themes, white in dark ones (the accent stays blue). */
 	--pp-heading: #111d4e;
+	/* The ✓ in front of a finished task. */
+	--pp-check: #d9822b;
 	--pp-on-primary: #ffffff;
 	--pp-on-primary-muted: #c9d0e6;
 	--pp-highlight: #f0a794;
@@ -26,6 +28,7 @@
 .theme-dark .pp-view {
 	--pp-primary: #5fb4e5;
 	--pp-heading: #ffffff;
+	--pp-check: #f0a35e;
 	--pp-on-primary: #0b1430;
 	--pp-on-primary-muted: #1d2b55;
 	--pp-blocked-text: #f0a794;
@@ -1406,9 +1409,10 @@
 	align-items: center;
 	justify-content: center;
 	border-color: transparent;
-	color: var(--text-faint);
+	color: var(--pp-check);
 	cursor: default;
-	font-size: var(--font-ui-small);
+	font-size: 16px;
+	font-weight: 700;
 }
 
 /* A progress entry that covers several days. */
