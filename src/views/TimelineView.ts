@@ -1,4 +1,4 @@
-import { debounce, ItemView, Notice, TFile, type WorkspaceLeaf } from 'obsidian';
+import { Component, debounce, ItemView, MarkdownRenderer, Notice, TFile, type WorkspaceLeaf } from 'obsidian';
 import { mount, unmount } from 'svelte';
 import App from '../ui/App.svelte';
 import { today, type TaskStore } from '../data/taskStore';
@@ -57,8 +57,32 @@ export class TimelineView extends ItemView {
 				initialCollapsed: this.loadCollapsed(),
 				saveCollapsed: (paths: string[]) => this.storeCollapsed(paths),
 				chooseLanguage: (lang: Lang) => this.chooseLanguage(lang),
+				renderMarkdown: (el: HTMLElement, markdown: string, sourcePath: string) => this.renderMarkdown(el, markdown, sourcePath),
 			},
 		});
+	}
+
+	/**
+	 * Renders a progress entry's details with Obsidian's Markdown renderer, so
+	 * lists, embeds and [[links]] look as in the note. Internal links open the
+	 * linked note. Returns a function that releases what the render loaded.
+	 */
+	private renderMarkdown(el: HTMLElement, markdown: string, sourcePath: string): () => void {
+		// A child of the view, so it is unloaded with the view at the latest.
+		const owner = this.addChild(new Component());
+		void MarkdownRenderer.render(this.app, markdown, el, sourcePath, owner);
+		const onClick = (event: MouseEvent) => {
+			const link = (event.target as HTMLElement | null)?.closest<HTMLAnchorElement>('a.internal-link');
+			if (!link) return;
+			event.preventDefault();
+			const target = link.getAttribute('data-href') ?? link.getAttribute('href') ?? '';
+			if (target) void this.app.workspace.openLinkText(target, sourcePath, event.ctrlKey || event.metaKey);
+		};
+		el.addEventListener('click', onClick);
+		return () => {
+			el.removeEventListener('click', onClick);
+			this.removeChild(owner);
+		};
 	}
 
 	/** Collapsed branches are remembered per vault on this device. */

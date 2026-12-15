@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import type { ProgressEntry } from '../../data/progressLog';
+	import { detailsFromText, detailsToText, type ProgressEntry } from '../../data/progressLog';
 	import { TASK_STATUSES, type TaskStatus } from '../../data/types';
 	import { statusLabel, t } from '../../i18n';
 
 	interface Props {
 		/** `checked` is the entry's box, when it has one (false = an open to-do). */
-		initial: { date: string; end?: string; status: TaskStatus; progress: number; note: string; checked?: boolean };
+		initial: { date: string; end?: string; status: TaskStatus; progress: number; note: string; checked?: boolean; details?: string };
 		submitLabel: string;
 		onSubmit: (entry: ProgressEntry) => Promise<void>;
 		onCancel?: () => void;
@@ -20,6 +20,8 @@
 
 	// svelte-ignore state_referenced_locally
 	let values = $state({ end: '', ...initial });
+	// svelte-ignore state_referenced_locally
+	let detailsText = $state(detailsToText(initial.details));
 	// svelte-ignore state_referenced_locally
 	let todo = $state(initial.checked === false);
 	// svelte-ignore state_referenced_locally
@@ -58,10 +60,15 @@
 		try {
 			const entry: ProgressEntry = { date: values.date, status: values.status, progress, note: values.note.trim() };
 			if (values.end && values.end > values.date) entry.end = values.end;
+			const details = detailsFromText(detailsText);
+			if (details) entry.details = details;
 			if (todo) entry.checked = false;
 			else if (initial.checked !== undefined) entry.checked = true;
 			await onSubmit(entry);
-			if (resetAfterSubmit) values.note = '';
+			if (resetAfterSubmit) {
+				values.note = '';
+				detailsText = '';
+			}
 		} catch {
 			// the view already showed what went wrong; keep what was typed
 		} finally {
@@ -74,6 +81,11 @@
 	<label class="pp-form-field">
 		<span>{t('whatHappened')}</span>
 		<textarea rows="2" bind:this={noteInput} bind:value={values.note} placeholder={t('whatHappenedPlaceholder')}></textarea>
+	</label>
+	<label class="pp-form-field pp-details-field">
+		<span class="pp-details-label"><span>{t('details')}</span><span>Markdown</span></span>
+		<textarea rows="3" bind:value={detailsText} placeholder={t('detailsPlaceholder')}></textarea>
+		<span class="pp-muted pp-small">{t('detailsHint')}</span>
 	</label>
 	<div class="pp-form-row">
 		<label class="pp-form-field">

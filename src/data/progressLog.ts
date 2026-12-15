@@ -23,6 +23,12 @@ export interface ProgressEntry {
 	 * but it still counts as progress, unlike an open to-do.
 	 */
 	checked?: boolean;
+	/**
+	 * Lines indented under the entry, with one level of indentation removed,
+	 * joined with \n. Markdown, usually a list. Only the entry line counts for
+	 * status, progress and the timeline.
+	 */
+	details?: string;
 }
 
 /** An entry written as `- [ ]`: a to-do that is not done yet. */
@@ -39,6 +45,8 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 /** `2026-12-08~2026-12-10`, also with → or – and spaces around. */
 const RANGE_RE = /^(\d{4}-\d{2}-\d{2})\s*(?:~|→|–|至)\s*(\d{4}-\d{2}-\d{2})$/;
 const PERCENT_RE = /^(\d{1,3})\s*%$/;
+/** A line indented under an entry belongs to that entry's details. */
+const INDENTED_RE = /^[ \t]+\S/;
 const HEADING_RE = /^##\s+进度记录\s*$/;
 /** A heading of level 1 or 2 ends the progress section. */
 const SECTION_END_RE = /^#{1,2}\s/;
@@ -95,18 +103,60 @@ function splitFrontmatter(note: string): [string, string] {
 	return match ? [match[0], note.slice(match[0].length)] : ['', note];
 }
 
+/** An entry's lines in the body: the entry line at `at`, its details up to `end` (exclusive). */
+interface EntryBlock {
+	at: number;
+	end: number;
+}
+
+/** The entries of the section in note order, and the lines that are not part of any entry. */
+function scanSection(lines: string[]): { blocks: EntryBlock[]; unparsed: number[] } {
+	const section = findSection(lines);
+	const blocks: EntryBlock[] = [];
+	const unparsed: number[] = [];
+	if (!section) return { blocks, unparsed };
+	let current: EntryBlock | null = null;
+	for (let i = section.heading + 1; i < section.end; i++) {
+		const line = lines[i] ?? '';
+		if (line.trim() === '') continue;
+		if (current && INDENTED_RE.test(line)) {
+			current.end = i + 1;
+			continue;
+		}
+		if (parseEntryLine(line)) {
+			current = { at: i, end: i + 1 };
+			blocks.push(current);
+		} else {
+			unparsed.push(i);
+			current = null;
+		}
+	}
+	return { blocks, unparsed };
+}
+
+/** The detail lines of a block, with the first detail line's indentation removed from each. */
+function readDetails(lines: string[], block: EntryBlock): string | undefined {
+	const raw = lines.slice(block.at + 1, block.end);
+	if (raw.length === 0) return undefined;
+	const base = /^[ \t]*/.exec(raw[0] ?? '')?.[0] ?? '';
+	const text = raw
+		.map((l) => (l.trim() === '' ? '' : l.startsWith(base) ? l.slice(base.length) : l.trimStart()))
+		.join('\n')
+		.trim();
+	return text || undefined;
+}
+
 export function parseProgressLog(note: string): ProgressLog {
 	const [, body] = splitFrontmatter(note);
 	const lines = body.split(/\r?\n/);
-	const section = findSection(lines);
-	const log: ProgressLog = { entries: [], unparsed: [] };
-	if (!section) return log;
-
-	for (const line of lines.slice(section.heading + 1, section.end)) {
-		if (line.trim() === '') continue;
-		const entry = parseEntryLine(line);
-		if (entry) log.entries.push(entry);
-		else log.unparsed.push(line);
+	const { blocks, unparsed } = scanSection(lines);
+	const log: ProgressLog = { entries: [], unparsed: unparsed.map((i) => lines[i] ?? '') };
+	for (const block of blocks) {
+		const entry = parseEntryLine(lines[block.at] ?? '');
+		if (!entry) continue;
+		const details = readDetails(lines, block);
+		if (details) entry.details = details;
+		log.entries.push(entry);
 	}
 	return log;
 }
@@ -120,6 +170,40 @@ export function formatEntry(entry: ProgressEntry): string {
 	return `- ${box}${fields.join(CANONICAL_SEPARATOR)}`;
 }
 
+/** The entry line followed by its details, each indented one level with a tab. Blank detail lines are dropped. */
+export function formatEntryLines(entry: ProgressEntry): string[] {
+	const details = (entry.details ?? '')
+		.split(/\r?\n/)
+		.filter((l) => l.trim() !== '')
+		.map((l) => `\t${l.replace(/\s+$/, '')}`);
+	return [formatEntry(entry), ...details];
+}
+
+const LIST_ITEM_RE = /^(?:[-*+]|\d+[.)])\s/;
+
+/**
+ * Details as typed in the form: one line per sub-item. A line that is not a
+ * list item yet becomes one; indented lines are kept as they are, so they nest
+ * under the line above.
+ */
+export function detailsFromText(text: string): string | undefined {
+	const lines = text
+		.split(/\r?\n/)
+		.filter((l) => l.trim() !== '')
+		.map((l) => l.replace(/\s+$/, ''))
+		.map((l) => (/^\s/.test(l) || LIST_ITEM_RE.test(l) ? l : `- ${l}`));
+	return lines.length ? lines.join('\n') : undefined;
+}
+
+/** The reverse of detailsFromText, for filling the form: drops the `- ` of top-level items that are not to-dos. */
+export function detailsToText(details: string | undefined): string {
+	if (!details) return '';
+	return details
+		.split('\n')
+		.map((l) => (/^[-*+] (?!\[[ xX]\] )/.test(l) ? l.slice(2) : l))
+		.join('\n');
+}
+
 /**
  * Returns the note with a new entry at the top of the progress section.
  * Creates the section at the end of the note if it does not exist.
@@ -128,19 +212,19 @@ export function insertProgressEntry(note: string, entry: ProgressEntry): string 
 	const [frontmatter, body] = splitFrontmatter(note);
 	const eol = body.includes('\r\n') ? '\r\n' : '\n';
 	const lines = body.split(/\r?\n/);
-	const line = formatEntry(entry);
+	const entryLines = formatEntryLines(entry);
 	const section = findSection(lines);
 
 	if (!section) {
 		const trimmed = body.replace(/\s+$/, '');
 		const prefix = trimmed ? `${trimmed}${eol}${eol}` : '';
-		return `${frontmatter}${prefix}${PROGRESS_HEADING}${eol}${eol}${line}${eol}`;
+		return `${frontmatter}${prefix}${PROGRESS_HEADING}${eol}${eol}${entryLines.join(eol)}${eol}`;
 	}
 
 	// Insert after the heading and any blank lines that follow it.
 	let at = section.heading + 1;
 	while (at < section.end && (lines[at] ?? '').trim() === '') at++;
-	const toInsert = at === section.heading + 1 ? ['', line] : [line];
+	const toInsert = at === section.heading + 1 ? ['', ...entryLines] : [...entryLines];
 	// Keep a blank line before the next heading when the section was empty.
 	if (SECTION_END_RE.test(lines[at] ?? '')) toInsert.push('');
 	lines.splice(at, 0, ...toInsert);
@@ -155,46 +239,39 @@ export function extractDescription(note: string): string {
 	return (section ? lines.slice(0, section.heading) : lines).join('\n').trim();
 }
 
-/** Line indexes (in the body) of the parsed entries, in note order. */
-function entryLineIndexes(lines: string[]): number[] {
-	const section = findSection(lines);
-	if (!section) return [];
-	const indexes: number[] = [];
-	for (let i = section.heading + 1; i < section.end; i++) {
-		if (parseEntryLine(lines[i] ?? '')) indexes.push(i);
-	}
-	return indexes;
-}
-
-function editEntryLine(note: string, index: number, replacement: string | null): string {
+/**
+ * Replaces lines of the entry at `index`: only the entry line, or with
+ * `withDetails` the entry line and its details. `null` removes the entry and its details.
+ */
+function editEntryLines(note: string, index: number, replacement: string[] | null, withDetails: boolean): string {
 	const [frontmatter, body] = splitFrontmatter(note);
 	const eol = body.includes('\r\n') ? '\r\n' : '\n';
 	const lines = body.split(/\r?\n/);
-	const at = entryLineIndexes(lines)[index];
-	if (at === undefined) throw new Error(`Progress entry ${index} not found.`);
-	if (replacement === null) lines.splice(at, 1);
-	else lines[at] = replacement;
+	const block = scanSection(lines).blocks[index];
+	if (!block) throw new Error(`Progress entry ${index} not found.`);
+	const end = replacement === null || withDetails ? block.end : block.at + 1;
+	lines.splice(block.at, end - block.at, ...(replacement ?? []));
 	return frontmatter + lines.join(eol);
 }
 
 /**
- * Replaces the entry at `index` (0 = newest, as returned by parseProgressLog).
- * Other lines, including unparsed ones, are kept.
+ * Replaces the entry at `index` (0 = newest, as returned by parseProgressLog),
+ * details included. Other lines, including unparsed ones, are kept.
  */
 export function replaceProgressEntry(note: string, index: number, entry: ProgressEntry): string {
-	return editEntryLine(note, index, formatEntry(entry));
+	return editEntryLines(note, index, formatEntryLines(entry), true);
 }
 
-/** Ticks or unticks the box of the entry at `index`, adding a box if the line had none. */
+/** Ticks or unticks the box of the entry at `index`, adding a box if the line had none. Details stay as they are. */
 export function setEntryChecked(note: string, index: number, checked: boolean): string {
 	const entry = parseProgressLog(note).entries[index];
 	if (!entry) throw new Error(`Progress entry ${index} not found.`);
-	return editEntryLine(note, index, formatEntry({ ...entry, checked }));
+	return editEntryLines(note, index, [formatEntry({ ...entry, checked })], false);
 }
 
-/** Removes the entry at `index` (0 = newest, as returned by parseProgressLog). */
+/** Removes the entry at `index` (0 = newest, as returned by parseProgressLog) and its details. */
 export function removeProgressEntry(note: string, index: number): string {
-	return editEntryLine(note, index, null);
+	return editEntryLines(note, index, null, true);
 }
 
 /** Returns the note with its free text replaced. Frontmatter and the progress section are kept. */

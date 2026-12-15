@@ -5,6 +5,7 @@ import type { TaskRecord } from '../src/data/types';
 import SelectedPanel from '../src/ui/SelectedPanel.svelte';
 import TaskDetail from '../src/ui/TaskDetail.svelte';
 import TimelineGrid from '../src/ui/TimelineGrid.svelte';
+import ProgressForm from '../src/ui/forms/ProgressForm.svelte';
 import App from '../src/ui/App.svelte';
 import { setLanguage, type Lang } from '../src/i18n';
 import { taskSpans } from '../src/ui/timeline/scale';
@@ -212,6 +213,72 @@ describe('collapse-all switch on the toolbar', () => {
 		expect(titles()).toEqual(['Parent', 'K1', 'K2']);
 		expect(target.querySelector('.pp-branch-count')).toBeNull();
 		expect(saved[saved.length - 1]).toEqual([]);
+		destroy();
+	});
+});
+
+describe('details under a progress entry (0.12.0)', () => {
+	it('shows ▸ for entries with details and expands them on click', () => {
+		const withDetails: TaskRecord = {
+			...record,
+			log: [
+				{ date: '2026-12-15', status: '进行中', progress: 60, note: '完成数据清洗', details: '- 剔除了 12 例\n- 原因：ID 对不上' },
+				{ date: '2026-12-10', status: '进行中', progress: 40, note: '影像 ID 对齐' },
+			],
+		};
+		const rendered: string[] = [];
+		const { target, destroy } = render(TaskDetail, {
+			record: withDetails,
+			missingParent: undefined,
+			branches: [],
+			onClose: () => {},
+			onOpen: () => {},
+			openNote: () => {},
+			renderMarkdown: (el: HTMLElement, markdown: string) => {
+				rendered.push(markdown);
+				el.textContent = markdown;
+				return () => {};
+			},
+			...detailCallbacks,
+		});
+		const toggles = target.querySelectorAll<HTMLButtonElement>('.pp-details-toggle');
+		expect(toggles).toHaveLength(1);
+		expect(toggles[0]?.getAttribute('aria-expanded')).toBe('false');
+		expect(target.querySelector('.pp-log li')?.textContent).toContain('详细说明 2 条');
+		expect(target.querySelector('.pp-entry-details')).toBeNull();
+
+		toggles[0]?.click();
+		flushSync();
+		expect(toggles[0]?.getAttribute('aria-expanded')).toBe('true');
+		expect(target.querySelector('.pp-entry-details')?.textContent).toContain('剔除了 12 例');
+		expect(rendered).toEqual(['- 剔除了 12 例\n- 原因：ID 对不上']);
+
+		toggles[0]?.click();
+		flushSync();
+		expect(target.querySelector('.pp-entry-details')).toBeNull();
+		destroy();
+	});
+});
+
+describe('details field in the progress form (0.12.0)', () => {
+	it('fills in existing details and saves the edited text as sub-items', async () => {
+		const saved: unknown[] = [];
+		const { target, destroy } = render(ProgressForm, {
+			initial: { date: '2026-12-15', status: '进行中' as const, progress: 60, note: '完成数据清洗', details: '- 剔除了 12 例\n\t- 原因' },
+			submitLabel: '保存',
+			onSubmit: (entry: unknown) => {
+				saved.push(entry);
+				return Promise.resolve();
+			},
+		});
+		const areas = target.querySelectorAll('textarea');
+		expect(areas[1]?.value).toBe('剔除了 12 例\n\t- 原因');
+		areas[1]!.value = '剔除了 12 例\n下一步：确认';
+		areas[1]!.dispatchEvent(new Event('input'));
+		flushSync();
+		target.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+		await Promise.resolve();
+		expect(saved[0]).toMatchObject({ note: '完成数据清洗', details: '- 剔除了 12 例\n- 下一步：确认' });
 		destroy();
 	});
 });
