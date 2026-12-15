@@ -289,6 +289,55 @@
 	line-height: 26px;
 }
 
+.pp-title-line {
+	display: flex;
+	align-items: baseline;
+	gap: 5px;
+	min-width: 0;
+}
+
+.pp-title-line > .pp-task-title {
+	min-width: 0;
+}
+
+.pp-branch-count {
+	flex: none;
+	font-size: var(--font-ui-smaller);
+	font-weight: 500;
+	color: var(--text-muted);
+}
+
+/* Collapse-all / expand-all switch, beside 中 / EN; same tint as the segmented switches. */
+.pp-view button.pp-collapse-all {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 0 14px;
+	border: 0;
+	border-radius: 12px;
+	background: var(--background-modifier-hover);
+	box-shadow: none;
+	color: var(--text-normal);
+	font-size: var(--font-ui-small);
+	font-weight: 500;
+}
+
+.pp-view button.pp-collapse-all:hover {
+	background: var(--background-modifier-active-hover, var(--background-modifier-hover));
+}
+
+/* Phones: icon only. */
+.is-compact .pp-toolbar > .pp-collapse-all {
+	order: 0;
+	min-width: 44px;
+	padding: 0;
+	justify-content: center;
+}
+
+.is-compact .pp-collapse-all-label {
+	display: none;
+}
+
 .pp-view button.pp-toggle:hover {
 	background: var(--background-modifier-hover);
 	color: var(--text-normal);

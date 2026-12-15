@@ -177,3 +177,41 @@ describe('language switch on the toolbar', () => {
 		setLanguage('zh');
 	});
 });
+
+describe('collapse-all switch on the toolbar', () => {
+	const parent: TaskRecord = { ...record, task: { ...record.task, path: 'P.md', title: 'Parent' }, log: [] };
+	const kid = (n: string): TaskRecord => ({ ...record, task: { ...record.task, path: `${n}.md`, title: n, parent: 'P.md' }, log: [] });
+
+	it('collapses to top-level tasks with a branch count, then expands again', async () => {
+		setLanguage('zh');
+		const saved: string[][] = [];
+		const { target, destroy } = render(App, {
+			load: () => Promise.resolve([parent, kid('K1'), kid('K2')]),
+			subscribe: () => () => {},
+			openNote: () => {},
+			today: () => '2026-12-12',
+			actions: {} as never,
+			saveCollapsed: (paths: string[]) => saved.push(paths),
+		});
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		flushSync();
+		const button = () => target.querySelector<HTMLButtonElement>('.pp-collapse-all');
+		const titles = () => [...target.querySelectorAll('.pp-task-title')].map((e) => e.textContent);
+		expect(button()?.textContent).toContain('全部折叠');
+		expect(titles()).toEqual(['Parent', 'K1', 'K2']);
+
+		button()?.click();
+		flushSync();
+		expect(titles()).toEqual(['Parent']);
+		expect(target.querySelector('.pp-branch-count')?.textContent).toBe('(2)');
+		expect(button()?.textContent).toContain('全部展开');
+		expect(saved[saved.length - 1]).toEqual(['P.md']);
+
+		button()?.click();
+		flushSync();
+		expect(titles()).toEqual(['Parent', 'K1', 'K2']);
+		expect(target.querySelector('.pp-branch-count')).toBeNull();
+		expect(saved[saved.length - 1]).toEqual([]);
+		destroy();
+	});
+});

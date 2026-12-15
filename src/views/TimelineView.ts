@@ -9,7 +9,7 @@ export const VIEW_TYPE_TIMELINE = 'project-progress-timeline';
 
 /** Obsidian view that hosts the Svelte app. */
 export class TimelineView extends ItemView {
-	private component: ReturnType<typeof mount> | undefined;
+	private component: (ReturnType<typeof mount> & { collapseAll?: () => void; expandAll?: () => void }) | undefined;
 	private listeners = new Set<() => void>();
 
 	constructor(
@@ -137,6 +137,16 @@ export class TimelineView extends ItemView {
 		this.listeners.clear();
 		if (this.component) await unmount(this.component);
 		this.component = undefined;
+	}
+
+	/** For the commands: collapse every branch, keeping only top-level projects. */
+	collapseAll(): void {
+		this.component?.collapseAll?.();
+	}
+
+	/** For the commands: open every level. */
+	expandAll(): void {
+		this.component?.expandAll?.();
 	}
 
 	/** Re-reads all task notes, e.g. after the tasks folder setting changes. */
