@@ -1,6 +1,5 @@
 import { normalizePath, type App, type TFile } from 'obsidian';
-import { parseLinkTarget, sanitizeTitle } from './naming';
-import { t } from '../i18n';
+import { isNameOrNumbered, parseLinkTarget, parseTitle, sanitizeTitle, taskNoteName } from './naming';
 import {
 	extractDescription,
 	insertProgressEntry,
@@ -130,7 +129,7 @@ export class TaskStore {
 
 		return {
 			path: file.path,
-			title: file.basename,
+			title: parseTitle(fm.title) ?? file.basename,
 			project: String(fm.project ?? ''),
 			parent,
 			parentLink: linkText,
@@ -147,17 +146,24 @@ export class TaskStore {
 
 	// ----- writes -----
 
-	/** Creates a task note (or a branch when `parent` is set) and returns it. */
+	/**
+	 * Creates a task note (or a branch when `parent` is set) and returns it.
+	 * The title goes in the `title` property; the note is named after the
+	 * parent's title and its own (see `taskNoteName`), with a sequence number
+	 * when that name is taken.
+	 */
 	async createTask(input: NewTask): Promise<TFile> {
-		const name = sanitizeTitle(input.title);
-		if (!name) throw new Error('Task title is empty.');
+		const title = parseTitle(input.title);
+		if (!title || !sanitizeTitle(title)) throw new Error('Task title is empty.');
+		const parentTitle = input.parent ? this.getTask(input.parent)?.title : undefined;
 		await this.ensureFolder(this.folder);
-		const path = this.freePath(name);
+		const path = this.freePath(this.folder, taskNoteName(title, parentTitle));
 
 		const body = input.description?.trim() ? `${input.description.trim()}\n` : '';
 		const file = await this.app.vault.create(path, `---\ntype: task\n---\n${body}`);
 		await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
 			fm.type = 'task';
+			fm.title = title;
 			fm.project = input.project;
 			if (input.parent) fm.parent = this.linkTo(input.parent, path);
 			fm.status = input.status ?? '未开始';
@@ -264,19 +270,71 @@ export class TaskStore {
 	}
 
 	/**
-	 * Renames the note, which is the task's title. Obsidian updates links to it
-	 * (including branches' `parent`) according to the user's link settings.
-	 * Returns the new path.
+	 * Sets the task's title and renames its note to match (parent's title +
+	 * own title). Branches are renamed too, since their names start with this
+	 * title, and their `parent` links are rewritten so they don't depend on
+	 * Obsidian's "update internal links" setting. Returns the new path.
+	 *
+	 * `parentPath` is the task's parent after an edit that just changed it
+	 * (null for none); left out, the current parent is used.
 	 */
-	async renameTask(path: string, title: string): Promise<string> {
+	async renameTask(path: string, title: string, parentPath?: string | null): Promise<string> {
+		const clean = parseTitle(title);
+		if (!clean || !sanitizeTitle(clean)) throw new Error('Task title is empty.');
 		const file = this.requireFile(path);
-		const name = sanitizeTitle(title);
+		const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
+		if (parseTitle(fm?.title) !== clean) {
+			await this.app.fileManager.processFrontMatter(file, (f: Record<string, unknown>) => {
+				f.title = clean;
+			});
+		}
+		const parent = parentPath === undefined ? this.getTask(path)?.parent : (parentPath ?? undefined);
+		const parentTitle = parent ? this.getTask(parent)?.title : undefined;
+		return this.placeNote(path, clean, parentTitle);
+	}
+
+	/**
+	 * Fills in the `title` property from the note name where it is missing, so
+	 * a later rename of the note (e.g. when the parent is renamed) keeps the
+	 * title. Returns how many notes were changed.
+	 */
+	async backfillTitles(): Promise<number> {
+		let changed = 0;
+		for (const task of this.listTasks()) {
+			const file = this.app.vault.getFileByPath(task.path);
+			if (!file || parseTitle(this.app.metadataCache.getFileCache(file)?.frontmatter?.title)) continue;
+			await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+				if (!parseTitle(fm.title)) fm.title = file.basename;
+			});
+			changed++;
+		}
+		return changed;
+	}
+
+	/**
+	 * Renames the note to the name its title and parent's title call for,
+	 * unless it already has it (or it with a sequence number). Then points
+	 * its branches at the new name and renames them in turn.
+	 */
+	private async placeNote(path: string, title: string, parentTitle: string | undefined): Promise<string> {
+		const file = this.requireFile(path);
+		const name = taskNoteName(title, parentTitle);
 		if (!name) throw new Error('Task title is empty.');
-		if (name === file.basename) return path;
-		const dir = file.parent?.path ?? this.folder;
-		const target = normalizePath(`${dir}/${name}.md`);
-		if (this.app.vault.getAbstractFileByPath(target)) throw new Error(t('errNoteExists', { name }));
+		if (isNameOrNumbered(file.basename, name)) return path;
+		const children = this.getChildren(path);
+		const target = this.freePath(file.parent?.path ?? this.folder, name);
 		await this.app.fileManager.renameFile(file, target);
+		for (const child of children) {
+			const childFile = this.app.vault.getFileByPath(child.path);
+			if (!childFile) continue;
+			const link = this.linkTo(target, child.path);
+			await this.app.fileManager.processFrontMatter(childFile, (fm: Record<string, unknown>) => {
+				fm.parent = link;
+				// Keep the title the old note name stood for.
+				if (!parseTitle(fm.title)) fm.title = child.title;
+			});
+			await this.placeNote(child.path, child.title, title);
+		}
 		return target;
 	}
 
@@ -310,10 +368,11 @@ export class TaskStore {
 		return `[[${linkText}]]`;
 	}
 
-	private freePath(name: string): string {
-		let path = normalizePath(`${this.folder}/${name}.md`);
+	/** `dir/name.md`, or `dir/name 2.md`, `dir/name 3.md`, … when taken. */
+	private freePath(dir: string, name: string): string {
+		let path = normalizePath(`${dir}/${name}.md`);
 		for (let i = 2; this.app.vault.getAbstractFileByPath(path); i++) {
-			path = normalizePath(`${this.folder}/${name} ${i}.md`);
+			path = normalizePath(`${dir}/${name} ${i}.md`);
 		}
 		return path;
 	}

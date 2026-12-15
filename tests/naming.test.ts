@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseLinkTarget, sanitizeTitle } from '../src/data/naming';
+import { isNameOrNumbered, parseLinkTarget, parseTitle, sanitizeTitle, taskNoteName } from '../src/data/naming';
 
 describe('sanitizeTitle', () => {
 	it('replaces forbidden characters', () => {
@@ -16,5 +16,27 @@ describe('parseLinkTarget', () => {
 		expect(parseLinkTarget('论文返修')).toBe('论文返修');
 		expect(parseLinkTarget(42)).toBeUndefined();
 		expect(parseLinkTarget('')).toBeUndefined();
+	});
+});
+
+describe('taskNoteName', () => {
+	it('joins the direct parent title and the own title', () => {
+		expect(taskNoteName('数据收集', '实验A')).toBe('实验A-数据收集');
+		expect(taskNoteName('数据收集')).toBe('数据收集');
+		expect(taskNoteName('a/b', 'c:d')).toBe('c-d-a-b');
+	});
+
+	it('recognises numbered names', () => {
+		expect(isNameOrNumbered('实验A-数据收集 2', '实验A-数据收集')).toBe(true);
+		expect(isNameOrNumbered('实验A-数据收集', '实验A-数据收集')).toBe(true);
+		expect(isNameOrNumbered('实验A-数据收集 x', '实验A-数据收集')).toBe(false);
+		expect(isNameOrNumbered('实验B-数据收集', '实验A-数据收集')).toBe(false);
+	});
+
+	it('reads the title property', () => {
+		expect(parseTitle('  数据  收集 ')).toBe('数据 收集');
+		expect(parseTitle(2027)).toBe('2027');
+		expect(parseTitle('')).toBeUndefined();
+		expect(parseTitle(null)).toBeUndefined();
 	});
 });

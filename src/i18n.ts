@@ -152,7 +152,6 @@ const zh = {
 	errDueBeforeStart: '截止日期不能早于开始日期。',
 	errDoneBeforeStart: '完成日期不能早于开始日期。',
 	errNoName: '请填写任务名称。',
-	errNoteExists: '已经有一个叫“{name}”的笔记了。',
 	// notices
 	failed: '{what}失败：{message}',
 	actCreate: '新建任务',
@@ -279,7 +278,6 @@ const en: Record<Key, string> = {
 	errDueBeforeStart: 'The due date cannot be before the start date.',
 	errDoneBeforeStart: 'The finish date cannot be before the start date.',
 	errNoName: 'Please enter a task name.',
-	errNoteExists: 'A note named “{name}” already exists.',
 	failed: '{what} failed: {message}',
 	actCreate: 'Creating the task',
 	actSave: 'Saving the task',

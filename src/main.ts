@@ -15,6 +15,16 @@ function obsidianLanguage(): string | null {
 	return window.localStorage.getItem('language');
 }
 
+/** Wraps `fn` so only its first call runs. */
+function once(fn: () => void): () => void {
+	let done = false;
+	return () => {
+		if (done) return;
+		done = true;
+		fn();
+	};
+}
+
 export default class ProjectProgressPlugin extends Plugin {
 	settings!: ProjectProgressSettings;
 	store!: TaskStore;
@@ -36,6 +46,26 @@ export default class ProjectProgressPlugin extends Plugin {
 		});
 
 		this.addSettingTab(new ProjectProgressSettingTab(this.app, this));
+
+		// Notes from before 0.10.0 have no `title` property: fill it in once,
+		// after the metadata cache has read the vault.
+		if (!this.settings.titlesBackfilled) {
+			this.app.workspace.onLayoutReady(() => {
+				const run = () => void this.backfillTitles();
+				if (this.app.metadataCache.resolvedLinks && Object.keys(this.app.metadataCache.resolvedLinks).length) run();
+				else this.registerEvent(this.app.metadataCache.on('resolved', once(run)));
+			});
+		}
+	}
+
+	private async backfillTitles() {
+		try {
+			await this.store.backfillTitles();
+			this.settings.titlesBackfilled = true;
+			await this.saveData(this.settings);
+		} catch (error) {
+			console.error('Project Progress: could not fill in task titles', error);
+		}
 	}
 
 	async activateView() {
