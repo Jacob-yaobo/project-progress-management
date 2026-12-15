@@ -44,7 +44,7 @@ export function resolveLanguage(pref: LanguagePref | undefined, obsidianCode: st
 }
 
 const zh = {
-	viewTitle: '项目进度',
+	viewTitle: '项目管理',
 	openTimeline: '打开项目时间线',
 	title: '项目管理',
 	todayCount: '今天 {date} · {n} 个任务',
@@ -176,7 +176,7 @@ const zh = {
 export type Key = keyof typeof zh;
 
 const en: Record<Key, string> = {
-	viewTitle: 'Project Progress',
+	viewTitle: 'Project Management',
 	openTimeline: 'Open project timeline',
 	title: 'Project Management',
 	todayCount: 'Today {date} · {n} tasks',
