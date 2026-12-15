@@ -33,6 +33,11 @@
 		onCheckEntry?: (index: number, checked: boolean) => void;
 		/** Picks a colour for a top-level task; null goes back to the automatic one. */
 		onColor?: (color: string | null) => void;
+		/**
+		 * Renders Markdown into `el` (Obsidian's renderer in the plugin) and
+		 * returns a clean-up function. Without it, details show as plain text.
+		 */
+		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
 	}
 	let {
 		record,
@@ -54,6 +59,7 @@
 		onDeleteEntry,
 		onCheckEntry = () => {},
 		onColor = () => {},
+		renderMarkdown,
 	}: Props = $props();
 
 	const task = $derived(record.task);
@@ -69,6 +75,33 @@
 			.filter(Boolean)
 			.join(' · '),
 	);
+
+	/** Which entries show their details. Only a view state: nothing is written to the note. */
+	let expanded = $state<Record<string, boolean>>({});
+	const entryKey = (entry: ProgressEntry) => `${task.path}\n${entry.date}\n${entry.note}`;
+	const toggleDetails = (entry: ProgressEntry) => {
+		const key = entryKey(entry);
+		expanded[key] = !expanded[key];
+	};
+	/** Top-level lines of the details: what the collapsed hint counts. */
+	const detailCount = (details: string) => details.split('\n').filter((l) => /^\S/.test(l)).length;
+
+	function markdown(node: HTMLElement, arg: { text: string; path: string }) {
+		let cleanup = () => {};
+		const draw = (a: { text: string; path: string }) => {
+			cleanup();
+			node.replaceChildren();
+			if (renderMarkdown) {
+				cleanup = renderMarkdown(node, a.text, a.path);
+			} else {
+				node.textContent = a.text;
+				node.classList.add('is-plain');
+				cleanup = () => {};
+			}
+		};
+		draw(arg);
+		return { update: draw, destroy: () => cleanup() };
+	}
 
 	function dotClass(status: string): string {
 		return { 进行中: 'is-active', 受阻: 'is-blocked', 已完成: 'is-done', 已取消: 'is-cancelled' }[status] ?? 'is-todo';
@@ -157,6 +190,7 @@
 			<ul class="pp-log">
 				{#each record.log as entry, i (i)}
 					{@const open = isOpenTodo(entry)}
+					{@const shown = !!entry.details && !!expanded[entryKey(entry)]}
 					<li class:is-todo={open}>
 						<input
 							type="checkbox"
@@ -167,14 +201,32 @@
 							onchange={(e) => onCheckEntry(i, e.currentTarget.checked)}
 						/>
 						<span class="pp-muted">{entry.date}{#if entry.end}<br />→ {entry.end}{/if}</span>
-						<span>
-							<span class="pp-entry-note">{entry.note}</span>
-							{#if open || entry.status || entry.progress !== undefined}
-								<br /><span class="pp-muted pp-small"
-									>{[open ? t('todoTag') : '', entry.status ? statusLabel(entry.status) : '', entry.progress !== undefined ? `${entry.progress}%` : '']
+						<span class:has-details={!!entry.details}>
+							{#if entry.details}
+								<button
+									class="pp-details-toggle"
+									aria-expanded={shown}
+									title={shown ? t('hideDetails') : t('showDetails')}
+									onclick={() => toggleDetails(entry)}
+									><span class="pp-details-chevron" aria-hidden="true">{shown ? '▾' : '▸'}</span><span class="pp-entry-note">{entry.note}</span></button
+								>
+							{:else}
+								<span class="pp-entry-note">{entry.note}</span>
+							{/if}
+							{#if open || entry.status || entry.progress !== undefined || (entry.details && !shown)}
+								<br /><span class="pp-muted pp-small pp-entry-meta"
+									>{[
+										open ? t('todoTag') : '',
+										entry.status ? statusLabel(entry.status) : '',
+										entry.progress !== undefined ? `${entry.progress}%` : '',
+										entry.details && !shown ? t('detailsCount', { n: detailCount(entry.details) }) : '',
+									]
 										.filter(Boolean)
 										.join(' · ')}</span
 								>
+							{/if}
+							{#if shown && entry.details}
+								<div class="pp-entry-details markdown-rendered" use:markdown={{ text: entry.details, path: task.path }}></div>
 							{/if}
 							<span class="pp-entry-actions">
 								<button class="pp-link pp-small" onclick={() => onEditEntry(i)}>{t('edit')}</button>

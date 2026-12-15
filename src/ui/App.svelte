@@ -46,8 +46,10 @@
 		saveCollapsed?: (paths: string[]) => void;
 		/** Called when the 中 / EN switch on the toolbar is used. */
 		chooseLanguage?: (lang: Lang) => void;
+		/** Renders a progress entry's details as Markdown; returns a clean-up function. */
+		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
 	}
-	let { load, subscribe, openNote, today, actions, initialCollapsed = [], saveCollapsed = () => {}, chooseLanguage = () => {} }: Props = $props();
+	let { load, subscribe, openNote, today, actions, initialCollapsed = [], saveCollapsed = () => {}, chooseLanguage = () => {}, renderMarkdown }: Props = $props();
 
 	// Interface text is read through t() at render time; redraw everything
 	// below when the language changes (from the toolbar or the settings).
@@ -427,6 +429,7 @@
 				onDeleteEntry={(index) => (dialog = { kind: 'deleteEntry', path: detail.task.path, index })}
 				onCheckEntry={(index, checked) => quick(() => actions.checkProgress(detail.task.path, index, checked))}
 				onColor={(color) => quick(() => actions.setColor(detail.task.path, color))}
+				{renderMarkdown}
 			/>
 		{/if}
 		</div>
@@ -489,6 +492,7 @@
 						progress: entry.progress ?? target.task.progress,
 						note: entry.note,
 						checked: entry.checked,
+						details: entry.details,
 					}}
 					submitLabel={t('save')}
 					autofocus

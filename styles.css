@@ -1562,3 +1562,77 @@
 .pp-app.is-short .pp-legend {
 	display: none;
 }
+
+/* ---------- details under a progress entry (0.12.0) ---------- */
+.pp-view button.pp-details-toggle {
+	display: inline-flex;
+	align-items: flex-start;
+	gap: 4px;
+	height: auto;
+	margin: 0 0 0 -3px;
+	padding: 0;
+	border: 0;
+	background: none;
+	box-shadow: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	white-space: normal;
+	cursor: pointer;
+}
+
+.pp-details-chevron {
+	flex: 0 0 auto;
+	width: 14px;
+	color: var(--pp-c, var(--text-muted));
+}
+
+.pp-log .has-details .pp-entry-meta {
+	padding-left: 17px;
+}
+
+.pp-entry-details {
+	margin: 8px 0 2px;
+	padding: 8px 12px;
+	border-left: 2px solid var(--pp-c, var(--background-modifier-border));
+	border-radius: 0 8px 8px 0;
+	background: var(--background-secondary);
+	font-size: var(--font-ui-small);
+	line-height: 1.55;
+	overflow-wrap: anywhere;
+}
+
+.pp-entry-details.is-plain {
+	white-space: pre-wrap;
+}
+
+.pp-entry-details > :first-child {
+	margin-top: 0;
+}
+
+.pp-entry-details > :last-child {
+	margin-bottom: 0;
+}
+
+.pp-entry-details ul,
+.pp-entry-details ol {
+	margin: 0;
+	padding-left: 18px;
+}
+
+.pp-entry-details img {
+	max-width: 100%;
+	border-radius: 6px;
+}
+
+.pp-details-label {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+/* The detail's log has a checkbox column too; keep it on narrow screens. */
+.is-compact .pp-detail .pp-log li {
+	grid-template-columns: 16px 76px minmax(0, 1fr);
+	gap: 10px;
+}

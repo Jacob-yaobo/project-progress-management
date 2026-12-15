@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+	detailsFromText,
+	detailsToText,
 	extractDescription,
 	formatEntry,
 	insertProgressEntry,
@@ -173,3 +175,66 @@ describe('to-do boxes (0.9.0)', () => {
 	});
 });
 
+
+describe('details under an entry (0.12.0)', () => {
+	const note = [
+		'## 进度记录',
+		'',
+		'- 2026-12-15 · 进行中 · 60% · 完成数据清洗',
+		'\t- 剔除了 12 例缺失随访的病例',
+		'\t\t- 原因：随访表和影像 ID 对不上',
+		'\t- 对照表见 [[随访缺失名单]]',
+		'',
+		'- [ ] 2026-12-18 · 进行中 · 60% · 和临床开会',
+		'    ![[会议.png]]',
+		'- 2026-12-10 · 进行中 · 40% · 影像 ID 对齐',
+		'',
+		'## 其他',
+		'    - 不是进度记录',
+	].join('\n');
+
+	it('reads indented lines as details of the entry above, not as entries', () => {
+		const { entries, unparsed } = parseProgressLog(note);
+		expect(unparsed).toEqual([]);
+		expect(entries.map((e) => e.note)).toEqual(['完成数据清洗', '和临床开会', '影像 ID 对齐']);
+		expect(entries[0]?.details).toBe('- 剔除了 12 例缺失随访的病例\n\t- 原因：随访表和影像 ID 对不上\n- 对照表见 [[随访缺失名单]]');
+		expect(entries[1]?.details).toBe('![[会议.png]]');
+		expect(entries[2]?.details).toBeUndefined();
+	});
+
+	it('keeps indented lines after an unparsed line as before', () => {
+		const { entries, unparsed } = parseProgressLog(['## 进度记录', '随手写的一行', '  - 2026-12-01 · 进行中 · 10% · 开始'].join('\n'));
+		expect(unparsed).toEqual(['随手写的一行']);
+		expect(entries.map((e) => e.note)).toEqual(['开始']);
+	});
+
+	it('writes, replaces and removes details with their entry', () => {
+		const added = insertProgressEntry(note, { date: '2026-12-16', status: '进行中', progress: 70, note: '补数据', details: '- 第一条\n\t- 第二层' });
+		expect(added.split('\n').slice(2, 6)).toEqual(['- 2026-12-16 · 进行中 · 70% · 补数据', '\t- 第一条', '\t\t- 第二层', '- 2026-12-15 · 进行中 · 60% · 完成数据清洗']);
+
+		const edited = replaceProgressEntry(note, 0, { date: '2026-12-15', status: '进行中', progress: 65, note: '完成数据清洗', details: '- 只剩一条' });
+		expect(edited.split('\n').slice(2, 5)).toEqual(['- 2026-12-15 · 进行中 · 65% · 完成数据清洗', '\t- 只剩一条', '']);
+
+		const cleared = replaceProgressEntry(note, 1, { date: '2026-12-18', note: '和临床开会', checked: false });
+		expect(parseProgressLog(cleared).entries[1]?.details).toBeUndefined();
+		expect(cleared).not.toContain('会议.png');
+
+		const removed = removeProgressEntry(note, 0);
+		expect(removed).not.toContain('剔除了');
+		expect(parseProgressLog(removed).entries.map((e) => e.note)).toEqual(['和临床开会', '影像 ID 对齐']);
+		expect(removed).toContain('    - 不是进度记录');
+	});
+
+	it('keeps details as they are when an entry is ticked', () => {
+		const ticked = setEntryChecked(note, 1, true);
+		expect(ticked.split('\n').slice(7, 9)).toEqual(['- [x] 2026-12-18 · 进行中 · 60% · 和临床开会', '    ![[会议.png]]']);
+	});
+
+	it('turns form text into sub-items and back', () => {
+		expect(detailsFromText('剔除了 12 例\n\t- 原因\n\n- 已是列表\n![[图.png]]\n')).toBe('- 剔除了 12 例\n\t- 原因\n- 已是列表\n- ![[图.png]]');
+		expect(detailsFromText('  \n')).toBeUndefined();
+		expect(detailsToText('- 剔除了 12 例\n\t- 原因\n- [ ] 待办\n1. 第一')).toBe('剔除了 12 例\n\t- 原因\n- [ ] 待办\n1. 第一');
+		const text = '剔除了 12 例\n\t- 原因';
+		expect(detailsToText(detailsFromText(text))).toBe(text);
+	});
+});
