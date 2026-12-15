@@ -12,6 +12,7 @@
 	import { getLang, onLanguageChange, statusLabel, t, type Lang } from '../i18n';
 	import type { Zoom } from './timeline/scale';
 	import { taskSpans } from './timeline/scale';
+	import { periodOf, type PeriodMode } from './timeline/period';
 	import {
 		ALL_PROJECTS,
 		anyExpanded,
@@ -163,12 +164,14 @@
 		};
 	});
 
-	const recentUpdates = $derived(
-		records
-			.flatMap((r) => r.log.filter((e) => !isOpenTodo(e)).map((entry) => ({ record: r, entry })))
-			.sort((a, b) => b.entry.date.localeCompare(a.entry.date))
-			.slice(0, 6),
-	);
+	// Recent updates, or one day or week of them; the timeline marks the same days.
+	let periodMode = $state<PeriodMode>('recent');
+	let periodOffset = $state(0);
+	const period = $derived(periodOf(periodMode, periodOffset, todayDate));
+	function setPeriodMode(mode: PeriodMode) {
+		periodMode = mode;
+		periodOffset = 0;
+	}
 
 	function openDetail(path: string, focus = false) {
 		// A task opened from elsewhere (recent updates, a breadcrumb, a branch
@@ -397,12 +400,18 @@
 			{short}
 			{tapOpens}
 			{spans}
+			{period}
 			onReorder={reorder}
 			onPriority={setPriority}
 		/>
 
 		<SelectedPanel
-			updates={recentUpdates}
+			{records}
+			mode={periodMode}
+			offset={periodOffset}
+			{period}
+			onMode={setPeriodMode}
+			onOffset={(n) => (periodOffset = Math.min(0, n))}
 			parentTitle={(r) => (r.task.parent ? byPath.get(r.task.parent)?.task.title : undefined)}
 			onOpen={(path) => openDetail(path)}
 			{colors}
