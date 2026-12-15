@@ -3,7 +3,7 @@ import { extractDescription } from '../src/data/progressLog';
 import type { Task, TaskRecord } from '../src/data/types';
 import { addDays, shortDate, toDay, weekday } from '../src/ui/timeline/dates';
 import { barSpan, makeScale, timelineRange } from '../src/ui/timeline/scale';
-import { ALL_PROJECTS, buildRows, missingParent, projectsOf } from '../src/ui/timeline/tree';
+import { ALL_PROJECTS, anyExpanded, buildRows, missingParent, parentPaths, projectsOf, revealPath, toggleCollapsed } from '../src/ui/timeline/tree';
 import { taskColors } from '../src/ui/timeline/colors';
 
 function rec(path: string, opts: Partial<Task> = {}, logDates: string[] = []): TaskRecord {
@@ -146,5 +146,48 @@ describe('project colours (0.9.0)', () => {
 		expect(colors.get('A1.md')).not.toBe('#123456');
 		expect(taskColors([...records].reverse(), false).get('B.md')).toBe(colors.get('B.md'));
 		expect(taskColors(records, true).get('A.md')).not.toBe('#123456');
+	});
+});
+
+describe('collapse all / expand all', () => {
+	const records = [
+		rec('a', { start: '2026-12-01' }),
+		rec('a1', { parent: 'a', start: '2026-12-02' }),
+		rec('a1x', { parent: 'a1', start: '2026-12-03' }),
+		rec('a1y', { parent: 'a1', start: '2026-12-04' }),
+		rec('a2', { parent: 'a', start: '2026-12-05' }),
+		rec('b', { start: '2026-12-02' }),
+	];
+	const all = { project: ALL_PROJECTS, hideFinished: false };
+
+	it('counts every branch below a task', () => {
+		const rows = buildRows(records, all, parentPaths(records));
+		expect(rows.map((r) => [r.record.task.path, r.branchCount])).toEqual([
+			['a', 4],
+			['b', 0],
+		]);
+	});
+
+	it('finds tasks with branches and tells whether any shown one is open', () => {
+		expect([...parentPaths(records)].sort()).toEqual(['a', 'a1']);
+		expect(anyExpanded(buildRows(records, all, new Set()), new Set())).toBe(true);
+		const shut = parentPaths(records);
+		expect(anyExpanded(buildRows(records, all, shut), shut)).toBe(false);
+		// a1 is open but hidden under a closed a: nothing shown is open
+		const onlyA = new Set(['a']);
+		expect(anyExpanded(buildRows(records, all, onlyA), onlyA)).toBe(false);
+	});
+
+	it('Alt-click opens or closes the whole subtree', () => {
+		const closed = toggleCollapsed(records, new Set(), 'a', true);
+		expect([...closed].sort()).toEqual(['a', 'a1']);
+		expect([...toggleCollapsed(records, closed, 'a', true)]).toEqual([]);
+		// a plain click only touches the one task
+		expect([...toggleCollapsed(records, closed, 'a')]).toEqual(['a1']);
+	});
+
+	it('opens the parents of a task so it shows', () => {
+		const next = revealPath(records, new Set(['a', 'a1', 'b']), 'a1x');
+		expect([...next]).toEqual(['b']);
 	});
 });

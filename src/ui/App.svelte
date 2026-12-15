@@ -14,7 +14,11 @@
 	import { taskSpans } from './timeline/scale';
 	import {
 		ALL_PROJECTS,
+		anyExpanded,
 		buildRows,
+		parentPaths,
+		revealPath,
+		toggleCollapsed,
 		descendantsOf,
 		siblingsOf,
 		filterTag,
@@ -165,6 +169,9 @@
 	);
 
 	function openDetail(path: string, focus = false) {
+		// A task opened from elsewhere (recent updates, a breadcrumb, a branch
+		// card) may sit inside a collapsed branch: open its parents so it shows.
+		setCollapsed(revealPath(records, collapsed, path));
 		focusProgress = focus;
 		selectedPath = path;
 		detailPath = path;
@@ -272,12 +279,38 @@
 			.join(' · ');
 	}
 
-	function toggle(path: string) {
-		const next = new Set(collapsed);
-		if (next.has(path)) next.delete(path);
-		else next.add(path);
+	/** Applies and remembers a new collapsed set; does nothing if it is the same. */
+	function setCollapsed(next: Set<string>) {
+		if (next.size === collapsed.size && [...next].every((p) => collapsed.has(p))) return;
 		collapsed = next;
 		saveCollapsed([...next]);
+	}
+
+	function toggle(path: string, deep = false) {
+		setCollapsed(toggleCollapsed(records, collapsed, path, deep));
+	}
+
+	/** True while some shown task still has its branches open: the switch then collapses. */
+	const expandedSome = $derived(anyExpanded(rows, collapsed));
+
+	/** Closes every task that has branches, leaving only top-level projects. */
+	export function collapseAll() {
+		setCollapsed(parentPaths(records));
+	}
+
+	/** Opens every level. */
+	export function expandAll() {
+		setCollapsed(new Set());
+	}
+
+	/** Choosing one top-level task in the filter opens it, so its branches show. */
+	function onFilterChange() {
+		if (!project.startsWith(TASK_FILTER)) return;
+		const root = project.slice(TASK_FILTER.length);
+		if (!collapsed.has(root)) return;
+		const next = new Set(collapsed);
+		next.delete(root);
+		setCollapsed(next);
 	}
 </script>
 
@@ -299,7 +332,7 @@
 		</div>
 		<label class="pp-field">
 			{t('project')}
-			<select bind:value={project}>
+			<select bind:value={project} onchange={onFilterChange}>
 				<option value={ALL_PROJECTS}>{t('all')}</option>
 				{#if roots.length}
 					<optgroup label={t('topLevelTasks')}>
@@ -320,6 +353,17 @@
 		<label class="pp-check"><input type="checkbox" bind:checked={hideFinished} />{t('hideFinished')}</label>
 		<button class="pp-btn" onclick={() => jumpToken++}>{t('jumpToday')}</button>
 		<span class="pp-spacer"></span>
+		<button
+			class="pp-btn pp-collapse-all"
+			aria-label={expandedSome ? t('collapseAllTitle') : t('expandAllTitle')}
+			title={expandedSome ? t('collapseAllTitle') : t('expandAllTitle')}
+			onclick={() => (expandedSome ? collapseAll() : expandAll())}
+		>
+			<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+				><rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="M8 12h8"></path>{#if !expandedSome}<path d="M12 8v8"></path>{/if}</svg
+			>
+			<span class="pp-collapse-all-label">{expandedSome ? t('collapseAll') : t('expandAll')}</span>
+		</button>
 		<div class="pp-segmented pp-lang" role="group" aria-label={t('language')} title={t('language')}>
 			{#each [['zh', '中'], ['en', 'EN']] as [value, label] (value)}
 				<button class:is-active={lang === value} aria-pressed={lang === value} onclick={() => chooseLanguage(value as Lang)}>{label}</button>

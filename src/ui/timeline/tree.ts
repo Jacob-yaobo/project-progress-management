@@ -4,6 +4,8 @@ export interface Row {
 	record: TaskRecord;
 	depth: number;
 	childCount: number;
+	/** Branches shown under this task when expanded, at every level (0 for a leaf). */
+	branchCount?: number;
 	/** Link text of a parent that has no task note (missing, renamed or not a task). */
 	missingParent?: string;
 }
@@ -110,14 +112,62 @@ export function buildRows(records: TaskRecord[], filters: Filters, collapsed: Re
 		if (seen.has(r.task.path)) return; // guards against parent cycles
 		seen.add(r.task.path);
 		const kids = (children.get(r.task.path) ?? []).sort(byStart);
-		if (!hidden) rows.push({ record: r, depth, childCount: kids.length, missingParent: missingParent(r, allPaths) });
+		const row: Row = { record: r, depth, childCount: kids.length, branchCount: 0, missingParent: missingParent(r, allPaths) };
+		if (!hidden) rows.push(row);
 		const hideKids = hidden || collapsed.has(r.task.path);
+		const before = seen.size;
 		for (const k of kids) walk(k, Math.min(depth + 1, MAX_DEPTH), hideKids);
+		row.branchCount = seen.size - before;
 	};
 	roots.sort(byStart).forEach((r) => walk(r, 0));
 	// Tasks caught in a parent cycle have no root; show them at the top level.
 	visible.filter((r) => !seen.has(r.task.path)).sort(byStart).forEach((r) => walk(r, 0));
 	return rows;
+}
+
+/** Paths of every task that has at least one branch. */
+export function parentPaths(records: TaskRecord[]): Set<string> {
+	const paths = new Set(records.map((r) => r.task.path));
+	return new Set(records.map((r) => r.task.parent).filter((p): p is string => !!p && paths.has(p)));
+}
+
+/** Whether any shown task still has its branches open: the collapse-all switch then offers to collapse. */
+export function anyExpanded(rows: Row[], collapsed: ReadonlySet<string>): boolean {
+	return rows.some((r) => r.childCount > 0 && !collapsed.has(r.record.task.path));
+}
+
+/**
+ * Collapsed set after opening or closing `path`. With `deep`, every task
+ * below it that has branches gets the same state, so the whole subtree
+ * opens or closes in one go.
+ */
+export function toggleCollapsed(records: TaskRecord[], collapsed: ReadonlySet<string>, path: string, deep = false): Set<string> {
+	const next = new Set(collapsed);
+	const close = !next.has(path);
+	const targets = [path];
+	if (deep) {
+		const parents = parentPaths(records);
+		for (const p of descendantsOf(records, path)) if (parents.has(p)) targets.push(p);
+	}
+	for (const p of targets) {
+		if (close) next.add(p);
+		else next.delete(p);
+	}
+	return next;
+}
+
+/** Collapsed set with every ancestor of `path` opened, so the task shows on the timeline. */
+export function revealPath(records: TaskRecord[], collapsed: ReadonlySet<string>, path: string): Set<string> {
+	const byPath = new Map(records.map((r) => [r.task.path, r]));
+	const next = new Set(collapsed);
+	const seen = new Set<string>([path]);
+	let parent = byPath.get(path)?.task.parent;
+	while (parent && byPath.has(parent) && !seen.has(parent)) {
+		seen.add(parent);
+		next.delete(parent);
+		parent = byPath.get(parent)?.task.parent;
+	}
+	return next;
 }
 
 /** Paths of a task's branches, their branches, and so on. Cycle-safe. */

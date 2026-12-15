@@ -14,7 +14,8 @@
 		selectedPath: string | undefined;
 		/** Incremented to scroll today into view. */
 		jumpToken: number;
-		onToggle: (path: string) => void;
+		/** `deep` (Alt-click) opens or closes every level below as well. */
+		onToggle: (path: string, deep?: boolean) => void;
 		onSelect: (path: string) => void;
 		onOpen: (path: string) => void;
 		/** Narrow pane, e.g. a phone: slimmer label column, no notes beside bars. */
@@ -255,9 +256,10 @@
 						<button
 							class="pp-toggle"
 							aria-label={collapsed.has(task.path) ? t('expandBranches') : t('collapseBranches')}
+							title={t('toggleHint')}
 							onclick={(e) => {
 								e.stopPropagation();
-								onToggle(task.path);
+								onToggle(task.path, e.altKey);
 							}}>{collapsed.has(task.path) ? '▸' : '▾'}</button
 						>
 					{:else if row.depth > 0}
@@ -265,7 +267,12 @@
 					{/if}
 					<span class="pp-color-mark" class:is-root={row.depth === 0} aria-hidden="true"></span>
 					<div class="pp-label-text">
-						<div class="pp-task-title" class:is-root={row.depth === 0} class:is-cancelled={task.status === '已取消'}>{task.title}</div>
+						<div class="pp-title-line">
+							<div class="pp-task-title" class:is-root={row.depth === 0} class:is-cancelled={task.status === '已取消'}>{task.title}</div>
+							{#if row.childCount && collapsed.has(task.path) && row.branchCount}
+								<span class="pp-branch-count" title={t('hiddenBranches', { n: row.branchCount })}>({row.branchCount})</span>
+							{/if}
+						</div>
 						{#if row.missingParent}
 							<div class="pp-task-meta pp-warning" title={t('missingParentTitle', { name: row.missingParent })}>
 								{t('missingParent', { name: row.missingParent })}

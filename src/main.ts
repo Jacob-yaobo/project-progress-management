@@ -45,6 +45,17 @@ export default class ProjectProgressPlugin extends Plugin {
 			callback: () => void this.activateView(),
 		});
 
+		this.addCommand({
+			id: 'collapse-all',
+			name: t('cmdCollapseAll'),
+			callback: () => void this.withView((view) => view.collapseAll()),
+		});
+		this.addCommand({
+			id: 'expand-all',
+			name: t('cmdExpandAll'),
+			callback: () => void this.withView((view) => view.expandAll()),
+		});
+
 		this.addSettingTab(new ProjectProgressSettingTab(this.app, this));
 
 		// Notes from before 0.10.0 have no `title` property: fill it in once,
@@ -66,6 +77,13 @@ export default class ProjectProgressPlugin extends Plugin {
 		} catch (error) {
 			console.error('Project Progress: could not fill in task titles', error);
 		}
+	}
+
+	/** Opens the timeline if needed, then runs `fn` on it. */
+	private async withView(fn: (view: TimelineView) => void) {
+		await this.activateView();
+		const view = this.app.workspace.getLeavesOfType(VIEW_TYPE_TIMELINE)[0]?.view;
+		if (view instanceof TimelineView) fn(view);
 	}
 
 	async activateView() {
