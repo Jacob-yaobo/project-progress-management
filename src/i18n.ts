@@ -178,7 +178,7 @@ export type Key = keyof typeof zh;
 const en: Record<Key, string> = {
 	viewTitle: 'Project Progress',
 	openTimeline: 'Open project timeline',
-	title: 'Project Progress',
+	title: 'Project Management',
 	todayCount: 'Today {date} · {n} tasks',
 	zoom: 'Zoom',
 	zoomDay: 'Day',
