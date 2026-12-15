@@ -489,8 +489,16 @@
 	cursor: pointer;
 }
 
-/* Obsidian gives every button a shadow; bars are buttons. */
+/*
+ * Obsidian gives every button a shadow, padding and a centred flex layout;
+ * bars are buttons, so without this the fill sits in the middle of the bar
+ * instead of growing from the left.
+ */
 .pp-view button.pp-bar {
+	display: block;
+	justify-content: flex-start;
+	text-align: left;
+	padding: 0;
 	box-shadow: none;
 }
 
@@ -510,6 +518,7 @@
 .pp-bar-fill {
 	display: block;
 	height: 100%;
+	margin: 0;
 	background: var(--pp-c, var(--pp-primary));
 }
 
