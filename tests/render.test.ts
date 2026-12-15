@@ -54,11 +54,33 @@ describe('lists with duplicate progress entries', () => {
 
 	it('SelectedPanel shows every recent update', () => {
 		const { target, destroy } = render(SelectedPanel, {
-			updates: record.log.map((entry) => ({ record, entry })),
+			records: [record],
+			mode: 'recent' as const,
+			offset: 0,
+			period: undefined,
+			onMode: () => {},
+			onOffset: () => {},
 			parentTitle: () => undefined,
 			onOpen: () => {},
 		});
 		expect(target.querySelectorAll('.pp-recent li')).toHaveLength(4);
+		destroy();
+	});
+
+	it('SelectedPanel groups a week by project and keeps duplicates', () => {
+		const { target, destroy } = render(SelectedPanel, {
+			records: [record],
+			mode: 'week' as const,
+			offset: 0,
+			period: { start: '2026-12-07', end: '2026-12-13' },
+			onMode: () => {},
+			onOffset: () => {},
+			parentTitle: () => undefined,
+			onOpen: () => {},
+		});
+		expect(target.querySelectorAll('.pp-period-group')).toHaveLength(1);
+		expect(target.querySelectorAll('.pp-period-group li')).toHaveLength(4);
+		expect(target.querySelector('.pp-period-label')?.textContent).toBe('12月7日 – 12月13日');
 		destroy();
 	});
 
@@ -76,6 +98,25 @@ describe('lists with duplicate progress entries', () => {
 			onOpen: () => {},
 		});
 		expect(target.querySelectorAll('.pp-dot')).toHaveLength(4);
+		destroy();
+	});
+
+	it('TimelineGrid marks the picked week with a band', () => {
+		const { target, destroy } = render(TimelineGrid, {
+			rows: [{ record, depth: 0, childCount: 0 }],
+			spans: taskSpans([record], '2026-12-12'),
+			zoom: 'day' as const,
+			today: '2026-12-12',
+			collapsed: new Set<string>(),
+			selectedPath: undefined,
+			jumpToken: 0,
+			onToggle: () => {},
+			onSelect: () => {},
+			onOpen: () => {},
+			period: { start: '2026-12-07', end: '2026-12-13' },
+		});
+		const band = target.querySelector<HTMLElement>('.pp-period-band');
+		expect(band?.style.width).toBe('140px');
 		destroy();
 	});
 });

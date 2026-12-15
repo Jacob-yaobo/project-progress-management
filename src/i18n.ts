@@ -133,6 +133,32 @@ const zh = {
 	// panels
 	recentUpdates: '最近更新',
 	noEntries: '还没有进度记录。',
+	periodScope: '查看范围',
+	periodRecent: '最近',
+	periodDay: '日',
+	periodWeek: '周',
+	prevDay: '前一天',
+	nextDay: '后一天',
+	prevWeek: '上一周',
+	nextWeek: '下一周',
+	thisWeek: '本周',
+	periodSummary: '{entries} 条记录 · {groups} 个项目 · {tasks} 个任务有进展',
+	periodDone: '完成 {n} 个任务',
+	groupSummary: '{entries} 条记录 · {tasks} 个任务有进展',
+	groupDone: '完成 {n} 个',
+	groupBlocked: '{n} 个受阻',
+	changeDone: '✓ 完成',
+	emptyDay: '这一天没有进度记录。按 ‹ 看前一天。',
+	emptyWeek: '这一周没有进度记录。按 ‹ 看上一周。',
+	copyDay: '复制当天汇总',
+	copyWeek: '复制本周汇总',
+	copied: '✓ 已复制到剪贴板',
+	copyFailed: '没能复制，可以选中下面的文字手动复制。',
+	mdPreview: 'Markdown 预览',
+	mdThisWeek: '本周进展 · {range}',
+	mdWeek: '周进展 · {range}',
+	mdDay: '{date} 进展',
+	mdChange: '（{c}）',
 	// detail
 	logOnce: '记录一次进度',
 	logProgress: '记录进度',
@@ -275,6 +301,32 @@ const en: Record<Key, string> = {
 	statRecent: 'Updates, 7 days',
 	recentUpdates: 'Recent updates',
 	noEntries: 'No progress entries yet.',
+	periodScope: 'Time range',
+	periodRecent: 'Recent',
+	periodDay: 'Day',
+	periodWeek: 'Week',
+	prevDay: 'Previous day',
+	nextDay: 'Next day',
+	prevWeek: 'Previous week',
+	nextWeek: 'Next week',
+	thisWeek: 'This week',
+	periodSummary: 'Entries: {entries} · Projects: {groups} · Tasks moved: {tasks}',
+	periodDone: 'Tasks done: {n}',
+	groupSummary: 'Entries: {entries} · Tasks moved: {tasks}',
+	groupDone: 'Done: {n}',
+	groupBlocked: 'Blocked: {n}',
+	changeDone: '✓ Done',
+	emptyDay: 'No progress entries on this day. Press ‹ for the day before.',
+	emptyWeek: 'No progress entries this week. Press ‹ for the week before.',
+	copyDay: 'Copy day summary',
+	copyWeek: 'Copy week summary',
+	copied: '✓ Copied to the clipboard',
+	copyFailed: 'Could not copy. Select the text below to copy it by hand.',
+	mdPreview: 'Markdown preview',
+	mdThisWeek: 'This week · {range}',
+	mdWeek: 'Week · {range}',
+	mdDay: 'Progress on {date}',
+	mdChange: ' ({c})',
 	logOnce: 'Log progress',
 	logProgress: 'Log progress',
 	progressLog: 'Progress log ({n})',
@@ -362,4 +414,14 @@ export function monthDay(month: number, day: number): string {
 export function monthHeading(year: string, month: number, withYear: boolean): string {
 	if (current === 'en') return withYear ? `${MONTHS[month - 1]} ${year}` : MONTHS[month - 1]!;
 	return withYear ? `${year}年${month}月` : `${month}月`;
+}
+
+const WEEKDAYS: Record<Lang, string[]> = {
+	zh: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+	en: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+};
+
+/** Short weekday name; 0 = Monday … 6 = Sunday. */
+export function weekdayName(index: number): string {
+	return WEEKDAYS[current][index] ?? '';
 }

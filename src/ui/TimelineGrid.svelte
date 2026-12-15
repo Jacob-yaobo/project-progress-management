@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { shortDate } from './timeline/dates';
+	import { shortDate, toDay } from './timeline/dates';
+	import type { Period } from './timeline/period';
 	import { makeScale, timelineRange, type Zoom } from './timeline/scale';
 	import type { Row } from './timeline/tree';
 	import { PRIORITIES, type Priority } from '../data/types';
@@ -31,6 +32,8 @@
 		onPriority?: (path: string, priority: Priority | null) => void;
 		/** Colour per task path (taskColors); bars fall back to the accent colour. */
 		colors?: ReadonlyMap<string, string>;
+		/** Day or week picked under the timeline; drawn as a band across all rows. */
+		period?: Period;
 	}
 	let {
 		rows,
@@ -49,6 +52,7 @@
 		onReorder,
 		onPriority,
 		colors = new Map<string, string>(),
+		period,
 	}: Props = $props();
 
 	/** How much of the bar is filled: the progress, none for tasks not started or cancelled. */
@@ -123,6 +127,9 @@
 	const todayCenter = $derived(todayX + scale.dayWidth / 2);
 	const todayLabel = $derived(today ? t('todayTag', { md: `${Number(today.slice(5, 7))}/${Number(today.slice(8))}` }) : t('today'));
 	const ROW_HEIGHT = $derived(compact ? 48 : 56);
+	const band = $derived(
+		period ? { left: scale.x(period.start), width: (toDay(period.end) - toDay(period.start) + 1) * scale.dayWidth } : undefined,
+	);
 	const rowIndex = $derived(new Map(rows.map((r, i) => [r.record.task.path, i])));
 
 	/** Tick labels that would sit under the "today" tag are left out. */
@@ -194,6 +201,7 @@
 		</div>
 
 		<div class="pp-gridlines" aria-hidden="true">
+			{#if band}<div class="pp-period-band" style:left="{band.left}px" style:width="{band.width}px"></div>{/if}
 			{#each scale.ticks as tick (tick.day)}
 				{#if tick.grid}<div class="pp-gridline" style:left="{tick.x}px"></div>{/if}
 			{/each}

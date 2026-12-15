@@ -935,6 +935,230 @@
 	vertical-align: 1px;
 }
 
+/* ---------- recent updates by day / week ---------- */
+.pp-recent-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px 12px;
+	margin-bottom: 10px;
+}
+
+.pp-recent .pp-recent-head h3 {
+	margin: 0;
+}
+
+.pp-view .pp-period-modes button {
+	min-height: 30px;
+}
+
+.pp-period-nav {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.pp-period-label {
+	min-width: 168px;
+	text-align: center;
+	font-size: var(--font-ui-small);
+	font-weight: 600;
+}
+
+.pp-view button.pp-period-step,
+.pp-view button.pp-period-home,
+.pp-view button.pp-period-copy {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	min-width: 32px;
+	height: 32px;
+	padding: 0 10px;
+	border: 0;
+	border-radius: 8px;
+	background: var(--background-modifier-hover);
+	box-shadow: none;
+	color: var(--text-normal);
+	font-size: var(--font-ui-small);
+	cursor: pointer;
+}
+
+.pp-view button.pp-period-step {
+	font-size: 16px;
+}
+
+.pp-view button.pp-period-step:disabled,
+.pp-view button.pp-period-home:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+.pp-view button.pp-period-copy.is-active {
+	background: var(--background-primary);
+	box-shadow: inset 0 0 0 1px var(--background-modifier-border);
+}
+
+.pp-period-summary {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	margin-bottom: 10px;
+	font-size: var(--font-ui-small);
+}
+
+.pp-period-summary > .pp-muted {
+	flex: 1 1 auto;
+}
+
+.pp-period-md {
+	margin-bottom: 12px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 10px;
+	overflow: hidden;
+}
+
+.pp-period-md-head {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 6px 12px;
+	border-bottom: 1px solid var(--background-modifier-border);
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+
+.pp-period-ok {
+	color: var(--interactive-accent);
+	font-weight: 600;
+}
+
+.pp-period-md pre {
+	margin: 0;
+	padding: 10px 12px;
+	max-height: 240px;
+	overflow: auto;
+	white-space: pre-wrap;
+	background: var(--background-secondary);
+	font-family: var(--font-monospace);
+	font-size: var(--font-ui-smaller);
+	line-height: 1.5;
+	user-select: text;
+}
+
+.pp-period-groups {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.pp-period-group {
+	padding: 10px 12px 2px;
+	border-left: 3px solid var(--pp-c, var(--interactive-accent));
+	border-radius: 10px;
+	background: var(--background-secondary);
+}
+
+.pp-period-group-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 4px 10px;
+	padding-bottom: 4px;
+	font-size: var(--font-ui-smaller);
+}
+
+.pp-view button.pp-period-root {
+	font-size: var(--font-ui-medium);
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.pp-recent .pp-period-list li {
+	grid-template-columns: 84px minmax(0, 1fr) auto;
+	align-items: baseline;
+	padding: 8px 0;
+}
+
+.pp-recent .pp-period-list li.no-date {
+	grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.pp-period-group .pp-period-list li {
+	border-top: 1px solid var(--background-modifier-border);
+	border-bottom: 0;
+}
+
+.pp-period-date {
+	font-size: var(--font-ui-smaller);
+}
+
+.pp-period-wd {
+	margin-left: 4px;
+}
+
+.pp-change {
+	padding: 1px 8px;
+	border-radius: 999px;
+	background: var(--background-modifier-hover);
+	font-size: 11px;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.pp-change.is-level {
+	color: var(--text-muted);
+}
+
+.pp-change.is-done {
+	color: var(--pp-check);
+}
+
+.pp-change.is-blocked {
+	background: rgba(233, 49, 71, 0.14);
+	color: var(--text-error);
+}
+
+/* The picked day or week, across every row of the timeline. */
+.pp-period-band {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	box-sizing: border-box;
+	background: rgba(95, 180, 229, 0.14);
+	border-left: 1px solid rgba(95, 180, 229, 0.75);
+	border-right: 1px solid rgba(95, 180, 229, 0.75);
+}
+
+/* Phones: date above the weekday, chip under the text, navigation on its own line. */
+.is-compact .pp-recent .pp-period-list li {
+	grid-template-columns: 52px minmax(0, 1fr);
+}
+
+.is-compact .pp-recent .pp-period-list li.no-date {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.is-compact .pp-period-wd {
+	display: block;
+	margin-left: 0;
+}
+
+.is-compact .pp-change {
+	grid-column: -2;
+	justify-self: start;
+}
+
+.is-compact .pp-period-nav {
+	width: 100%;
+}
+
+.is-compact .pp-period-label {
+	flex: 1;
+	min-width: 0;
+}
+
 .pp-detail .pp-sub {
 	margin: 0;
 }
