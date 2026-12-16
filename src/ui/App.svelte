@@ -34,6 +34,7 @@
 	import TimelineGrid from './TimelineGrid.svelte';
 	import SelectedPanel from './SelectedPanel.svelte';
 	import TaskDetail from './TaskDetail.svelte';
+	import { projectMarkdown } from './timeline/projectExport';
 
 	interface Props {
 		load: () => Promise<TaskRecord[]>;
@@ -439,6 +440,7 @@
 				onCheckEntry={(index, checked) => quick(() => actions.checkProgress(detail.task.path, index, checked))}
 				onColor={(color) => quick(() => actions.setColor(detail.task.path, color))}
 				{renderMarkdown}
+				exportMarkdown={() => projectMarkdown(records, detail, ancestorsOf(detail), todayDate)}
 			/>
 		{/if}
 		</div>

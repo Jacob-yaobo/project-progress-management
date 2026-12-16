@@ -38,6 +38,8 @@
 		 * returns a clean-up function. Without it, details show as plain text.
 		 */
 		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
+		/** This task and its branches as Markdown, for "复制为 Markdown". */
+		exportMarkdown?: () => string;
 	}
 	let {
 		record,
@@ -60,6 +62,7 @@
 		onCheckEntry = () => {},
 		onColor = () => {},
 		renderMarkdown,
+		exportMarkdown,
 	}: Props = $props();
 
 	const task = $derived(record.task);
@@ -103,6 +106,30 @@
 		return { update: draw, destroy: () => cleanup() };
 	}
 
+	/** Markdown shown after copying; cleared when another task opens. */
+	let copiedText = $state<string | undefined>(undefined);
+	let copyOk = $state(true);
+	$effect(() => {
+		void task.path;
+		copiedText = undefined;
+	});
+
+	async function copyMarkdown() {
+		if (!exportMarkdown) return;
+		if (copiedText !== undefined) {
+			copiedText = undefined;
+			return;
+		}
+		const text = exportMarkdown();
+		try {
+			await navigator.clipboard.writeText(text);
+			copyOk = true;
+		} catch {
+			copyOk = false;
+		}
+		copiedText = text;
+	}
+
 	function dotClass(status: string): string {
 		return { 进行中: 'is-active', 受阻: 'is-blocked', 已完成: 'is-done', 已取消: 'is-cancelled' }[status] ?? 'is-todo';
 	}
@@ -144,9 +171,25 @@
 		<button class="pp-btn" onclick={onEdit}>{t('edit')}</button>
 		<button class="pp-btn" onclick={onAddBranch}>{t('addBranch')}</button>
 		<button class="pp-btn" onclick={() => openNote(task.path)}>{t('openNote')}</button>
+		{#if exportMarkdown}
+			<button class="pp-btn pp-copy-md" class:is-active={copiedText !== undefined} aria-pressed={copiedText !== undefined} title={t('copyMarkdownHint')} onclick={copyMarkdown}
+				><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+					><rect x="9" y="9" width="12" height="12" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h10"></path></svg
+				>{t('copyMarkdown')}</button
+			>
+		{/if}
 		<span class="pp-spacer"></span>
 		<button class="pp-btn pp-btn-danger-text" onclick={onDelete}>{t('delete')}</button>
 	</div>
+	{#if copiedText !== undefined}
+		<div class="pp-period-md pp-detail-md">
+			<div class="pp-period-md-head">
+				<span>{t('mdPreview')}</span>
+				<span class:pp-period-ok={copyOk} class:pp-warning={!copyOk}>{copyOk ? t('copied') : t('copyFailed')}</span>
+			</div>
+			<pre>{copiedText}</pre>
+		</div>
+	{/if}
 
 	{#if isRoot}
 		<section class="pp-color-pick">
