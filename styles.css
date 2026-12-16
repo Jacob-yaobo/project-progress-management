@@ -1838,10 +1838,23 @@
 	margin-bottom: 0;
 }
 
-.pp-entry-details ul,
-.pp-entry-details ol {
+/* Obsidian indents rendered lists by --list-indent (about 2.25em) on the list
+   and its items; inside the narrow details box that leaves a wide empty strip. */
+.pp-view .pp-entry-details.markdown-rendered ul,
+.pp-view .pp-entry-details.markdown-rendered ol {
 	margin: 0;
-	padding-left: 18px;
+	margin-inline-start: 0;
+	padding-inline-start: 18px;
+}
+
+.pp-view .pp-entry-details.markdown-rendered li {
+	margin-inline-start: 0;
+	padding-inline-start: 0;
+}
+
+.pp-view .pp-entry-details.markdown-rendered li > ul,
+.pp-view .pp-entry-details.markdown-rendered li > ol {
+	padding-inline-start: 16px;
 }
 
 .pp-entry-details img {
