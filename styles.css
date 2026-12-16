@@ -685,7 +685,7 @@
 }
 
 .pp-recent li,
-.pp-log li {
+.pp-log > li {
 	display: grid;
 	grid-template-columns: 100px minmax(0, 1fr);
 	gap: 12px;
@@ -694,7 +694,7 @@
 }
 
 .pp-recent li:last-child,
-.pp-log li:last-child {
+.pp-log > li:last-child {
 	border-bottom: 0;
 }
 
@@ -872,12 +872,12 @@
 	cursor: pointer;
 }
 
-.pp-detail .pp-log li {
+.pp-detail .pp-log > li {
 	grid-template-columns: 16px 76px minmax(0, 1fr);
 	gap: 10px;
 }
 
-.pp-log li.is-todo .pp-entry-note {
+.pp-log > li.is-todo .pp-entry-note {
 	font-weight: 600;
 }
 
@@ -1285,8 +1285,8 @@
 	transition: opacity 0.15s;
 }
 
-.pp-log li:hover .pp-entry-actions,
-.pp-log li:focus-within .pp-entry-actions {
+.pp-log > li:hover .pp-entry-actions,
+.pp-log > li:focus-within .pp-entry-actions {
 	opacity: 1;
 }
 
@@ -1539,13 +1539,13 @@
 }
 
 .is-compact .pp-recent li,
-.is-compact .pp-log li {
+.is-compact .pp-log > li {
 	grid-template-columns: 88px minmax(0, 1fr);
 	gap: 12px;
 }
 
 .is-compact .pp-recent li > :first-child,
-.is-compact .pp-log li > :first-child {
+.is-compact .pp-log > li > :first-child {
 	white-space: nowrap;
 	font-size: var(--font-ui-small);
 }
@@ -1856,7 +1856,7 @@
 }
 
 /* The detail's log has a checkbox column too; keep it on narrow screens. */
-.is-compact .pp-detail .pp-log li {
+.is-compact .pp-detail .pp-log > li {
 	grid-template-columns: 16px 76px minmax(0, 1fr);
 	gap: 10px;
 }
