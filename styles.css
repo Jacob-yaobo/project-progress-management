@@ -1244,6 +1244,27 @@
 	gap: 10px;
 }
 
+.pp-view button.pp-copy-md {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.pp-view button.pp-copy-md.is-active {
+	background: var(--background-primary);
+	box-shadow: inset 0 0 0 1px var(--background-modifier-border);
+}
+
+/* The detail panel is a scrolling flex column: keep the preview from shrinking to nothing. */
+.pp-detail-md {
+	flex-shrink: 0;
+	margin: 0;
+}
+
+.pp-detail-md pre {
+	max-height: 320px;
+}
+
 .pp-branches {
 	display: flex;
 	flex-direction: column;
