@@ -5,33 +5,76 @@
  * only as accents (--pp-primary, --pp-highlight), with a dark-mode variant.
  */
 .pp-view {
+	/* MedUni Wien navy: the one accent (primary buttons, selection, today). */
 	--pp-primary: #111d4e;
-	/* Titles and big numbers: navy in light themes, white in dark ones (the accent stays blue). */
-	--pp-heading: #111d4e;
+	--pp-accent-line: #2f4da3;
+	--pp-accent-soft: rgba(17, 29, 78, 0.06);
+	/* Titles and big numbers use the normal text colour; hierarchy comes from size and weight. */
+	--pp-heading: var(--text-normal);
 	/* The ✓ in front of a finished task. */
 	--pp-check: #d9822b;
 	--pp-on-primary: #ffffff;
 	--pp-on-primary-muted: #c9d0e6;
 	--pp-highlight: #f0a794;
 	--pp-blocked-text: #7a2e18;
-	--pp-selected-bg: rgba(95, 180, 229, 0.16);
+	/* Red only for blocked and overdue, amber only for due soon and behind. */
+	--pp-red: #d1453b;
+	--pp-red-soft: rgba(209, 69, 59, 0.1);
+	--pp-amber: #b7791f;
+	--pp-amber-soft: rgba(183, 121, 31, 0.12);
+	--pp-selected-bg: var(--pp-accent-soft);
 	--pp-done: var(--text-faint);
-	--pp-serif: Georgia, 'Noto Serif SC', 'Songti SC', serif;
-	--pp-radius-l: 16px;
-	--pp-radius-m: 10px;
+	--pp-hairline: var(--background-modifier-border);
+	--pp-sunken: var(--background-modifier-hover);
+	--pp-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 0 0 1px rgba(15, 23, 42, 0.05);
+	--pp-shadow-pop: 0 0 0 1px var(--background-modifier-border), 0 12px 32px rgba(15, 23, 42, 0.14);
+	--pp-radius-l: 12px;
+	--pp-radius-m: 8px;
+	--pp-radius-s: 6px;
+	--pp-control-h: 28px;
+	/* Type scale: one sans-serif family (Obsidian's interface font), five sizes. */
+	--pp-fs-xs: 12px;
+	--pp-fs-s: 13px;
+	--pp-fs-m: 15px;
+	--pp-fs-l: 20px;
+	--pp-fs-xl: 28px;
 	--pp-label-width: 300px;
 	--pp-row-height: 56px;
 	padding: 0 !important;
 	background: var(--background-secondary);
+	font-family: var(--font-interface);
+	font-variant-numeric: tabular-nums;
+	-webkit-font-smoothing: antialiased;
 }
 
 .theme-dark .pp-view {
-	--pp-primary: #5fb4e5;
-	--pp-heading: #ffffff;
+	--pp-primary: #8ab4f8;
+	--pp-accent-line: #8ab4f8;
+	--pp-accent-soft: rgba(138, 180, 248, 0.1);
 	--pp-check: #f0a35e;
-	--pp-on-primary: #0b1430;
+	--pp-on-primary: #0d1530;
 	--pp-on-primary-muted: #1d2b55;
 	--pp-blocked-text: #f0a794;
+	--pp-red: #f07167;
+	--pp-red-soft: rgba(240, 113, 103, 0.14);
+	--pp-amber: #e0a84a;
+	--pp-amber-soft: rgba(224, 168, 74, 0.14);
+	--pp-shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.06);
+	--pp-shadow-pop: 0 0 0 1px var(--background-modifier-border), 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+/* Lucide icons through Obsidian's setIcon; size comes from --icon-size. */
+.pp-icon {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	line-height: 0;
+}
+
+.pp-icon svg {
+	width: var(--icon-size);
+	height: var(--icon-size);
 }
 
 .pp-app {
@@ -55,10 +98,10 @@
 
 .pp-title {
 	margin: 0;
-	font-family: var(--pp-serif);
-	font-weight: 400;
-	font-size: 36px;
-	line-height: 1.1;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+	font-size: 24px;
+	line-height: 1.2;
 	color: var(--pp-heading);
 }
 
@@ -78,14 +121,15 @@
 	min-width: 96px;
 	padding: 10px 16px;
 	background: var(--background-primary);
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 14px;
+	border-radius: var(--pp-radius-l);
+	box-shadow: var(--pp-shadow-card);
 }
 
 .pp-stat-num {
-	font-family: var(--pp-serif);
-	font-size: 28px;
-	line-height: 1.1;
+	font-weight: 600;
+	letter-spacing: -0.02em;
+	font-size: 22px;
+	line-height: 1.15;
 	color: var(--pp-heading);
 }
 
@@ -108,16 +152,20 @@
 
 .pp-segmented {
 	display: flex;
-	padding: 3px;
-	background: var(--background-modifier-hover);
-	border-radius: 12px;
+	gap: 2px;
+	padding: 2px;
+	background: var(--pp-sunken);
+	border-radius: var(--pp-radius-m);
 }
 
 .pp-view .pp-segmented button {
-	min-height: 34px;
-	padding: 0 14px;
+	height: 24px;
+	min-height: 24px;
+	padding: 0 10px;
 	border: 0;
-	border-radius: 9px;
+	border-radius: var(--pp-radius-s);
+	font-size: var(--pp-fs-s);
+	font-weight: 400;
 	background: transparent;
 	box-shadow: none;
 	color: var(--text-muted);
@@ -132,7 +180,12 @@
 .pp-view .pp-segmented button.is-active {
 	background: var(--background-primary);
 	color: var(--text-normal);
-	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+	font-weight: 500;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+.theme-dark .pp-view .pp-segmented button.is-active {
+	background: var(--background-modifier-border);
 }
 
 .pp-field,
@@ -148,10 +201,57 @@
 	color: var(--text-normal);
 }
 
-.pp-btn {
-	min-height: 36px;
-	padding: 0 16px;
-	border-radius: var(--pp-radius-m);
+/* Buttons: one primary per area, an outlined secondary, and plain icon buttons.
+   Written as `.pp-view button.x` to outrank Obsidian's default button background and shadow. */
+.pp-view button.pp-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	height: var(--pp-control-h);
+	min-height: var(--pp-control-h);
+	padding: 0 10px;
+	border: 1px solid var(--pp-hairline);
+	border-radius: var(--pp-radius-s);
+	background: transparent;
+	box-shadow: none;
+	color: var(--text-normal);
+	font-size: var(--pp-fs-s);
+	font-weight: 500;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: background-color 0.15s, border-color 0.15s;
+}
+
+.pp-view button.pp-btn:hover {
+	background: var(--background-modifier-hover);
+}
+
+.pp-view button.pp-btn:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+
+.pp-view button.pp-icon-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: var(--pp-control-h);
+	height: var(--pp-control-h);
+	min-height: 0;
+	padding: 0;
+	border: 0;
+	border-radius: var(--pp-radius-s);
+	background: transparent;
+	box-shadow: none;
+	color: var(--text-muted);
+	cursor: pointer;
+	transition: background-color 0.15s;
+}
+
+.pp-view button.pp-icon-btn:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
 }
 
 .pp-view button.pp-btn-inverse {
@@ -178,15 +278,13 @@
 	box-shadow: none;
 	color: var(--text-normal);
 	font: inherit;
-	text-decoration: underline;
-	text-decoration-color: var(--background-modifier-border);
-	text-underline-offset: 3px;
+	text-decoration: none;
 	cursor: pointer;
 }
 
 .pp-view button.pp-link:hover,
 .pp-link:hover {
-	color: var(--pp-primary);
+	color: var(--pp-accent-line);
 	background: none;
 	box-shadow: none;
 }
@@ -194,9 +292,8 @@
 /* ---------- cards ---------- */
 .pp-card {
 	background: var(--background-primary);
-	border: 1px solid var(--background-modifier-border);
 	border-radius: var(--pp-radius-l);
-	box-shadow: 0 1px 2px rgba(17, 29, 78, 0.05), 0 6px 20px rgba(17, 29, 78, 0.05);
+	box-shadow: var(--pp-shadow-card);
 }
 
 .pp-empty {
@@ -801,9 +898,9 @@
 	align-items: center;
 	gap: 10px;
 	margin: 0;
-	font-family: var(--pp-serif);
-	font-weight: 400;
-	font-size: 24px;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+	font-size: var(--pp-fs-l);
 	line-height: 1.25;
 	color: var(--pp-heading);
 	overflow-wrap: anywhere;
@@ -1194,8 +1291,9 @@
 }
 
 .pp-progress-num {
-	font-family: var(--pp-serif);
-	font-size: 56px;
+	font-weight: 600;
+	letter-spacing: -0.02em;
+	font-size: 40px;
 	line-height: 1;
 	color: var(--pp-heading);
 }
@@ -1272,10 +1370,11 @@
 }
 
 .pp-view button.pp-btn-primary {
+	padding: 0 12px;
+	border-color: transparent;
 	background: var(--pp-primary);
 	color: var(--pp-on-primary);
-	border: 0;
-	font-weight: 600;
+	font-weight: 500;
 }
 
 .pp-view button.pp-btn-primary:hover {
@@ -1284,10 +1383,10 @@
 }
 
 .pp-view button.pp-btn-danger {
-	background: var(--pp-blocked-text);
+	border-color: transparent;
+	background: var(--pp-red);
 	color: #ffffff;
-	border: 0;
-	font-weight: 600;
+	font-weight: 500;
 }
 
 .theme-dark .pp-view button.pp-btn-danger {
@@ -1295,7 +1394,7 @@
 }
 
 .pp-view button.pp-btn-danger-text {
-	color: var(--pp-blocked-text);
+	color: var(--pp-red);
 }
 
 .pp-entry-actions {
@@ -1315,6 +1414,56 @@
 	.pp-entry-actions {
 		opacity: 1;
 	}
+}
+
+/* ---------- form controls ---------- */
+.pp-view select {
+	height: var(--pp-control-h);
+	padding: 0 28px 0 10px;
+	border: 1px solid var(--pp-hairline);
+	border-radius: var(--pp-radius-s);
+	background-color: transparent;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+	background-repeat: no-repeat;
+	background-position: right 8px center;
+	background-size: 14px;
+	box-shadow: none;
+	color: var(--text-normal);
+	font-size: var(--pp-fs-s);
+	-webkit-appearance: none;
+	appearance: none;
+	cursor: pointer;
+}
+
+.pp-view select:hover {
+	background-color: var(--background-modifier-hover);
+}
+
+.pp-view input[type='checkbox'] {
+	flex: none;
+	width: 15px;
+	height: 15px;
+	margin: 0;
+	border: 1.5px solid var(--text-faint);
+	border-radius: 4px;
+	background: transparent;
+	-webkit-appearance: none;
+	appearance: none;
+	cursor: pointer;
+	transition: background-color 0.15s, border-color 0.15s;
+}
+
+.pp-view input[type='checkbox']:checked {
+	border-color: var(--pp-primary);
+	background: var(--pp-primary) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 11px no-repeat;
+}
+
+.theme-dark .pp-view input[type='checkbox']:checked {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230d1530' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+}
+
+.pp-view input[type='checkbox']::after {
+	display: none;
 }
 
 /* ---------- forms ---------- */
@@ -1413,8 +1562,9 @@
 
 .pp-modal-title {
 	margin: 0 0 18px;
-	font-family: var(--pp-serif);
-	font-size: 1.4em;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+	font-size: 18px;
 	color: var(--pp-heading);
 }
 
@@ -1945,8 +2095,9 @@
 
 .pp-ov-num {
 	flex: none;
-	font-family: var(--pp-serif);
-	font-size: 38px;
+	font-weight: 600;
+	letter-spacing: -0.02em;
+	font-size: 32px;
 	line-height: 1;
 	color: var(--pp-heading);
 }
@@ -2313,10 +2464,9 @@
 }
 
 .pp-view button.pp-ov-more {
-	min-width: 44px;
-	padding: 0 12px;
-	font-size: 18px;
-	line-height: 1;
+	width: 36px;
+	min-width: 36px;
+	padding: 0;
 }
 
 .pp-ov-pop {
@@ -2328,10 +2478,9 @@
 	flex-direction: column;
 	min-width: 180px;
 	padding: 6px;
-	border: 1px solid var(--background-modifier-border);
 	border-radius: var(--pp-radius-m);
 	background: var(--background-primary);
-	box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
+	box-shadow: var(--pp-shadow-pop);
 }
 
 .pp-view .pp-ov-pop button {

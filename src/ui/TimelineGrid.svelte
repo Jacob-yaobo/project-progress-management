@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from './Icon.svelte';
 	import { shortDate, toDay } from './timeline/dates';
 	import type { Period } from './timeline/period';
 	import { makeScale, timelineRange, type Zoom } from './timeline/scale';
@@ -239,7 +240,7 @@
 							onpointermove={moveDrag}
 							onpointerup={() => endDrag(true)}
 							onpointercancel={() => endDrag(false)}
-							onkeydown={(e) => keyMove(e, row)}>⋮⋮</button
+							onkeydown={(e) => keyMove(e, row)}><Icon name="grip-vertical" size={14} /></button
 						>
 						{#if task.status === '已完成'}
 							<span class="pp-prio is-done" role="img" aria-label={statusLabel('已完成')} title={statusLabel('已完成')}>✓</span>
@@ -268,7 +269,7 @@
 							onclick={(e) => {
 								e.stopPropagation();
 								onToggle(task.path, e.altKey);
-							}}>{collapsed.has(task.path) ? '▸' : '▾'}</button
+							}}><Icon name={collapsed.has(task.path) ? 'chevron-right' : 'chevron-down'} size={14} /></button
 						>
 					{:else if row.depth > 0}
 						<span class="pp-branch-mark">↳</span>

@@ -147,7 +147,7 @@ describe('new task', () => {
 	it('requires a title, then creates the task', async () => {
 		const actions = fakeActions();
 		const { target, destroy } = await renderApp(actions);
-		button(target, '＋ 新建任务').click();
+		button(target, '新建任务').click();
 		flushSync();
 		const form = target.querySelector<HTMLFormElement>('.pp-modal form');
 		expect(form).not.toBeNull();
@@ -177,7 +177,7 @@ describe('new task', () => {
 	it('rejects a due date before the start', async () => {
 		const actions = fakeActions();
 		const { target, destroy } = await renderApp(actions);
-		button(target, '＋ 新建任务').click();
+		button(target, '新建任务').click();
 		flushSync();
 		const form = target.querySelector<HTMLFormElement>('.pp-modal form')!;
 		type(field(form, '任务名称'), 'x');
@@ -192,7 +192,7 @@ describe('new task', () => {
 		const actions = fakeActions();
 		actions.createTask.mockRejectedValueOnce(new Error('disk full'));
 		const { target, destroy } = await renderApp(actions);
-		button(target, '＋ 新建任务').click();
+		button(target, '新建任务').click();
 		flushSync();
 		const form = target.querySelector<HTMLFormElement>('.pp-modal form')!;
 		type(field(form, '任务名称'), 'x');
@@ -214,7 +214,7 @@ describe('task detail', () => {
 	it('adds a branch that inherits the project', async () => {
 		const actions = fakeActions();
 		const { target, destroy } = await openParent(actions);
-		menuItem(target, '＋ 添加分支');
+		menuItem(target, '添加分支');
 		expect(target.querySelector('.pp-modal-title')?.textContent).toBe('添加分支');
 		const form = target.querySelector<HTMLFormElement>('.pp-modal form')!;
 		expect(field(form, '作为哪个任务的分支').value).toBe('T/父.md');
@@ -343,7 +343,7 @@ describe('detail beside the timeline (0.9.0)', () => {
 		expect(target.querySelector('.pp-detail.is-side .pp-detail-title')?.textContent).toBe('父');
 		expect(target.querySelector('.pp-grid')).not.toBeNull();
 		expect(target.querySelector('.pp-row.is-selected')?.getAttribute('data-row')).toBe('T/父.md');
-		button(target, '✕').click();
+		target.querySelector<HTMLButtonElement>('.pp-icon-btn')!.click();
 		flushSync();
 		expect(target.querySelector('.pp-detail')).toBeNull();
 		destroy();
@@ -497,7 +497,7 @@ describe('P5: priority, order, finish date, periods', () => {
 	it('a finish date in the task form marks the task done', async () => {
 		const actions = fakeActions();
 		const { target, destroy } = await renderApp(actions);
-		button(target, '＋ 新建任务').click();
+		button(target, '新建任务').click();
 		flushSync();
 		const form = target.querySelector<HTMLFormElement>('.pp-modal form')!;
 		type(field(form, '任务名称'), '已经做完的');

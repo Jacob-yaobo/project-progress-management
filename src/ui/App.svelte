@@ -30,6 +30,7 @@
 		TASK_FILTER,
 		topLevelTasks,
 	} from './timeline/tree';
+	import Icon from './Icon.svelte';
 	import StatCards from './StatCards.svelte';
 	import TimelineGrid from './TimelineGrid.svelte';
 	import SelectedPanel from './SelectedPanel.svelte';
@@ -367,9 +368,7 @@
 			title={expandedSome ? t('collapseAllTitle') : t('expandAllTitle')}
 			onclick={() => (expandedSome ? collapseAll() : expandAll())}
 		>
-			<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-				><rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="M8 12h8"></path>{#if !expandedSome}<path d="M12 8v8"></path>{/if}</svg
-			>
+			<Icon name={expandedSome ? 'chevrons-down-up' : 'chevrons-up-down'} size={15} />
 			<span class="pp-collapse-all-label">{expandedSome ? t('collapseAll') : t('expandAll')}</span>
 		</button>
 		<div class="pp-segmented pp-lang" role="group" aria-label={t('language')} title={t('language')}>
@@ -377,7 +376,7 @@
 				<button class:is-active={lang === value} aria-pressed={lang === value} onclick={() => chooseLanguage(value as Lang)}>{label}</button>
 			{/each}
 		</div>
-		<button class="pp-btn pp-btn-primary" onclick={() => (dialog = { kind: 'new' })}>{t('newTask')}</button>
+		<button class="pp-btn pp-btn-primary" onclick={() => (dialog = { kind: 'new' })}><Icon name="plus" size={15} />{t('newTask')}</button>
 	</div>
 
 	{#if loaded && records.length === 0}

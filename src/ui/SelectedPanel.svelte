@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from './Icon.svelte';
 	import type { TaskRecord } from '../data/types';
 	import { t } from '../i18n';
 	import {
@@ -109,7 +110,7 @@
 						class="pp-period-step"
 						aria-label={isWeek ? t('prevWeek') : t('prevDay')}
 						title={isWeek ? t('prevWeek') : t('prevDay')}
-						onclick={() => onOffset(offset - 1)}>‹</button
+						onclick={() => onOffset(offset - 1)}><Icon name="chevron-left" size={16} /></button
 					>
 					<span class="pp-period-label">{periodLabel(period)}</span>
 					<button
@@ -117,7 +118,7 @@
 						aria-label={isWeek ? t('nextWeek') : t('nextDay')}
 						title={isWeek ? t('nextWeek') : t('nextDay')}
 						disabled={offset >= 0}
-						onclick={() => onOffset(offset + 1)}>›</button
+						onclick={() => onOffset(offset + 1)}><Icon name="chevron-right" size={16} /></button
 					>
 					<button class="pp-period-home" disabled={offset === 0} onclick={() => onOffset(0)}>{isWeek ? t('thisWeek') : t('today')}</button>
 				</div>
