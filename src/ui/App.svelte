@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { isOpenTodo, type ProgressEntry } from '../data/progressLog';
+	import type { ProgressEntry } from '../data/progressLog';
 	import { taskColors } from './timeline/colors';
 	import type { Priority, TaskRecord } from '../data/types';
 	import type { TaskActions, TaskFormValues } from './actions';
@@ -8,7 +8,6 @@
 	import Modal from './forms/Modal.svelte';
 	import ProgressForm from './forms/ProgressForm.svelte';
 	import TaskForm from './forms/TaskForm.svelte';
-	import { toDay } from './timeline/dates';
 	import { getLang, onLanguageChange, statusLabel, t, type Lang } from '../i18n';
 	import type { Zoom } from './timeline/scale';
 	import { taskSpans } from './timeline/scale';
@@ -31,12 +30,13 @@
 		topLevelTasks,
 	} from './timeline/tree';
 	import Icon from './Icon.svelte';
-	import StatCards from './StatCards.svelte';
 	import TimelineGrid from './TimelineGrid.svelte';
 	import SelectedPanel from './SelectedPanel.svelte';
 	import ProjectPanel from './ProjectPanel.svelte';
 	import { projectOverview } from './timeline/overview';
 	import { projectMarkdown } from './timeline/projectExport';
+	import { clampSide, DEFAULT_DISPLAY, SIDE_MAX, SIDE_MIN, type DisplayPrefs, type ViewState } from './viewState';
+	import type { FilterSwitch } from './timeline/tree';
 
 	interface Props {
 		load: () => Promise<TaskRecord[]>;
@@ -48,12 +48,97 @@
 		/** Paths collapsed last time, and where to keep them. */
 		initialCollapsed?: string[];
 		saveCollapsed?: (paths: string[]) => void;
-		/** Called when the 中 / EN switch on the toolbar is used. */
-		chooseLanguage?: (lang: Lang) => void;
+		/** Look of the view from the plugin settings. */
+		display?: DisplayPrefs;
+		/** Filters, panel width and drawer as left last time on this device, and where to keep them. */
+		initialView?: ViewState;
+		saveView?: (state: ViewState) => void;
 		/** Renders a progress entry's details as Markdown; returns a clean-up function. */
 		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
 	}
-	let { load, subscribe, openNote, today, actions, initialCollapsed = [], saveCollapsed = () => {}, chooseLanguage = () => {}, renderMarkdown }: Props = $props();
+	let { load, subscribe, openNote, today, actions, initialCollapsed = [], saveCollapsed = () => {}, display: initialDisplay = DEFAULT_DISPLAY, initialView = { filters: {} }, saveView = () => {}, renderMarkdown }: Props = $props();
+
+	/** Width of the view; 0 until measured (and in tests), which counts as wide. */
+	let width = $state(0);
+
+	// svelte-ignore state_referenced_locally
+	let display = $state<DisplayPrefs>(initialDisplay);
+	/** Shows changed plugin settings without reopening the view. */
+	export function setDisplay(next: DisplayPrefs) {
+		display = next;
+		sideWidth = undefined;
+		storeView();
+	}
+
+	// svelte-ignore state_referenced_locally
+	let filters = $state<Partial<Record<FilterSwitch, boolean>>>({ ...initialView.filters });
+	// svelte-ignore state_referenced_locally
+	let sideWidth = $state<number | undefined>(initialView.sideWidth);
+	// svelte-ignore state_referenced_locally
+	let feedCollapsed = $state(initialView.feedCollapsed ?? false);
+	function storeView() {
+		saveView({ filters: { ...filters }, sideWidth, feedCollapsed });
+	}
+	function setFilter(key: FilterSwitch, on: boolean) {
+		filters = { ...filters, [key]: on };
+		storeView();
+	}
+	function resetFilters() {
+		filters = {};
+		storeView();
+	}
+	const FILTER_CHIP: Record<FilterSwitch, () => string> = {
+		hideDone: () => t('hideDone'),
+		hideCancelled: () => t('hideCancelled'),
+		onlyAttention: () => t('onlyAttentionChip'),
+		onlyHigh: () => t('onlyHighChip'),
+	};
+	const activeFilters = $derived((Object.keys(FILTER_CHIP) as FilterSwitch[]).filter((k) => filters[k]));
+	function toggleFeed() {
+		feedCollapsed = !feedCollapsed;
+		storeView();
+	}
+
+	let filterOpen = $state(false);
+	/** A click anywhere else closes the filter popover. */
+	function onWindowClick(e: MouseEvent) {
+		const target = e.target as Element | null;
+		if (filterOpen && !target?.closest?.('.pp-filter')) filterOpen = false;
+	}
+
+	// The divider between the timeline and the project panel can be dragged.
+	const shownSide = $derived(clampSide(sideWidth ?? display.sideWidth, width || Infinity));
+	let resizing = $state<{ x: number; start: number } | undefined>(undefined);
+	function startResize(e: PointerEvent) {
+		if (e.button !== 0) return;
+		e.preventDefault();
+		(e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+		resizing = { x: e.clientX, start: shownSide };
+	}
+	function moveResize(e: PointerEvent) {
+		if (!resizing) return;
+		sideWidth = clampSide(resizing.start + resizing.x - e.clientX, width || Infinity);
+	}
+	function endResize() {
+		if (!resizing) return;
+		resizing = undefined;
+		storeView();
+	}
+	function resetSide() {
+		sideWidth = undefined;
+		storeView();
+	}
+	function keyResize(e: KeyboardEvent) {
+		const step = e.shiftKey ? 40 : 10;
+		if (e.key === 'ArrowLeft') sideWidth = clampSide(shownSide + step, width || Infinity);
+		else if (e.key === 'ArrowRight') sideWidth = clampSide(shownSide - step, width || Infinity);
+		else if (e.key === 'Home') sideWidth = clampSide(SIDE_MAX, width || Infinity);
+		else if (e.key === 'End') sideWidth = SIDE_MIN;
+		else if (e.key === 'Enter') sideWidth = undefined;
+		else return;
+		e.preventDefault();
+		storeView();
+	}
 
 	// Interface text is read through t() at render time; redraw everything
 	// below when the language changes (from the toolbar or the settings).
@@ -69,8 +154,6 @@
 		| { kind: 'deleteEntry'; path: string; index: number };
 	let dialog = $state<Dialog | undefined>(undefined);
 
-	/** Width of the view; 0 until measured (and in tests), which counts as wide. */
-	let width = $state(0);
 	const compact = $derived(width > 0 && width < 600);
 	/** Below this width the detail slides up from the bottom instead of sitting beside the timeline. */
 	const sheet = $derived(width > 0 && width < 900);
@@ -117,7 +200,6 @@
 	let todayDate = $state('');
 	let zoom = $state<Zoom>('day');
 	let project = $state(ALL_PROJECTS);
-	let hideFinished = $state(false);
 	// svelte-ignore state_referenced_locally
 	let collapsed = $state(new Set<string>(initialCollapsed));
 	let selectedPath = $state<string | undefined>(undefined);
@@ -138,7 +220,7 @@
 
 	const byPath = $derived(new Map(records.map((r) => [r.task.path, r])));
 	const projects = $derived(projectsOf(records));
-	const rows = $derived(buildRows(records, { project, hideFinished }, collapsed));
+	const rows = $derived(buildRows(records, { project, ...filters, today: todayDate }, collapsed));
 	const spans = $derived(taskSpans(records, todayDate));
 	const roots = $derived(topLevelTasks(records));
 	const detail = $derived(detailPath ? byPath.get(detailPath) : undefined);
@@ -158,16 +240,6 @@
 		}
 		return list;
 	}
-
-	const stats = $derived.by(() => {
-		const since = toDay(todayDate) - 7;
-		return {
-			active: records.filter((r) => r.task.status === '进行中').length,
-			blocked: records.filter((r) => r.task.status === '受阻').length,
-			done: records.filter((r) => r.task.status === '已完成').length,
-			recent: records.reduce((n, r) => n + r.log.filter((e) => !isOpenTodo(e) && toDay(e.date) > since).length, 0),
-		};
-	});
 
 	// Recent updates, or one day or week of them; the timeline marks the same days.
 	let periodMode = $state<PeriodMode>('recent');
@@ -323,61 +395,107 @@
 	}
 </script>
 
+<svelte:window onclick={onWindowClick} />
+
 <div class="pp-app" class:is-compact={compact} class:is-short={short} bind:clientWidth={width}>
 	{#key lang}
-	<header class="pp-head">
-		<div>
+	<header class="pp-topbar">
+		<div class="pp-brand">
+			<span class="pp-logo"><Icon name="layers" size={15} /></span>
 			<h1 class="pp-title">{t('title')}</h1>
-			<p class="pp-sub">{t('todayCount', { date: todayDate, n: records.length })}</p>
 		</div>
-		<StatCards {stats} />
-	</header>
-
-	<div class="pp-toolbar">
+		<select class="pp-project-pick" aria-label={t('project')} bind:value={project} onchange={onFilterChange}>
+			<option value={ALL_PROJECTS}>{t('allProjects')}</option>
+			{#if roots.length}
+				<optgroup label={t('topLevelTasks')}>
+					{#each roots as r (r.task.path)}
+						<option value={TASK_FILTER + r.task.path}>{r.task.title}</option>
+					{/each}
+				</optgroup>
+			{/if}
+			{#if projects.length}
+				<optgroup label={t('projectTags')}>
+					{#each projects as p (p)}
+						<option value={TAG_FILTER + p}>{p}</option>
+					{/each}
+				</optgroup>
+			{/if}
+		</select>
 		<div class="pp-segmented" role="group" aria-label={t('zoom')}>
 			{#each [['day', t('zoomDay')], ['week', t('zoomWeek')], ['month', t('zoomMonth')]] as [value, label] (value)}
 				<button class:is-active={zoom === value} onclick={() => setZoom(value as Zoom)}>{label}</button>
 			{/each}
 		</div>
-		<label class="pp-field">
-			{t('project')}
-			<select bind:value={project} onchange={onFilterChange}>
-				<option value={ALL_PROJECTS}>{t('all')}</option>
-				{#if roots.length}
-					<optgroup label={t('topLevelTasks')}>
-						{#each roots as r (r.task.path)}
-							<option value={TASK_FILTER + r.task.path}>{r.task.title}</option>
-						{/each}
-					</optgroup>
-				{/if}
-				{#if projects.length}
-					<optgroup label={t('projectTags')}>
-						{#each projects as p (p)}
-							<option value={TAG_FILTER + p}>{p}</option>
-						{/each}
-					</optgroup>
-				{/if}
-			</select>
-		</label>
-		<label class="pp-check"><input type="checkbox" bind:checked={hideFinished} />{t('hideFinished')}</label>
+		<div class="pp-filter">
+			<button
+				class="pp-btn pp-filter-btn"
+				class:is-on={activeFilters.length > 0}
+				aria-expanded={filterOpen}
+				aria-haspopup="dialog"
+				onclick={() => (filterOpen = !filterOpen)}
+			>
+				<Icon name="list-filter" size={15} />
+				<span class="pp-btn-label">{t('filter')}</span>
+				{#if activeFilters.length}<span class="pp-count">{activeFilters.length}</span>{/if}
+			</button>
+			{#if filterOpen}
+				<div class="pp-pop pp-filter-pop" role="dialog" aria-label={t('filter')}>
+					<div class="pp-pop-head">
+						<span>{activeFilters.length ? t('filtersOn', { n: activeFilters.length }) : t('filtersNone')}</span>
+						{#if activeFilters.length}
+							<button class="pp-btn-quiet" onclick={resetFilters}>{t('filterReset')}</button>
+						{/if}
+					</div>
+					<div class="pp-pop-group">{t('filterHide')}</div>
+					{#each [['hideDone', t('hideDone'), ''], ['hideCancelled', t('hideCancelled'), t('hideCancelledDesc')]] as [key, label, desc] (key)}
+						<label class="pp-switch-row">
+							<span class="pp-switch-text"><span>{label}</span>{#if desc}<small>{desc}</small>{/if}</span>
+							<input
+								type="checkbox"
+								class="pp-switch"
+								checked={!!filters[key as FilterSwitch]}
+								onchange={(e) => setFilter(key as FilterSwitch, e.currentTarget.checked)}
+							/>
+						</label>
+					{/each}
+					<div class="pp-pop-group">{t('filterOnly')}</div>
+					{#each [['onlyAttention', t('onlyAttention')], ['onlyHigh', t('onlyHigh')]] as [key, label] (key)}
+						<label class="pp-switch-row">
+							<span class="pp-switch-text"><span>{label}</span></span>
+							<input
+								type="checkbox"
+								class="pp-switch"
+								checked={!!filters[key as FilterSwitch]}
+								onchange={(e) => setFilter(key as FilterSwitch, e.currentTarget.checked)}
+							/>
+						</label>
+					{/each}
+				</div>
+			{/if}
+		</div>
 		<button class="pp-btn" onclick={() => jumpToken++}>{t('jumpToday')}</button>
 		<span class="pp-spacer"></span>
 		<button
-			class="pp-btn pp-collapse-all"
-			aria-label={expandedSome ? t('collapseAllTitle') : t('expandAllTitle')}
+			class="pp-btn pp-icon-btn pp-collapse-all"
 			title={expandedSome ? t('collapseAllTitle') : t('expandAllTitle')}
 			onclick={() => (expandedSome ? collapseAll() : expandAll())}
 		>
 			<Icon name={expandedSome ? 'chevrons-down-up' : 'chevrons-up-down'} size={15} />
-			<span class="pp-collapse-all-label">{expandedSome ? t('collapseAll') : t('expandAll')}</span>
+			<span class="pp-visually-hidden">{expandedSome ? t('collapseAll') : t('expandAll')}</span>
 		</button>
-		<div class="pp-segmented pp-lang" role="group" aria-label={t('language')} title={t('language')}>
-			{#each [['zh', '中'], ['en', 'EN']] as [value, label] (value)}
-				<button class:is-active={lang === value} aria-pressed={lang === value} onclick={() => chooseLanguage(value as Lang)}>{label}</button>
+		<button class="pp-btn pp-btn-primary" onclick={() => (dialog = { kind: 'new' })}><Icon name="plus" size={15} /><span class="pp-btn-label">{t('newTask')}</span></button>
+	</header>
+
+	{#if activeFilters.length}
+		<div class="pp-chips">
+			{#each activeFilters as key (key)}
+				<span class="pp-chip">
+					{FILTER_CHIP[key]()}
+					<button class="pp-chip-x" aria-label={t('removeFilter')} title={t('removeFilter')} onclick={() => setFilter(key, false)}><Icon name="x" size={12} /></button>
+				</span>
 			{/each}
 		</div>
-		<button class="pp-btn pp-btn-primary" onclick={() => (dialog = { kind: 'new' })}><Icon name="plus" size={15} />{t('newTask')}</button>
-	</div>
+	{/if}
 
 	{#if loaded && records.length === 0}
 		<div class="pp-card pp-empty">
@@ -385,7 +503,7 @@
 			<p>{t('emptyBefore')} <code>type: task</code>{t('emptyAfter')}</p>
 		</div>
 	{:else}
-		<div class="pp-main" class:has-side={overview && !sheet}>
+		<div class="pp-main" class:has-side={overview && !sheet} class:is-resizing={!!resizing} style:--pp-side-width="{shownSide}px">
 		<div class="pp-main-col">
 		<TimelineGrid
 			{rows}
@@ -417,8 +535,30 @@
 			parentTitle={(r) => (r.task.parent ? byPath.get(r.task.parent)?.task.title : undefined)}
 			onOpen={(path) => openDetail(path)}
 			{colors}
+			collapsed={feedCollapsed}
+			onCollapse={toggleFeed}
 		/>
 		</div>
+		{#if overview && !sheet}
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+			<div
+				class="pp-splitter"
+				role="separator"
+				aria-orientation="vertical"
+				aria-label={t('resizePanel')}
+				aria-valuemin={SIDE_MIN}
+				aria-valuemax={SIDE_MAX}
+				aria-valuenow={shownSide}
+				tabindex="0"
+				title={t('panelWidth', { n: shownSide, d: display.sideWidth })}
+				onpointerdown={startResize}
+				onpointermove={moveResize}
+				onpointerup={endResize}
+				onpointercancel={endResize}
+				ondblclick={resetSide}
+				onkeydown={keyResize}
+			><span class="pp-splitter-grip"></span></div>
+		{/if}
 		{#if overview}
 			<ProjectPanel
 				{overview}

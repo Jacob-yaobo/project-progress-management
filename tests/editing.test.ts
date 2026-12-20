@@ -343,7 +343,7 @@ describe('detail beside the timeline (0.9.0)', () => {
 		expect(target.querySelector('.pp-detail.is-side .pp-detail-title')?.textContent).toBe('父');
 		expect(target.querySelector('.pp-grid')).not.toBeNull();
 		expect(target.querySelector('.pp-row.is-selected')?.getAttribute('data-row')).toBe('T/父.md');
-		target.querySelector<HTMLButtonElement>('.pp-icon-btn')!.click();
+		target.querySelector<HTMLButtonElement>('.pp-detail .pp-icon-btn')!.click();
 		flushSync();
 		expect(target.querySelector('.pp-detail')).toBeNull();
 		destroy();

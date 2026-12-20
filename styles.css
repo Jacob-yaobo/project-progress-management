@@ -80,76 +80,256 @@
 .pp-app {
 	max-width: 1440px;
 	margin: 0 auto;
-	padding: 28px 32px 40px;
+	padding: 0 24px 32px;
 	display: flex;
 	flex-direction: column;
 	gap: 18px;
 	color: var(--text-normal);
 }
 
-/* ---------- header ---------- */
-.pp-head {
+/* ---------- top bar ---------- */
+.pp-topbar {
+	position: sticky;
+	top: 0;
+	z-index: 6;
 	display: flex;
-	flex-wrap: wrap;
-	justify-content: space-between;
-	align-items: flex-end;
-	gap: 16px 32px;
+	align-items: center;
+	gap: 8px;
+	margin: 0 -24px;
+	padding: 10px 24px;
+	background: var(--background-primary);
+	border-bottom: 1px solid var(--pp-hairline);
+}
+
+.pp-brand {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-right: 6px;
+	min-width: 0;
+}
+
+.pp-logo {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 26px;
+	height: 26px;
+	flex: none;
+	border-radius: var(--pp-radius-s);
+	background: var(--pp-primary);
+	color: #fff;
 }
 
 .pp-title {
 	margin: 0;
+	font-size: 15px;
 	font-weight: 600;
 	letter-spacing: -0.01em;
-	font-size: 24px;
 	line-height: 1.2;
+	white-space: nowrap;
 	color: var(--pp-heading);
 }
 
-.pp-sub {
-	margin: 8px 0 0;
-	font-size: var(--font-ui-small);
-	color: var(--text-muted);
+.pp-view select.pp-project-pick {
+	max-width: 200px;
+	height: var(--pp-control-h);
+	border-radius: 999px;
+	background-color: var(--pp-sunken);
+	border-color: transparent;
+	font-weight: 500;
 }
 
-.pp-stats {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 10px;
+/* Filter button and its popover */
+.pp-filter {
+	position: relative;
 }
 
-.pp-stat {
-	min-width: 96px;
-	padding: 10px 16px;
-	background: var(--background-primary);
-	border-radius: var(--pp-radius-l);
-	box-shadow: var(--pp-shadow-card);
+.pp-view button.pp-filter-btn.is-on {
+	border-color: var(--pp-accent-line);
+	background: var(--pp-accent-soft);
+	color: var(--pp-primary);
 }
 
-.pp-stat-num {
+.pp-count {
+	min-width: 16px;
+	height: 16px;
+	padding: 0 4px;
+	box-sizing: border-box;
+	border-radius: 999px;
+	background: var(--pp-primary);
+	color: #fff;
+	font-size: 10.5px;
 	font-weight: 600;
-	letter-spacing: -0.02em;
-	font-size: 22px;
-	line-height: 1.15;
-	color: var(--pp-heading);
+	line-height: 16px;
+	text-align: center;
 }
 
-.pp-stat-num.is-blocked {
-	color: var(--pp-blocked-text);
+.pp-pop {
+	position: absolute;
+	top: calc(100% + 6px);
+	left: 0;
+	z-index: 20;
+	width: 270px;
+	padding: 6px;
+	box-sizing: border-box;
+	background: var(--background-primary);
+	border: 1px solid var(--pp-hairline);
+	border-radius: var(--pp-radius-m);
+	box-shadow: var(--pp-shadow-pop);
 }
 
-.pp-stat-label {
-	font-size: var(--font-ui-smaller);
+.pp-pop-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	min-height: 28px;
+	padding: 0 8px;
+	font-size: var(--pp-fs-s);
 	color: var(--text-muted);
 }
 
-/* ---------- toolbar ---------- */
-.pp-toolbar {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 10px;
+.pp-pop-group {
+	padding: 10px 8px 4px;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--text-faint);
 }
 
+.pp-switch-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 7px 8px;
+	border-radius: var(--pp-radius-s);
+	font-size: var(--pp-fs-m);
+	cursor: pointer;
+}
+
+.pp-switch-row:hover {
+	background: var(--background-modifier-hover);
+}
+
+.pp-switch-text {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+}
+
+.pp-switch-text small {
+	font-size: 11.5px;
+	color: var(--text-muted);
+}
+
+/* A checkbox drawn as an on/off switch. */
+.pp-view input[type='checkbox'].pp-switch {
+	appearance: none;
+	-webkit-appearance: none;
+	position: relative;
+	flex: none;
+	width: 30px;
+	height: 18px;
+	margin: 0;
+	border: 0;
+	border-radius: 999px;
+	background: var(--background-modifier-border);
+	background-image: none;
+	cursor: pointer;
+	transition: background-color 0.15s;
+}
+
+.pp-view input[type='checkbox'].pp-switch::after {
+	content: '';
+	position: absolute;
+	top: 2px;
+	left: 2px;
+	width: 14px;
+	height: 14px;
+	border-radius: 50%;
+	background: #fff;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+	transition: transform 0.15s;
+}
+
+.pp-view input[type='checkbox'].pp-switch:checked {
+	background: var(--pp-primary);
+	background-image: none;
+}
+
+.pp-view input[type='checkbox'].pp-switch:checked::after {
+	transform: translateX(12px);
+}
+
+.pp-view button.pp-btn-quiet {
+	height: 24px;
+	min-height: 24px;
+	padding: 0 8px;
+	border: 0;
+	background: transparent;
+	box-shadow: none;
+	color: var(--pp-primary);
+	font-size: var(--pp-fs-s);
+	cursor: pointer;
+}
+
+.pp-view button.pp-btn-quiet:hover {
+	background: var(--pp-accent-soft);
+}
+
+/* Filters that are on, each removable */
+.pp-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: -8px;
+}
+
+.pp-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	height: 24px;
+	padding: 0 4px 0 10px;
+	border-radius: 999px;
+	background: var(--pp-accent-soft);
+	color: var(--pp-primary);
+	font-size: var(--pp-fs-s);
+	font-weight: 500;
+}
+
+.pp-view button.pp-chip-x {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 18px;
+	height: 18px;
+	min-height: 18px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	box-shadow: none;
+	color: inherit;
+	cursor: pointer;
+}
+
+.pp-view button.pp-chip-x:hover {
+	background: var(--pp-accent-line);
+}
+
+.pp-visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+}
+
+/* ---------- segmented switches ---------- */
 .pp-segmented {
 	display: flex;
 	gap: 2px;
@@ -170,11 +350,6 @@
 	box-shadow: none;
 	color: var(--text-muted);
 	cursor: pointer;
-}
-
-.pp-view .pp-lang button {
-	min-width: 44px;
-	padding: 0 10px;
 }
 
 .pp-view .pp-segmented button.is-active {
@@ -402,37 +577,6 @@
 	font-size: var(--font-ui-smaller);
 	font-weight: 500;
 	color: var(--text-muted);
-}
-
-/* Collapse-all / expand-all switch, beside 中 / EN; same tint as the segmented switches. */
-.pp-view button.pp-collapse-all {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	padding: 0 14px;
-	border: 0;
-	border-radius: 12px;
-	background: var(--background-modifier-hover);
-	box-shadow: none;
-	color: var(--text-normal);
-	font-size: var(--font-ui-small);
-	font-weight: 500;
-}
-
-.pp-view button.pp-collapse-all:hover {
-	background: var(--background-modifier-active-hover, var(--background-modifier-hover));
-}
-
-/* Phones: icon only. */
-.is-compact .pp-toolbar > .pp-collapse-all {
-	order: 0;
-	min-width: 44px;
-	padding: 0;
-	justify-content: center;
-}
-
-.is-compact .pp-collapse-all-label {
-	display: none;
 }
 
 .pp-view button.pp-toggle:hover {
@@ -805,7 +949,40 @@
 .pp-main.has-side {
 	flex-direction: row;
 	align-items: flex-start;
-	gap: 16px;
+	gap: 0;
+}
+
+/* Divider between the timeline and the project panel: drag, arrow keys, double-click to reset. */
+.pp-splitter {
+	position: sticky;
+	top: 60px;
+	align-self: stretch;
+	flex: 0 0 16px;
+	display: flex;
+	justify-content: center;
+	cursor: col-resize;
+	touch-action: none;
+	outline: none;
+}
+
+.pp-splitter-grip {
+	width: 2px;
+	height: 100%;
+	min-height: 120px;
+	border-radius: 2px;
+	background: transparent;
+	transition: background-color 0.15s;
+}
+
+.pp-splitter:hover .pp-splitter-grip,
+.pp-splitter:focus-visible .pp-splitter-grip,
+.is-resizing .pp-splitter-grip {
+	background: var(--pp-primary);
+}
+
+.pp-main.is-resizing {
+	cursor: col-resize;
+	user-select: none;
 }
 
 .pp-main-col {
@@ -829,10 +1006,10 @@
 
 /* Beside the timeline: stays in view while the timeline scrolls. */
 .pp-detail.is-side {
-	flex: 0 0 400px;
+	flex: 0 0 var(--pp-side-width, 380px);
 	position: sticky;
-	top: 12px;
-	max-height: calc(100vh - 140px);
+	top: 60px;
+	max-height: calc(100vh - 120px);
 	box-shadow: 0 12px 32px rgba(17, 29, 78, 0.1);
 }
 
@@ -842,14 +1019,14 @@
 	bottom: 0;
 	z-index: 5;
 	max-height: 55vh;
-	margin: 0 -32px -40px;
+	margin: 0 -24px -32px;
 	padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
 	border-radius: var(--pp-radius-l) var(--pp-radius-l) 0 0;
 	box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.14);
 }
 
 .is-compact .pp-detail.is-sheet {
-	margin: 0 -16px -24px;
+	margin: 0 -12px -32px;
 }
 
 .pp-sheet-handle {
@@ -1043,6 +1220,14 @@
 
 .pp-recent .pp-recent-head h3 {
 	margin: 0;
+}
+
+.pp-recent.is-collapsed .pp-recent-head {
+	margin-bottom: 0;
+}
+
+.pp-recent-head .pp-feed-toggle {
+	margin-left: -6px;
 }
 
 .pp-view .pp-period-modes button {
@@ -1579,77 +1764,46 @@
  * phone page of the design.
  */
 .pp-app.is-compact {
-	padding: 16px 12px 32px;
+	padding: 0 12px 32px;
 	gap: 14px;
 }
 
-.is-compact .pp-head {
-	flex-direction: column;
-	align-items: stretch;
-	gap: 14px;
+.is-compact .pp-topbar {
+	flex-wrap: wrap;
+	margin: 0 -12px;
+	padding: 8px 12px;
 }
 
-.is-compact .pp-title {
-	font-size: 28px;
+.is-compact .pp-brand {
+	flex: 1 1 auto;
 }
 
-.is-compact .pp-sub {
-	margin-top: 6px;
-}
-
-.is-compact .pp-stats {
-	display: grid;
-	grid-template-columns: repeat(4, minmax(0, 1fr));
-	gap: 8px;
-}
-
-.is-compact .pp-stat {
-	min-width: 0;
-	padding: 8px 10px;
-	border-radius: 12px;
-}
-
-.is-compact .pp-stat-num {
-	font-size: 24px;
-}
-
-.is-compact .pp-stat-label {
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-
-.is-compact .pp-toolbar {
-	gap: 8px;
-}
-
-.is-compact .pp-toolbar > .pp-spacer {
+.is-compact .pp-topbar > .pp-spacer {
 	display: none;
 }
 
-/* New task first and wide, next to the zoom switch, as in the design. */
-.is-compact .pp-toolbar > .pp-btn-primary {
-	order: -2;
+/* Icon only on phones; the label stays for screen readers. */
+.is-compact .pp-btn-primary .pp-btn-label,
+.is-compact .pp-filter-btn .pp-btn-label {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+}
+
+.is-compact .pp-view select.pp-project-pick,
+.is-compact select.pp-project-pick {
+	order: 5;
 	flex: 1 1 140px;
-	min-height: 44px;
-	font-size: 15px;
+	max-width: none;
 }
 
-.is-compact .pp-toolbar > .pp-segmented {
-	order: -1;
-}
-
-.is-compact .pp-toolbar > .pp-segmented.pp-lang {
-	order: 0;
-}
-
-.is-compact .pp-toolbar > .pp-field {
-	flex: 1 1 160px;
-}
-
-.is-compact .pp-toolbar > .pp-field select {
-	flex: 1;
-	min-width: 0;
+.is-compact .pp-topbar > .pp-segmented,
+.is-compact .pp-topbar > .pp-filter,
+.is-compact .pp-topbar > .pp-btn:not(.pp-btn-primary):not(.pp-collapse-all) {
+	order: 6;
 }
 
 .pp-grid.is-compact {
@@ -1901,57 +2055,17 @@
 
 /* ---------- phone held sideways (wide but short) ---------- */
 .pp-app.is-short {
-	padding: 10px 16px 16px;
+	padding: 0 16px 16px;
 	gap: 10px;
 }
 
-.pp-app.is-short .pp-head {
-	align-items: center;
-	gap: 8px 16px;
+.pp-app.is-short .pp-topbar {
+	margin: 0 -16px;
+	padding: 6px 16px;
 }
 
-.pp-app.is-short .pp-title {
-	font-size: 22px;
-}
-
-.pp-app.is-short .pp-sub {
-	margin: 2px 0 0;
-	font-size: var(--font-ui-smaller);
-}
-
-.pp-app.is-short .pp-stats {
-	gap: 6px;
-}
-
-.pp-app.is-short .pp-stat {
-	display: flex;
-	align-items: baseline;
-	gap: 6px;
-	min-width: 0;
-	padding: 4px 10px;
-	border-radius: 10px;
-}
-
-.pp-app.is-short .pp-stat-num {
-	font-size: 18px;
-}
-
-.pp-app.is-short .pp-stat-label {
-	font-size: 11px;
-}
-
-.pp-app.is-short .pp-toolbar {
-	gap: 8px;
-}
-
-/* Keeps the toolbar on one line in landscape, also with the longer English labels. */
-.pp-app.is-short .pp-field select {
+.pp-app.is-short select.pp-project-pick {
 	max-width: 160px;
-}
-
-.pp-app.is-short .pp-toolbar .pp-btn,
-.pp-app.is-short .pp-check {
-	white-space: nowrap;
 }
 
 .pp-app.is-short .pp-legend {
