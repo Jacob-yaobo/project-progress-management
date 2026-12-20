@@ -3,20 +3,23 @@ import { mount, unmount } from 'svelte';
 import App from '../ui/App.svelte';
 import { today, type TaskStore } from '../data/taskStore';
 import type { TaskActions, TaskFormValues } from '../ui/actions';
-import { t, type Key, type Lang } from '../i18n';
+import { t, type Key } from '../i18n';
+import { DEFAULT_DISPLAY, parseViewState, type DisplayPrefs, type ViewState } from '../ui/viewState';
 
 export const VIEW_TYPE_TIMELINE = 'project-progress-timeline';
 
 /** Obsidian view that hosts the Svelte app. */
 export class TimelineView extends ItemView {
-	private component: (ReturnType<typeof mount> & { collapseAll?: () => void; expandAll?: () => void }) | undefined;
+	private component:
+		| (ReturnType<typeof mount> & { collapseAll?: () => void; expandAll?: () => void; setDisplay?: (d: DisplayPrefs) => void })
+		| undefined;
 	private listeners = new Set<() => void>();
 
 	constructor(
 		leaf: WorkspaceLeaf,
 		private store: TaskStore,
-		/** Saves the language picked on the toolbar. */
-		private chooseLanguage: (lang: Lang) => void = () => {},
+		/** Look of the view from the plugin settings. */
+		private display: () => DisplayPrefs = () => DEFAULT_DISPLAY,
 	) {
 		super(leaf);
 	}
@@ -56,7 +59,9 @@ export class TimelineView extends ItemView {
 				actions: this.actions(),
 				initialCollapsed: this.loadCollapsed(),
 				saveCollapsed: (paths: string[]) => this.storeCollapsed(paths),
-				chooseLanguage: (lang: Lang) => this.chooseLanguage(lang),
+				display: this.display(),
+				initialView: this.loadViewState(),
+				saveView: (state: ViewState) => this.storeViewState(state),
 				renderMarkdown: (el: HTMLElement, markdown: string, sourcePath: string) => this.renderMarkdown(el, markdown, sourcePath),
 			},
 		});
@@ -101,6 +106,28 @@ export class TimelineView extends ItemView {
 
 	private storeCollapsed(paths: string[]): void {
 		window.localStorage.setItem(this.collapsedKey, JSON.stringify(paths));
+	}
+
+	/** Filters, panel width and the activity drawer, remembered per vault on this device. */
+	private get viewKey(): string {
+		return `project-progress:${this.app.vault.getName()}:view`;
+	}
+
+	private loadViewState(): ViewState {
+		try {
+			return parseViewState(JSON.parse(window.localStorage.getItem(this.viewKey) ?? 'null'));
+		} catch {
+			return parseViewState(null);
+		}
+	}
+
+	private storeViewState(state: ViewState): void {
+		window.localStorage.setItem(this.viewKey, JSON.stringify(state));
+	}
+
+	/** Shows changed display settings without reopening the view. */
+	setDisplay(display: DisplayPrefs): void {
+		this.component?.setDisplay?.(display);
 	}
 
 	/** Writes for the UI. Failures show a notice and reject, so the form stays open. */

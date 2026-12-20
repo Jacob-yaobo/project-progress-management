@@ -1,9 +1,10 @@
 <script lang="ts">
+	import Icon from './Icon.svelte';
 	import { shortDate, toDay } from './timeline/dates';
 	import type { Period } from './timeline/period';
 	import { makeScale, timelineRange, type Zoom } from './timeline/scale';
 	import type { Row } from './timeline/tree';
-	import { PRIORITIES, type Priority } from '../data/types';
+	import { PRIORITIES } from '../data/types';
 	import { isOpenTodo, type ProgressEntry } from '../data/progressLog';
 	import { priorityLabel, statusLabel, t } from '../i18n';
 
@@ -29,7 +30,8 @@
 		spans: ReadonlyMap<string, [string, string]>;
 		/** Moves a task before or after a sibling of the same priority. */
 		onReorder?: (path: string, target: string, after: boolean) => void;
-		onPriority?: (path: string, priority: Priority | null) => void;
+		/** A priority mark at the start of every row; otherwise only a red ↑ after high-priority names. */
+		showPriority?: boolean;
 		/** Colour per task path (taskColors); bars fall back to the accent colour. */
 		colors?: ReadonlyMap<string, string>;
 		/** Day or week picked under the timeline; drawn as a band across all rows. */
@@ -50,7 +52,7 @@
 		tapOpens = false,
 		spans,
 		onReorder,
-		onPriority,
+		showPriority = false,
 		colors = new Map<string, string>(),
 		period,
 	}: Props = $props();
@@ -64,9 +66,17 @@
 	/** The note beside a bar comes from the latest entry that is not an open to-do. */
 	const lastNote = (log: ProgressEntry[]) => log.find((e) => !isOpenTodo(e))?.note ?? '';
 
-	const LABEL_WIDTH = $derived(compact ? 132 : short ? 300 : 380);
-	/** Grip and priority come first on wide screens, so the tree indents after them. */
-	const LEAD = $derived(compact ? 8 : 88);
+	const LABEL_WIDTH = $derived(compact ? 132 : short ? 240 : 300);
+	/** Grip (wide screens) and the priority mark come first, so the tree indents after them. */
+	const LEAD = $derived((compact ? 6 : 20) + (showPriority ? 20 : 0));
+
+	/** Signal bars lit for each priority: high 3, medium 2, low 1. */
+	const lit = (p: string | undefined) => (p ? 3 - PRIORITIES.indexOf(p as (typeof PRIORITIES)[number]) : 0);
+
+	let legendOpen = $state(false);
+	function onWindowClick(e: MouseEvent) {
+		if (legendOpen && !(e.target as Element | null)?.closest?.('.pp-legend-wrap')) legendOpen = false;
+	}
 
 	// ----- drag to reorder -----
 	/** Siblings that can trade places: same parent and same priority. */
@@ -118,7 +128,7 @@
 		for (const e of log) if (e.end) x = Math.max(x, scale.x(e.end) + scale.dayWidth / 2 + 4);
 		return x + 12;
 	}
-	const BRANCH_INDENT = $derived(compact ? 14 : 26);
+	const BRANCH_INDENT = $derived(compact ? 14 : 20);
 	const tap = (path: string) => (tapOpens ? onOpen(path) : onSelect(path));
 	let scroller = $state<HTMLDivElement | undefined>(undefined);
 
@@ -126,7 +136,7 @@
 	const todayX = $derived(scale.x(today));
 	const todayCenter = $derived(todayX + scale.dayWidth / 2);
 	const todayLabel = $derived(today ? t('todayTag', { md: `${Number(today.slice(5, 7))}/${Number(today.slice(8))}` }) : t('today'));
-	const ROW_HEIGHT = $derived(compact ? 48 : 56);
+	const ROW_HEIGHT = $derived(compact ? 44 : 36);
 	const band = $derived(
 		period ? { left: scale.x(period.start), width: (toDay(period.end) - toDay(period.start) + 1) * scale.dayWidth } : undefined,
 	);
@@ -148,8 +158,8 @@
 		const left = Math.min(scale.x(pSpan[0]) + 10, barLeft - 12);
 		return {
 			left,
-			top: ROW_HEIGHT / 2 - gap * ROW_HEIGHT + 10,
-			height: gap * ROW_HEIGHT - 10,
+			top: ROW_HEIGHT / 2 - gap * ROW_HEIGHT + 6,
+			height: gap * ROW_HEIGHT - 6,
 			width: Math.max(barLeft - left, 12),
 		};
 	}
@@ -186,10 +196,43 @@
 	}
 </script>
 
+<svelte:window onclick={onWindowClick} />
+
+{#snippet legend()}
+<div class="pp-pop pp-legend" role="dialog" aria-label={t('legend')}>
+	<span class="pp-legend-title">{t('legendColors')}</span>
+	<span><i class="pp-status is-active" style:--pp-p="60%"></i><i class="pp-swatch is-active"><i class="pp-bar-fill" style:width="60%"></i></i>{statusLabel('进行中')} · {t('legendProgress')}</span>
+	<span><i class="pp-status is-blocked">!</i><i class="pp-swatch is-blocked"><i class="pp-bar-fill" style:width="30%"></i></i>{statusLabel('受阻')}</span>
+	<span><i class="pp-status is-todo"></i><i class="pp-swatch is-todo"></i>{statusLabel('未开始')}</span>
+	<span><i class="pp-status is-done"><Icon name="check" size={9} /></i><i class="pp-swatch is-done"><i class="pp-bar-fill" style:width="100%"></i></i>{statusLabel('已完成')}</span>
+	<span><i class="pp-status is-cancelled"></i><i class="pp-swatch is-cancelled"></i>{statusLabel('已取消')}</span>
+	<span><i class="pp-legend-branch"></i>{t('legendBranch')}</span>
+	<span><i class="pp-legend-dot"></i>{t('legendEntry')}</span>
+	<span><i class="pp-legend-dot is-todo"></i>{t('legendTodo')}</span>
+	<span><i class="pp-legend-seg"></i>{t('legendPeriod')}</span>
+	<span><i class="pp-legend-today"></i>{t('today')}</span>
+	<span class="pp-legend-hint">{tapOpens ? t('hintTap') : t('hintClick')}</span>
+</div>
+{/snippet}
+
 <div class="pp-card pp-grid" class:is-compact={compact} style:--pp-label-width="{LABEL_WIDTH}px" bind:this={scroller}>
 	<div class="pp-grid-inner" style:width="{LABEL_WIDTH + scale.width}px">
 		<div class="pp-row pp-row-head">
-			<div class="pp-label pp-label-head">{t('tasksColumn')}</div>
+			<div class="pp-label pp-label-head">
+				<span>{t('tasksColumn')}</span>
+				<div class="pp-legend-wrap">
+					<button
+						class="pp-icon-btn pp-legend-btn"
+						aria-label={t('legend')}
+						title={t('legend')}
+						aria-expanded={legendOpen}
+						onclick={() => (legendOpen = !legendOpen)}><Icon name="info" size={14} /></button
+					>
+					{#if legendOpen}
+						{@render legend()}
+					{/if}
+				</div>
+			</div>
 			<div class="pp-lane" style:width="{scale.width}px">
 				{#each scale.ticks as tick (tick.day)}
 					{#if tick.month}<span class="pp-tick-month" style:left="{tick.x + 3}px">{tick.month}</span>{/if}
@@ -204,6 +247,9 @@
 			{#if band}<div class="pp-period-band" style:left="{band.left}px" style:width="{band.width}px"></div>{/if}
 			{#each scale.ticks as tick (tick.day)}
 				{#if tick.grid}<div class="pp-gridline" style:left="{tick.x}px"></div>{/if}
+			{/each}
+			{#each scale.weekends as x (x)}
+				<div class="pp-weekend" style:left="{x}px" style:width="{scale.dayWidth * 2}px"></div>
 			{/each}
 		</div>
 
@@ -223,6 +269,7 @@
 				<div
 					class="pp-label"
 					style:padding-left="{LEAD + row.depth * BRANCH_INDENT}px"
+					title="{task.title}\n{meta(row)}"
 					role="button"
 					tabindex="0"
 					onclick={() => tap(task.path)}
@@ -239,26 +286,19 @@
 							onpointermove={moveDrag}
 							onpointerup={() => endDrag(true)}
 							onpointercancel={() => endDrag(false)}
-							onkeydown={(e) => keyMove(e, row)}>⋮⋮</button
+							onkeydown={(e) => keyMove(e, row)}><Icon name="grip-vertical" size={14} /></button
 						>
-						{#if task.status === '已完成'}
-							<span class="pp-prio is-done" role="img" aria-label={statusLabel('已完成')} title={statusLabel('已完成')}>✓</span>
-						{:else}
-							<select
-								class="pp-prio {task.priority ? `is-${PRIORITIES.indexOf(task.priority)}` : ''}"
-								aria-label={t('priorityOf', { title: task.title })}
-								title={t('priority')}
-								value={task.priority ?? ''}
-								onclick={(e) => e.stopPropagation()}
-								ondblclick={(e) => e.stopPropagation()}
-								onchange={(e) => onPriority?.(task.path, (e.currentTarget.value || null) as Priority | null)}
-							>
-								<option value="">–</option>
-								{#each PRIORITIES as p (p)}
-									<option value={p}>{priorityLabel(p, true)}</option>
-								{/each}
-							</select>
-						{/if}
+					{/if}
+					{#if showPriority}
+						{@const n = lit(task.priority)}
+						<span
+							class="pp-prio-mark is-{n}"
+							role="img"
+							aria-label={task.priority ? priorityLabel(task.priority) : t('noPriority')}
+							title="{t('priority')}{t('colon')}{task.priority ? priorityLabel(task.priority) : t('noPriority')}"
+						>
+							{#if n}<i class:on={n >= 1}></i><i class:on={n >= 2}></i><i class:on={n >= 3}></i>{:else}<b></b>{/if}
+						</span>
 					{/if}
 					{#if row.childCount}
 						<button
@@ -268,26 +308,36 @@
 							onclick={(e) => {
 								e.stopPropagation();
 								onToggle(task.path, e.altKey);
-							}}>{collapsed.has(task.path) ? '▸' : '▾'}</button
+							}}><Icon name={collapsed.has(task.path) ? 'chevron-right' : 'chevron-down'} size={14} /></button
 						>
-					{:else if row.depth > 0}
-						<span class="pp-branch-mark">↳</span>
+					{:else}
+						<span class="pp-toggle-space" aria-hidden="true"></span>
 					{/if}
-					<span class="pp-color-mark" class:is-root={row.depth === 0} aria-hidden="true"></span>
+					<span
+						class="pp-status {statusClass(task.status)}"
+						style:--pp-p="{fill(task.status, task.progress)}%"
+						role="img"
+						aria-label={statusLabel(task.status)}
+					>
+						{#if task.status === '已完成'}<Icon name="check" size={9} />{:else if task.status === '受阻'}!{/if}
+					</span>
 					<div class="pp-label-text">
 						<div class="pp-title-line">
 							<div class="pp-task-title" class:is-root={row.depth === 0} class:is-cancelled={task.status === '已取消'}>{task.title}</div>
+							{#if !showPriority && task.priority === PRIORITIES[0] && task.status !== '已完成' && task.status !== '已取消'}
+								<span class="pp-prio-up" role="img" aria-label={priorityLabel(task.priority)} title="{t('priority')}{t('colon')}{priorityLabel(task.priority)}"
+									><Icon name="arrow-up" size={12} /></span
+								>
+							{/if}
 							{#if row.childCount && collapsed.has(task.path) && row.branchCount}
 								<span class="pp-branch-count" title={t('hiddenBranches', { n: row.branchCount })}>({row.branchCount})</span>
 							{/if}
+							{#if row.missingParent}
+								<span class="pp-task-meta pp-warning" title={t('missingParentTitle', { name: row.missingParent })}>
+									{t('missingParent', { name: row.missingParent })}
+								</span>
+							{/if}
 						</div>
-						{#if row.missingParent}
-							<div class="pp-task-meta pp-warning" title={t('missingParentTitle', { name: row.missingParent })}>
-								{t('missingParent', { name: row.missingParent })}
-							</div>
-						{:else}
-							<div class="pp-task-meta">{meta(row)}</div>
-						{/if}
 					</div>
 				</div>
 				<div class="pp-lane" style:width="{scale.width}px">
@@ -323,7 +373,7 @@
 						{/each}
 						{#each log as entry, i (i)}
 							{#if entry.date >= span[0] && entry.date <= span[1]}
-								<span class="pp-dot" class:is-todo={isOpenTodo(entry)} style:left="{scale.x(entry.date) + scale.dayWidth / 2 - 6}px" title="{entry.date}{entry.end ? ` → ${entry.end}` : ''} {isOpenTodo(entry) ? '☐ ' : ''}{entry.note}"></span>
+								<span class="pp-dot" class:is-todo={isOpenTodo(entry)} style:left="{scale.x(entry.date) + scale.dayWidth / 2 - 5}px" title="{entry.date}{entry.end ? ` → ${entry.end}` : ''} {isOpenTodo(entry) ? '☐ ' : ''}{entry.note}"></span>
 							{/if}
 						{/each}
 						{#if !compact}
@@ -339,17 +389,3 @@
 	</div>
 </div>
 
-<div class="pp-legend">
-	<span class="pp-legend-title">{t('legendColors')}</span>
-	<span><i class="pp-swatch is-active"><i class="pp-bar-fill" style:width="60%"></i></i>{t('legendProgress')}</span>
-	<span><i class="pp-swatch is-blocked"><i class="pp-bar-fill" style:width="30%"></i></i>{statusLabel('受阻')}</span>
-	<span><i class="pp-swatch is-todo"></i>{statusLabel('未开始')}</span>
-	<span><i class="pp-swatch is-done"><i class="pp-bar-fill" style:width="100%"></i></i>{statusLabel('已完成')}</span>
-	<span><i class="pp-swatch is-cancelled"></i>{statusLabel('已取消')}</span>
-	<span><i class="pp-legend-branch"></i>{t('legendBranch')}</span>
-	<span><i class="pp-legend-dot"></i>{t('legendEntry')}</span>
-	<span><i class="pp-legend-dot is-todo"></i>{t('legendTodo')}</span>
-	<span><i class="pp-legend-seg"></i>{t('legendPeriod')}</span>
-	<span><i class="pp-legend-today"></i>{t('today')}</span>
-	<span class="pp-legend-hint">{tapOpens ? t('hintTap') : t('hintClick')}</span>
-</div>

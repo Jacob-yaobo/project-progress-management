@@ -24,6 +24,8 @@ export interface Scale {
 	width: number;
 	x(date: string): number;
 	ticks: Tick[];
+	/** Left edge of each Saturday, shaded with the Sunday after it (day zoom only). */
+	weekends: number[];
 }
 
 /** First and last day the timeline shows: every task plus today, with some room on both sides. */
@@ -69,6 +71,7 @@ function dropCrowdedMonths(ticks: Tick[]): void {
 export function makeScale([startDay, endDay]: [number, number], zoom: Zoom): Scale {
 	const dayWidth = DAY_WIDTH[zoom];
 	const ticks: Tick[] = [];
+	const weekends: number[] = [];
 	for (let day = startDay; day <= endDay; day++) {
 		const date = fromDay(day);
 		const dom = Number(date.slice(8));
@@ -76,7 +79,8 @@ export function makeScale([startDay, endDay]: [number, number], zoom: Zoom): Sca
 		const month = dom === 1 || first ? monthLabel(day, first) : undefined;
 		const x = (day - startDay) * dayWidth;
 		const monday = weekday(day) === 0;
-		if (zoom === 'day') ticks.push({ day, x, label: String(dom), grid: true, month });
+		if (zoom === 'day' && weekday(day) === 5) weekends.push(x);
+		if (zoom === 'day') ticks.push({ day, x, label: String(dom), grid: monday, month });
 		else if (zoom === 'week' && monday) ticks.push({ day, x, label: `${Number(date.slice(5, 7))}/${dom}`, grid: true, month });
 		else if (zoom === 'week' && month) ticks.push({ day, x, label: '', grid: false, month });
 		else if (zoom === 'month' && month) ticks.push({ day, x, label: '', grid: dom === 1, month });
@@ -89,6 +93,7 @@ export function makeScale([startDay, endDay]: [number, number], zoom: Zoom): Sca
 		width: (endDay - startDay + 1) * dayWidth,
 		x: (date: string) => (toDay(date) - startDay) * dayWidth,
 		ticks,
+		weekends,
 	};
 }
 

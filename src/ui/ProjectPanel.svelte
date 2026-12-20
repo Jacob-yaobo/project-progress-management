@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from './Icon.svelte';
 	import { isOpenTodo, type ProgressEntry } from '../data/progressLog';
 	import { PRIORITIES, type TaskRecord, type TaskStatus } from '../data/types';
 	import { PALETTE } from './timeline/colors';
@@ -237,7 +238,7 @@
 								aria-expanded={shownDetails}
 								title={shownDetails ? t('hideDetails') : t('showDetails')}
 								onclick={() => (expanded[entryKey(path, entry)] = !shownDetails)}
-								><span class="pp-details-chevron" aria-hidden="true">{shownDetails ? '▾' : '▸'}</span><span class="pp-entry-note">{entry.note}</span></button
+								><span class="pp-details-chevron"><Icon name={shownDetails ? 'chevron-down' : 'chevron-right'} size={14} /></span><span class="pp-entry-note">{entry.note}</span></button
 							>
 						{:else}
 							<span class="pp-entry-note">{entry.note}</span>
@@ -295,7 +296,7 @@
 				>
 			</h2>
 		</div>
-		<button class="pp-icon-btn" aria-label={t('closeDetail')} title={t('closeDetail')} onclick={onClose}>✕</button>
+		<button class="pp-icon-btn" aria-label={t('closeDetail')} title={t('closeDetail')} onclick={onClose}><Icon name="x" size={18} /></button>
 	</div>
 
 	<div class="pp-detail-pills">
@@ -378,7 +379,7 @@
 							onclick={() => toggleRow(row)}
 						>
 							<span class="pp-ov-name" style:padding-left="{order === 'tree' ? (row.depth - 1) * 16 : 0}px">
-								<span class="pp-ov-twist" aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
+								<span class="pp-ov-twist"><Icon name={isOpen ? 'chevron-down' : 'chevron-right'} size={14} /></span>
 								<span class="pp-ov-dot {dotClass(r.task.status)}" title={statusLabel(r.task.status)}></span>
 								<span class="pp-ov-title-text" title={r.task.title}>{r.task.title}</span>
 								{#if tag}<span class="pp-ov-tag {tag.cls}">{tag.text}</span>{/if}
@@ -476,16 +477,16 @@
 			<div class="pp-period-md-head">
 				<span>{t('mdPreview')}</span>
 				<span class:pp-period-ok={copyOk} class:pp-warning={!copyOk}>{copyOk ? t('copied') : t('copyFailed')}</span>
-				<button class="pp-link pp-small" onclick={() => (copiedText = undefined)}>✕</button>
+				<button class="pp-link pp-small" aria-label={t('close')} onclick={() => (copiedText = undefined)}><Icon name="x" size={14} /></button>
 			</div>
 			<pre>{copiedText}</pre>
 		</div>
 	{/if}
 
 	<div class="pp-ov-foot">
-		<button class="pp-btn pp-btn-primary pp-ov-record" onclick={() => onRecord(recordTarget)}>{t('ovRecordFor')}</button>
+		<button class="pp-btn pp-btn-primary pp-ov-record" onclick={() => onRecord(recordTarget)}><Icon name="pencil-line" size={16} />{t('ovRecordFor')}</button>
 		<div class="pp-ov-menu">
-			<button class="pp-btn pp-ov-more" aria-label={t('ovMore')} title={t('ovMore')} aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}>⋯</button>
+			<button class="pp-btn pp-ov-more" aria-label={t('ovMore')} title={t('ovMore')} aria-expanded={menuOpen} onclick={() => (menuOpen = !menuOpen)}><Icon name="more-horizontal" size={18} /></button>
 			{#if menuOpen}
 				<div class="pp-ov-pop" role="menu">
 					<button role="menuitem" onclick={menu(() => onEdit(task.path))}>{t('ovEditProject')}</button>

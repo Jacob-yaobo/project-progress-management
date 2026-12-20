@@ -147,7 +147,7 @@ describe('new task', () => {
 	it('requires a title, then creates the task', async () => {
 		const actions = fakeActions();
 		const { target, destroy } = await renderApp(actions);
-		button(target, '＋ 新建任务').click();
+		button(target, '新建任务').click();
 		flushSync();
 		const form = target.querySelector<HTMLFormElement>('.pp-modal form');
 		expect(form).not.toBeNull();
@@ -177,7 +177,7 @@ describe('new task', () => {
 	it('rejects a due date before the start', async () => {
 		const actions = fakeActions();
 		const { target, destroy } = await renderApp(actions);
-		button(target, '＋ 新建任务').click();
+		button(target, '新建任务').click();
 		flushSync();
 		const form = target.querySelector<HTMLFormElement>('.pp-modal form')!;
 		type(field(form, '任务名称'), 'x');
@@ -192,7 +192,7 @@ describe('new task', () => {
 		const actions = fakeActions();
 		actions.createTask.mockRejectedValueOnce(new Error('disk full'));
 		const { target, destroy } = await renderApp(actions);
-		button(target, '＋ 新建任务').click();
+		button(target, '新建任务').click();
 		flushSync();
 		const form = target.querySelector<HTMLFormElement>('.pp-modal form')!;
 		type(field(form, '任务名称'), 'x');
@@ -214,7 +214,7 @@ describe('task detail', () => {
 	it('adds a branch that inherits the project', async () => {
 		const actions = fakeActions();
 		const { target, destroy } = await openParent(actions);
-		menuItem(target, '＋ 添加分支');
+		menuItem(target, '添加分支');
 		expect(target.querySelector('.pp-modal-title')?.textContent).toBe('添加分支');
 		const form = target.querySelector<HTMLFormElement>('.pp-modal form')!;
 		expect(field(form, '作为哪个任务的分支').value).toBe('T/父.md');
@@ -322,6 +322,8 @@ describe('narrow view (phone)', () => {
 		expect(grid.style.getPropertyValue('--pp-label-width')).toBe('132px');
 		expect(target.querySelector('.pp-bar-note')).toBeNull();
 		expect(target.querySelector('.pp-selected')).toBeNull();
+		target.querySelector<HTMLButtonElement>('.pp-legend-btn')!.click();
+		flushSync();
 		expect(target.querySelector('.pp-legend-hint')?.textContent).toBe('点任务打开详情');
 		expect(target.querySelector('.pp-segmented .is-active')?.textContent).toBe('按周');
 
@@ -343,7 +345,7 @@ describe('detail beside the timeline (0.9.0)', () => {
 		expect(target.querySelector('.pp-detail.is-side .pp-detail-title')?.textContent).toBe('父');
 		expect(target.querySelector('.pp-grid')).not.toBeNull();
 		expect(target.querySelector('.pp-row.is-selected')?.getAttribute('data-row')).toBe('T/父.md');
-		button(target, '✕').click();
+		target.querySelector<HTMLButtonElement>('.pp-detail .pp-icon-btn')!.click();
 		flushSync();
 		expect(target.querySelector('.pp-detail')).toBeNull();
 		destroy();
@@ -460,14 +462,9 @@ describe('P5: priority, order, finish date, periods', () => {
 		expect(spans.get('B.md')).toEqual(['2026-12-01', '2026-12-15']);
 	});
 
-	it('changes priority from the timeline and reorders with the arrow keys', async () => {
+	it('reorders with the arrow keys on the grip', async () => {
 		const actions = fakeActions();
 		const { target, destroy } = await renderApp(actions);
-		const select = target.querySelector<HTMLSelectElement>('.pp-row:not(.pp-row-head) select.pp-prio')!;
-		type(select, '高');
-		await settle();
-		expect(actions.setPriority).toHaveBeenCalledWith('T/父.md', '高');
-
 		const grip = target.querySelector<HTMLButtonElement>('[data-row="T/父.md"] .pp-grip')!;
 		grip.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
 		await settle();
@@ -497,7 +494,7 @@ describe('P5: priority, order, finish date, periods', () => {
 	it('a finish date in the task form marks the task done', async () => {
 		const actions = fakeActions();
 		const { target, destroy } = await renderApp(actions);
-		button(target, '＋ 新建任务').click();
+		button(target, '新建任务').click();
 		flushSync();
 		const form = target.querySelector<HTMLFormElement>('.pp-modal form')!;
 		type(field(form, '任务名称'), '已经做完的');

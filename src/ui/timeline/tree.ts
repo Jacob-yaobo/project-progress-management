@@ -47,7 +47,26 @@ export function siblingsOf(records: TaskRecord[], path: string): TaskRecord[] {
 
 export interface Filters {
 	project: string;
-	hideFinished: boolean;
+	/** Hides finished and cancelled tasks alike (the older switch; the two below split it). */
+	hideFinished?: boolean;
+	hideDone?: boolean;
+	hideCancelled?: boolean;
+	/** Shows only blocked or overdue tasks, with the tasks above them for context. */
+	onlyAttention?: boolean;
+	/** Shows only high-priority tasks, with the tasks above them for context. */
+	onlyHigh?: boolean;
+	/** Today (YYYY-MM-DD), for "overdue". */
+	today?: string;
+}
+
+/** The view filters that are switched on and off (the project filter aside). */
+export type FilterSwitch = 'hideDone' | 'hideCancelled' | 'onlyAttention' | 'onlyHigh';
+export const FILTER_SWITCHES: FilterSwitch[] = ['hideDone', 'hideCancelled', 'onlyAttention', 'onlyHigh'];
+
+function needsAttention(r: TaskRecord, today: string | undefined): boolean {
+	const { status, due } = r.task;
+	if (status === '受阻') return true;
+	return !!today && !!due && due < today && !FINISHED_STATUSES.includes(status);
 }
 
 export const ALL_PROJECTS = '';
@@ -84,12 +103,30 @@ export function buildRows(records: TaskRecord[], filters: Filters, collapsed: Re
 	const tag = filterTag(filters.project);
 	const root = filters.project.startsWith(TASK_FILTER) ? filters.project.slice(TASK_FILTER.length) : undefined;
 	const inTree = root !== undefined ? descendantsOf(records, root).add(root) : undefined;
-	const visible = records.filter(
+	let visible = records.filter(
 		(r) =>
 			(tag === undefined || r.task.project === tag) &&
 			(inTree === undefined || inTree.has(r.task.path)) &&
-			!(filters.hideFinished && FINISHED_STATUSES.includes(r.task.status)),
+			!(filters.hideFinished && FINISHED_STATUSES.includes(r.task.status)) &&
+			!(filters.hideDone && r.task.status === '已完成') &&
+			!(filters.hideCancelled && r.task.status === '已取消'),
 	);
+	if (filters.onlyAttention || filters.onlyHigh) {
+		const match = (r: TaskRecord) =>
+			(!filters.onlyAttention || needsAttention(r, filters.today)) && (!filters.onlyHigh || r.task.priority === PRIORITIES[0]);
+		// Keep each match and the tasks above it, so it still sits in its tree.
+		const byPath = new Map(visible.map((r) => [r.task.path, r]));
+		const keep = new Set<string>();
+		for (const r of visible) {
+			if (!match(r)) continue;
+			let cur: TaskRecord | undefined = r;
+			while (cur && !keep.has(cur.task.path)) {
+				keep.add(cur.task.path);
+				cur = cur.task.parent ? byPath.get(cur.task.parent) : undefined;
+			}
+		}
+		visible = visible.filter((r) => keep.has(r.task.path));
+	}
 	const paths = new Set(visible.map((r) => r.task.path));
 	const allPaths = new Set(records.map((r) => r.task.path));
 	const children = new Map<string, TaskRecord[]>();

@@ -1,0 +1,47 @@
+import { FILTER_SWITCHES, type FilterSwitch } from './timeline/tree';
+
+/** Look of the view that comes from the plugin settings. */
+export interface DisplayPrefs {
+	/** A priority mark at the start of every timeline row. */
+	showPriority: boolean;
+	/** Default width of the project panel beside the timeline, in px. */
+	sideWidth: number;
+}
+
+export const DEFAULT_DISPLAY: DisplayPrefs = { showPriority: false, sideWidth: 380 };
+
+/** How the view was left on this device: filters, panel width, the activity drawer. */
+export interface ViewState {
+	filters: Partial<Record<FilterSwitch, boolean>>;
+	/** Panel width after dragging the divider; unset means the default from the settings. */
+	sideWidth?: number;
+	/** Whether the activity list under the timeline is folded away. */
+	feedCollapsed?: boolean;
+}
+
+export const SIDE_MIN = 300;
+export const SIDE_MAX = 640;
+/** The timeline keeps at least this much room when the panel is dragged wider. */
+export const MAIN_MIN = 480;
+
+/** Clamps a panel width to its range and to what the view leaves for the timeline. */
+export function clampSide(width: number, viewWidth = Infinity): number {
+	const max = Math.min(SIDE_MAX, viewWidth - MAIN_MIN);
+	return Math.round(Math.max(SIDE_MIN, Math.min(width, max)));
+}
+
+/** Reads a stored view state, dropping anything that is not as expected. */
+export function parseViewState(raw: unknown): ViewState {
+	const state: ViewState = { filters: {} };
+	if (!raw || typeof raw !== 'object') return state;
+	const r = raw as Record<string, unknown>;
+	if (r.filters && typeof r.filters === 'object') {
+		for (const key of FILTER_SWITCHES) {
+			const v = (r.filters as Record<string, unknown>)[key];
+			if (typeof v === 'boolean') state.filters[key] = v;
+		}
+	}
+	if (typeof r.sideWidth === 'number' && Number.isFinite(r.sideWidth)) state.sideWidth = clampSide(r.sideWidth);
+	if (typeof r.feedCollapsed === 'boolean') state.feedCollapsed = r.feedCollapsed;
+	return state;
+}

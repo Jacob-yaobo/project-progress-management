@@ -8,7 +8,7 @@ import { projectOverview } from '../src/ui/timeline/overview';
 import TimelineGrid from '../src/ui/TimelineGrid.svelte';
 import ProgressForm from '../src/ui/forms/ProgressForm.svelte';
 import App from '../src/ui/App.svelte';
-import { setLanguage, type Lang } from '../src/i18n';
+import { setLanguage } from '../src/i18n';
 import { taskSpans } from '../src/ui/timeline/scale';
 
 // Two entries with the same date and note: this used to crash the view
@@ -176,6 +176,9 @@ describe('orphan branches and cancelled tasks', () => {
 		expect(bars[0]?.classList.contains('is-cancelled')).toBe(true);
 		expect(bars[1]?.classList.contains('is-done')).toBe(true);
 		expect(bars[0]?.className).not.toEqual(bars[1]?.className);
+		expect(target.querySelector('.pp-legend')).toBeNull();
+		target.querySelector<HTMLButtonElement>('.pp-legend-btn')!.click();
+		flushSync();
 		const legend = target.querySelector('.pp-legend')?.textContent ?? '';
 		expect(legend).toContain('已完成');
 		expect(legend).toContain('已取消');
@@ -183,32 +186,24 @@ describe('orphan branches and cancelled tasks', () => {
 	});
 });
 
-describe('language switch on the toolbar', () => {
-	it('asks for the other language and redraws when it changes', async () => {
+describe('language from the settings', () => {
+	it('redraws the view when the language changes', async () => {
 		setLanguage('zh');
-		const picked: Lang[] = [];
 		const { target, destroy } = render(App, {
 			load: () => Promise.resolve([record]),
 			subscribe: () => () => {},
 			openNote: () => {},
 			today: () => '2026-12-12',
 			actions: {} as never,
-			chooseLanguage: (lang: Lang) => {
-				picked.push(lang);
-				setLanguage(lang);
-			},
 		});
 		await Promise.resolve();
 		flushSync();
-		const buttons = () => [...target.querySelectorAll<HTMLButtonElement>('.pp-lang button')];
-		expect(buttons().map((b) => b.textContent)).toEqual(['中', 'EN']);
-		expect(buttons()[0]?.classList.contains('is-active')).toBe(true);
+		// The switch moved to the plugin settings; the top bar has none.
+		expect(target.querySelector('.pp-lang')).toBeNull();
 		expect(target.querySelector('.pp-btn-primary')?.textContent).toContain('新建任务');
 
-		buttons()[1]?.click();
+		setLanguage('en');
 		flushSync();
-		expect(picked).toEqual(['en']);
-		expect(buttons()[1]?.classList.contains('is-active')).toBe(true);
 		expect(target.querySelector('.pp-btn-primary')?.textContent).toContain('New task');
 		destroy();
 		setLanguage('zh');

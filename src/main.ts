@@ -4,6 +4,7 @@ import { langFromCode, resolveLanguage, setLanguage, t, type LanguagePref } from
 import { DEFAULT_SETTINGS, ProjectProgressSettingTab, type ProjectProgressSettings } from './settings';
 import { TaskStore } from './data/taskStore';
 import { TimelineView, VIEW_TYPE_TIMELINE } from './views/TimelineView';
+import { clampSide, type DisplayPrefs } from './ui/viewState';
 
 /**
  * Obsidian's interface language. `getLanguage()` only exists from Obsidian 1.8;
@@ -34,7 +35,7 @@ export default class ProjectProgressPlugin extends Plugin {
 		this.applyLanguage();
 		this.store = new TaskStore(this.app, () => this.settings.tasksFolder);
 
-		this.registerView(VIEW_TYPE_TIMELINE, (leaf) => new TimelineView(leaf, this.store, (lang) => void this.setLanguagePref(lang)));
+		this.registerView(VIEW_TYPE_TIMELINE, (leaf) => new TimelineView(leaf, this.store, () => this.display()));
 
 		this.addRibbonIcon('gantt-chart', t('openTimeline'), () => {
 			void this.activateView();
@@ -115,6 +116,19 @@ export default class ProjectProgressPlugin extends Plugin {
 
 	async loadSettings() {
 		this.settings = Object.assign({}, DEFAULT_SETTINGS, (await this.loadData()) as Partial<ProjectProgressSettings>);
+	}
+
+	/** The parts of the settings that change how the timeline looks. */
+	display(): DisplayPrefs {
+		return { showPriority: this.settings.showPriority, sideWidth: clampSide(this.settings.sideWidth) };
+	}
+
+	/** Saves a display setting and shows it in open timelines right away. */
+	async saveDisplay() {
+		await this.saveData(this.settings);
+		for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_TIMELINE)) {
+			if (leaf.view instanceof TimelineView) leaf.view.setDisplay(this.display());
+		}
 	}
 
 	async saveSettings() {
