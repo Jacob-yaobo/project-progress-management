@@ -33,7 +33,8 @@
 	import StatCards from './StatCards.svelte';
 	import TimelineGrid from './TimelineGrid.svelte';
 	import SelectedPanel from './SelectedPanel.svelte';
-	import TaskDetail from './TaskDetail.svelte';
+	import ProjectPanel from './ProjectPanel.svelte';
+	import { projectOverview } from './timeline/overview';
 	import { projectMarkdown } from './timeline/projectExport';
 
 	interface Props {
@@ -60,6 +61,7 @@
 
 	type Dialog =
 		| { kind: 'new'; parent?: string }
+		| { kind: 'record'; path: string }
 		| { kind: 'edit'; path: string }
 		| { kind: 'deleteTask'; path: string }
 		| { kind: 'editEntry'; path: string; index: number }
@@ -108,7 +110,6 @@
 		zoomChosen = true;
 		zoom = value;
 	}
-	let focusProgress = $state(false);
 
 	let records = $state<TaskRecord[]>([]);
 	let loaded = $state(false);
@@ -140,6 +141,8 @@
 	const spans = $derived(taskSpans(records, todayDate));
 	const roots = $derived(topLevelTasks(records));
 	const detail = $derived(detailPath ? byPath.get(detailPath) : undefined);
+	/** The whole project of the task chosen on the timeline, for the panel beside it. */
+	const overview = $derived(detailPath && todayDate ? projectOverview(records, detailPath, todayDate) : undefined);
 	const colors = $derived(taskColors(records, dark));
 
 	/** Parent, grandparent, … of a task, top-level first. */
@@ -174,11 +177,10 @@
 		periodOffset = 0;
 	}
 
-	function openDetail(path: string, focus = false) {
+	function openDetail(path: string) {
 		// A task opened from elsewhere (recent updates, a breadcrumb, a branch
 		// card) may sit inside a collapsed branch: open its parents so it shows.
 		setCollapsed(revealPath(records, collapsed, path));
-		focusProgress = focus;
 		selectedPath = path;
 		detailPath = path;
 	}
@@ -384,7 +386,7 @@
 			<p>{t('emptyBefore')} <code>type: task</code>{t('emptyAfter')}</p>
 		</div>
 	{:else}
-		<div class="pp-main" class:has-side={detail && !sheet}>
+		<div class="pp-main" class:has-side={overview && !sheet}>
 		<div class="pp-main-col">
 		<TimelineGrid
 			{rows}
@@ -418,29 +420,26 @@
 			{colors}
 		/>
 		</div>
-		{#if detail}
-			<TaskDetail
-				record={detail}
-				ancestors={ancestorsOf(detail)}
-				missingParent={missingParent(detail, new Set(byPath.keys()))}
-				branches={records.filter((r) => r.task.parent === detail.task.path).sort((a, b) => a.task.start.localeCompare(b.task.start))}
+		{#if overview}
+			<ProjectPanel
+				{overview}
+				selectedPath={detailPath}
+				missingParent={missingParent(overview.root, new Set(byPath.keys()))}
 				{colors}
 				layout={sheet ? 'sheet' : 'side'}
 				onClose={closeDetail}
-				onOpen={(path) => openDetail(path)}
+				onSelect={(path) => openDetail(path)}
 				{openNote}
-				today={todayDate}
-				{focusProgress}
-				onEdit={() => (dialog = { kind: 'edit', path: detail.task.path })}
-				onAddBranch={() => (dialog = { kind: 'new', parent: detail.task.path })}
-				onDelete={() => (dialog = { kind: 'deleteTask', path: detail.task.path })}
-				onRecord={(entry) => run(() => actions.recordProgress(detail.task.path, entry))}
-				onEditEntry={(index) => (dialog = { kind: 'editEntry', path: detail.task.path, index })}
-				onDeleteEntry={(index) => (dialog = { kind: 'deleteEntry', path: detail.task.path, index })}
-				onCheckEntry={(index, checked) => quick(() => actions.checkProgress(detail.task.path, index, checked))}
-				onColor={(color) => quick(() => actions.setColor(detail.task.path, color))}
+				onRecord={(path) => (dialog = { kind: 'record', path })}
+				onEdit={(path) => (dialog = { kind: 'edit', path })}
+				onAddBranch={(path) => (dialog = { kind: 'new', parent: path })}
+				onDelete={(path) => (dialog = { kind: 'deleteTask', path })}
+				onEditEntry={(path, index) => (dialog = { kind: 'editEntry', path, index })}
+				onDeleteEntry={(path, index) => (dialog = { kind: 'deleteEntry', path, index })}
+				onCheckEntry={(path, index, checked) => quick(() => actions.checkProgress(path, index, checked))}
+				onColor={(color) => quick(() => actions.setColor(overview.root.task.path, color))}
 				{renderMarkdown}
-				exportMarkdown={() => projectMarkdown(records, detail, ancestorsOf(detail), todayDate)}
+				exportMarkdown={() => projectMarkdown(records, overview.root, [], todayDate)}
 			/>
 		{/if}
 		</div>
@@ -458,6 +457,36 @@
 				onCancel={() => (dialog = undefined)}
 			/>
 		</Modal>
+	{:else if dialog?.kind === 'record'}
+		{@const current = byPath.get(dialog.path)}
+		{@const choices = overview?.rows ?? []}
+		{#if current}
+			<Modal title={t('dialogRecord')} onClose={() => (dialog = undefined)}>
+				{#if choices.length > 1}
+					<label class="pp-field pp-record-target">
+						<span>{t('recordFor')}</span>
+						<select
+							value={current.task.path}
+							onchange={(e) => (dialog = { kind: 'record', path: e.currentTarget.value })}
+						>
+							{#each choices as row (row.record.task.path)}
+								<option value={row.record.task.path}>{'\u3000'.repeat(row.depth)}{row.record.task.title}</option>
+							{/each}
+						</select>
+					</label>
+				{/if}
+				{#key current.task.path}
+					<ProgressForm
+						initial={{ date: todayDate, status: current.task.status === '未开始' ? '进行中' : current.task.status, progress: current.task.progress, note: '' }}
+						submitLabel={t('logProgress')}
+						autofocus
+						allowTodo
+						onSubmit={(entry) => run(() => actions.recordProgress(current.task.path, entry))}
+						onCancel={() => (dialog = undefined)}
+					/>
+				{/key}
+			</Modal>
+		{/if}
 	{:else if dialog?.kind === 'edit'}
 		{@const path = dialog.path}
 		{@const target = byPath.get(path)}
