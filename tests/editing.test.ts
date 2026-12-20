@@ -322,6 +322,8 @@ describe('narrow view (phone)', () => {
 		expect(grid.style.getPropertyValue('--pp-label-width')).toBe('132px');
 		expect(target.querySelector('.pp-bar-note')).toBeNull();
 		expect(target.querySelector('.pp-selected')).toBeNull();
+		target.querySelector<HTMLButtonElement>('.pp-legend-btn')!.click();
+		flushSync();
 		expect(target.querySelector('.pp-legend-hint')?.textContent).toBe('点任务打开详情');
 		expect(target.querySelector('.pp-segmented .is-active')?.textContent).toBe('按周');
 
@@ -460,14 +462,9 @@ describe('P5: priority, order, finish date, periods', () => {
 		expect(spans.get('B.md')).toEqual(['2026-12-01', '2026-12-15']);
 	});
 
-	it('changes priority from the timeline and reorders with the arrow keys', async () => {
+	it('reorders with the arrow keys on the grip', async () => {
 		const actions = fakeActions();
 		const { target, destroy } = await renderApp(actions);
-		const select = target.querySelector<HTMLSelectElement>('.pp-row:not(.pp-row-head) select.pp-prio')!;
-		type(select, '高');
-		await settle();
-		expect(actions.setPriority).toHaveBeenCalledWith('T/父.md', '高');
-
 		const grip = target.querySelector<HTMLButtonElement>('[data-row="T/父.md"] .pp-grip')!;
 		grip.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
 		await settle();

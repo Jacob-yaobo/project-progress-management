@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import type { ProgressEntry } from '../data/progressLog';
 	import { taskColors } from './timeline/colors';
-	import type { Priority, TaskRecord } from '../data/types';
+	import type { TaskRecord } from '../data/types';
 	import type { TaskActions, TaskFormValues } from './actions';
 	import ConfirmDialog from './forms/ConfirmDialog.svelte';
 	import Modal from './forms/Modal.svelte';
@@ -344,15 +344,6 @@
 		void refresh();
 	}
 
-	async function setPriority(path: string, priority: Priority | null) {
-		try {
-			await actions.setPriority(path, priority);
-		} catch {
-			return;
-		}
-		void refresh();
-	}
-
 	function entryLabel(entry: ProgressEntry | undefined): string {
 		if (!entry) return '';
 		return [entry.end ? `${entry.date} → ${entry.end}` : entry.date, entry.status ? statusLabel(entry.status) : '', entry.progress !== undefined ? `${entry.progress}%` : '', entry.note]
@@ -522,7 +513,7 @@
 			{spans}
 			{period}
 			onReorder={reorder}
-			onPriority={setPriority}
+			showPriority={display.showPriority}
 		/>
 
 		<SelectedPanel

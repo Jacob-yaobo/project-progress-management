@@ -39,7 +39,7 @@
 	--pp-fs-l: 20px;
 	--pp-fs-xl: 28px;
 	--pp-label-width: 300px;
-	--pp-row-height: 56px;
+	--pp-row-height: 36px;
 	padding: 0 !important;
 	background: var(--background-secondary);
 	font-family: var(--font-interface);
@@ -492,15 +492,20 @@
 .pp-row {
 	display: flex;
 	height: var(--pp-row-height);
-	border-bottom: 1px solid var(--background-modifier-border);
 }
 
-.pp-row:last-child {
-	border-bottom: 0;
+.pp-row:not(.pp-row-head):hover .pp-label,
+.pp-row:not(.pp-row-head):hover .pp-lane {
+	background-color: var(--background-modifier-hover);
+}
+
+.pp-row:not(.pp-row-head):hover .pp-label {
+	background: linear-gradient(var(--background-modifier-hover), var(--background-modifier-hover)), var(--background-primary);
 }
 
 .pp-row-head {
-	height: 52px;
+	height: 44px;
+	border-bottom: 1px solid var(--pp-hairline);
 }
 
 .pp-label {
@@ -513,17 +518,28 @@
 	display: flex;
 	align-items: center;
 	gap: 6px;
-	padding: 6px 10px;
+	padding: 0 10px;
 	background: var(--background-primary);
-	border-right: 1px solid var(--background-modifier-border);
+	border-right: 1px solid var(--pp-hairline);
 	cursor: pointer;
 }
 
 .pp-label-head {
-	align-items: flex-end;
-	font-size: var(--font-ui-smaller);
+	justify-content: space-between;
+	padding-left: 20px;
+	font-size: var(--pp-fs-s);
+	font-weight: 500;
 	color: var(--text-muted);
 	cursor: default;
+}
+
+.pp-legend-wrap {
+	position: relative;
+}
+
+.pp-view button.pp-legend-btn {
+	width: 24px;
+	height: 24px;
 }
 
 .pp-row.is-selected .pp-label {
@@ -547,18 +563,125 @@
 	border-radius: 3px;
 }
 
-.pp-view button.pp-toggle {
+.pp-toggle-space {
 	flex: none;
-	width: 26px;
-	height: 26px;
+	width: 20px;
+}
+
+.pp-view button.pp-toggle {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	width: 20px;
+	height: 20px;
+	min-height: 0;
 	padding: 0;
 	border: 0;
-	border-radius: 7px;
+	border-radius: var(--pp-radius-s);
 	background: transparent;
 	box-shadow: none;
-	color: var(--text-muted);
-	font-size: 22px;
-	line-height: 26px;
+	color: var(--text-faint);
+}
+
+/* Status in front of the name, in the project's colour: a ring filling with progress,
+   a check when done, red ! when blocked, dashed when not started, struck when cancelled. */
+.pp-status {
+	flex: none;
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 14px;
+	height: 14px;
+	box-sizing: border-box;
+	border-radius: 50%;
+	font-style: normal;
+	font-size: 10px;
+	font-weight: 700;
+	line-height: 1;
+	color: #fff;
+}
+
+.pp-status.is-active {
+	border: 1.5px solid var(--pp-c, var(--pp-primary));
+	padding: 1.5px;
+	background: conic-gradient(var(--pp-c, var(--pp-primary)) var(--pp-p, 0%), transparent 0) content-box;
+}
+
+.pp-status.is-todo {
+	border: 1.5px dashed var(--text-faint);
+}
+
+.pp-status.is-done {
+	background: var(--pp-c, var(--pp-primary));
+}
+
+.pp-status.is-blocked {
+	background: var(--pp-red);
+}
+
+.pp-status.is-cancelled {
+	border: 1.5px solid var(--text-faint);
+	background: linear-gradient(135deg, transparent 44%, var(--text-faint) 44% 56%, transparent 56%);
+}
+
+/* High priority, when the priority marks are off. */
+.pp-prio-up {
+	flex: none;
+	display: inline-flex;
+	align-self: center;
+	color: var(--pp-red);
+}
+
+/* Priority mark at the start of a row: three signal bars, red for high. */
+.pp-prio-mark {
+	position: absolute;
+	top: 50%;
+	display: inline-flex;
+	align-items: flex-end;
+	gap: 1.5px;
+	width: 14px;
+	height: 11px;
+	margin-top: -5.5px;
+	left: 22px;
+}
+
+.is-compact .pp-prio-mark {
+	left: 6px;
+}
+
+.pp-prio-mark i {
+	width: 3px;
+	border-radius: 1px;
+	background: var(--background-modifier-border);
+}
+
+.pp-prio-mark i:nth-child(1) {
+	height: 5px;
+}
+
+.pp-prio-mark i:nth-child(2) {
+	height: 8px;
+}
+
+.pp-prio-mark i:nth-child(3) {
+	height: 11px;
+}
+
+.pp-prio-mark i.on {
+	background: var(--text-muted);
+}
+
+.pp-prio-mark.is-3 i.on {
+	background: var(--pp-red);
+}
+
+.pp-prio-mark b {
+	width: 8px;
+	height: 1.5px;
+	margin: 0 0 4.5px 1px;
+	background: var(--text-faint);
 }
 
 .pp-title-line {
@@ -584,13 +707,6 @@
 	color: var(--text-normal);
 }
 
-.pp-branch-mark {
-	flex: none;
-	width: 26px;
-	text-align: center;
-	color: var(--text-muted);
-}
-
 .pp-label-text {
 	flex: 1;
 	min-width: 0;
@@ -604,12 +720,16 @@
 }
 
 .pp-task-title {
-	font-size: var(--font-ui-medium);
+	font-size: var(--pp-fs-m);
 	line-height: 1.35;
 }
 
 .pp-task-title.is-root {
 	font-weight: 600;
+}
+
+.pp-title-line > .pp-task-meta {
+	min-width: 0;
 }
 
 .pp-task-meta {
@@ -650,17 +770,24 @@
 	top: 0;
 	bottom: 0;
 	width: 1px;
-	background: var(--background-modifier-border);
-	opacity: 0.7;
+	background: var(--pp-hairline);
+}
+
+.pp-weekend {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	background: var(--pp-sunken);
+	opacity: 0.6;
 }
 
 /* Git-style line from a parent bar down to its branch. */
 .pp-connector {
 	position: absolute;
-	border-left: 1.5px solid var(--text-muted);
-	border-bottom: 1.5px solid var(--text-muted);
-	border-bottom-left-radius: 12px;
-	opacity: 0.55;
+	border-left: 1px solid var(--text-faint);
+	border-bottom: 1px solid var(--text-faint);
+	border-bottom-left-radius: 8px;
+	opacity: 0.7;
 	pointer-events: none;
 }
 
@@ -720,8 +847,8 @@
 
 .pp-bar {
 	position: absolute;
-	top: 21px;
-	height: 14px;
+	top: calc(50% - 4px);
+	height: 8px;
 	padding: 0;
 	overflow: hidden;
 	border: 0;
@@ -744,8 +871,8 @@
 }
 
 .pp-bar.is-root {
-	top: 18px;
-	height: 20px;
+	top: calc(50% - 5px);
+	height: 10px;
 }
 
 /*
@@ -787,13 +914,13 @@
 
 .pp-dot {
 	position: absolute;
-	top: 22px;
-	width: 12px;
-	height: 12px;
+	top: calc(50% - 5px);
+	width: 10px;
+	height: 10px;
 	box-sizing: border-box;
 	border-radius: 50%;
 	background: var(--background-primary);
-	border: 2.5px solid var(--pp-c, var(--pp-highlight));
+	border: 2px solid var(--pp-c, var(--pp-highlight));
 	pointer-events: auto;
 }
 
@@ -804,9 +931,11 @@
 
 .pp-bar-note {
 	position: absolute;
-	top: 17px;
+	top: 0;
 	max-width: 440px;
-	font-size: var(--font-ui-small);
+	line-height: var(--pp-row-height);
+	font-size: var(--pp-fs-s);
+	color: var(--text-muted);
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -818,13 +947,23 @@
 	font-size: var(--font-ui-smaller);
 }
 
-.pp-legend {
+.pp-pop.pp-legend {
+	left: auto;
+	right: -10px;
+	width: 300px;
+	padding: 12px 14px;
 	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 6px 18px;
-	font-size: var(--font-ui-smaller);
+	flex-direction: column;
+	align-items: stretch;
+	gap: 8px;
+	font-size: var(--pp-fs-s);
+	font-weight: 400;
 	color: var(--text-muted);
+	cursor: default;
+}
+
+.pp-legend .pp-status {
+	margin-right: 2px;
 }
 
 .pp-legend span {
@@ -891,7 +1030,8 @@
 }
 
 .pp-legend-hint {
-	margin-left: auto;
+	padding-top: 6px;
+	border-top: 1px solid var(--pp-hairline);
 }
 
 /* ---------- selected task + recent updates ---------- */
@@ -1807,7 +1947,7 @@
 }
 
 .pp-grid.is-compact {
-	--pp-row-height: 48px;
+	--pp-row-height: 44px;
 	border-radius: 14px;
 }
 
@@ -1820,43 +1960,11 @@
 	padding-right: 8px;
 }
 
-.pp-grid.is-compact .pp-toggle,
-.pp-grid.is-compact .pp-branch-mark {
-	width: 20px;
-}
-
-.pp-view .pp-grid.is-compact button.pp-toggle {
-	width: 20px;
-	height: 20px;
-	font-size: 18px;
-	line-height: 20px;
-}
-
 .pp-grid.is-compact .pp-task-title {
 	font-size: var(--font-ui-small);
 }
 
-.pp-grid.is-compact .pp-bar {
-	top: 18px;
-	height: 12px;
-}
 
-.pp-grid.is-compact .pp-bar.is-root {
-	top: 16px;
-	height: 16px;
-}
-
-.pp-grid.is-compact .pp-dot {
-	top: 18px;
-}
-
-.is-compact .pp-legend {
-	gap: 4px 12px;
-}
-
-.is-compact .pp-legend-hint {
-	margin-left: 0;
-}
 
 .is-compact .pp-recent {
 	flex-basis: 100%;
@@ -1966,66 +2074,28 @@
 	box-shadow: inset 0 -3px 0 var(--pp-primary);
 }
 
-.pp-view .pp-prio {
-	position: absolute;
-	left: 20px;
-	top: 50%;
-	width: 58px;
-	height: 24px;
-	min-height: 0;
-	margin-top: -12px;
-	padding: 0;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 7px;
-	background: var(--background-modifier-hover);
-	box-shadow: none;
-	color: var(--text-muted);
-	font-size: var(--font-ui-smaller);
-	font-weight: 600;
-	line-height: 22px;
-	text-align: center;
-	text-align-last: center;
-	appearance: none;
-	-webkit-appearance: none;
-	cursor: pointer;
-}
-
-.pp-view .pp-prio.is-0,
 .pp-pill.is-prio-0 {
 	background: rgba(var(--color-red-rgb, 233, 49, 71), 0.14);
 	color: var(--color-red, #c0392b);
 	border-color: transparent;
 }
 
-.pp-view .pp-prio.is-1,
 .pp-pill.is-prio-1 {
 	background: rgba(var(--color-yellow-rgb, 224, 172, 0), 0.18);
 	color: var(--color-orange, #946a05);
 	border-color: transparent;
 }
 
-.pp-view .pp-prio.is-2,
 .pp-pill.is-prio-2 {
 	background: rgba(var(--color-green-rgb, 8, 185, 78), 0.14);
 	color: var(--color-green, #2b7f4a);
 	border-color: transparent;
 }
 
-.pp-view .pp-prio.is-done {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	border-color: transparent;
-	color: var(--pp-check);
-	cursor: default;
-	font-size: 16px;
-	font-weight: 700;
-}
-
 /* A progress entry that covers several days. */
 .pp-seg {
 	position: absolute;
-	top: 27px;
+	top: calc(50% - 1px);
 	height: 2px;
 	background: var(--pp-highlight);
 	pointer-events: none;
@@ -2040,10 +2110,6 @@
 	height: 10px;
 	border-radius: 1px;
 	background: var(--pp-highlight);
-}
-
-.pp-grid.is-compact .pp-seg {
-	top: 23px;
 }
 
 .pp-legend-seg {
@@ -2068,11 +2134,7 @@
 	max-width: 160px;
 }
 
-.pp-app.is-short .pp-legend {
-	display: none;
-}
 
-/* ---------- details under a progress entry (0.12.0) ---------- */
 .pp-view button.pp-details-toggle {
 	display: inline-flex;
 	align-items: flex-start;

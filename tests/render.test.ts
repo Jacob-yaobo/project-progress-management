@@ -176,6 +176,9 @@ describe('orphan branches and cancelled tasks', () => {
 		expect(bars[0]?.classList.contains('is-cancelled')).toBe(true);
 		expect(bars[1]?.classList.contains('is-done')).toBe(true);
 		expect(bars[0]?.className).not.toEqual(bars[1]?.className);
+		expect(target.querySelector('.pp-legend')).toBeNull();
+		target.querySelector<HTMLButtonElement>('.pp-legend-btn')!.click();
+		flushSync();
 		const legend = target.querySelector('.pp-legend')?.textContent ?? '';
 		expect(legend).toContain('已完成');
 		expect(legend).toContain('已取消');
