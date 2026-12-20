@@ -70,6 +70,21 @@ function type(el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, va
 	flushSync();
 }
 
+/** Opens the ⋯ menu at the bottom of the project panel and picks an item. */
+function menuItem(root: ParentNode, text: string) {
+	root.querySelector<HTMLButtonElement>('.pp-ov-more')!.click();
+	flushSync();
+	button(root.querySelector('.pp-ov-pop')!, text).click();
+	flushSync();
+}
+
+/** Opens "记录进度" at the bottom of the project panel; returns the dialog's form. */
+function openRecord(root: ParentNode): HTMLFormElement {
+	root.querySelector<HTMLButtonElement>('.pp-ov-record')!.click();
+	flushSync();
+	return root.querySelector<HTMLFormElement>('.pp-modal form')!;
+}
+
 function field(root: ParentNode, label: string): HTMLInputElement {
 	const l = [...root.querySelectorAll('label')].find((x) => x.querySelector('span')?.textContent?.startsWith(label));
 	const el = l?.querySelector('input, select, textarea');
@@ -199,8 +214,7 @@ describe('task detail', () => {
 	it('adds a branch that inherits the project', async () => {
 		const actions = fakeActions();
 		const { target, destroy } = await openParent(actions);
-		button(target, '＋ 添加分支').click();
-		flushSync();
+		menuItem(target, '＋ 添加分支');
 		expect(target.querySelector('.pp-modal-title')?.textContent).toBe('添加分支');
 		const form = target.querySelector<HTMLFormElement>('.pp-modal form')!;
 		expect(field(form, '作为哪个任务的分支').value).toBe('T/父.md');
@@ -214,7 +228,7 @@ describe('task detail', () => {
 	it('records progress with today and the current status as defaults', async () => {
 		const actions = fakeActions();
 		const { target, destroy } = await openParent(actions);
-		const form = target.querySelector<HTMLFormElement>('.pp-record form')!;
+		const form = openRecord(target);
 		type(field(form, '做了什么'), '方法部分写完');
 		type(field(form, '状态'), '已完成');
 		await submit(form);
@@ -230,8 +244,7 @@ describe('task detail', () => {
 	it('edits a task and cannot pick its own branch as parent', async () => {
 		const actions = fakeActions();
 		const { target, destroy } = await openParent(actions);
-		button(target, '编辑').click();
-		flushSync();
+		menuItem(target, '编辑项目');
 		const form = target.querySelector<HTMLFormElement>('.pp-modal form')!;
 		const options = [...field(form, '作为哪个任务的分支').querySelectorAll('option')].map((o) => o.textContent);
 		expect(options).toEqual(['无（独立任务）', '别的']);
@@ -244,8 +257,7 @@ describe('task detail', () => {
 	it('asks whether to delete the branches too', async () => {
 		const actions = fakeActions();
 		const { target, destroy } = await openParent(actions);
-		button(target, '删除').click();
-		flushSync();
+		menuItem(target, '删除项目');
 		expect(target.querySelector('.pp-confirm-message')?.textContent).toContain('下面有 2 个分支');
 		button(target.querySelector('.pp-modal')!, '只删这一个').click();
 		await settle();
@@ -257,8 +269,7 @@ describe('task detail', () => {
 	it('deletes the task with its branches', async () => {
 		const actions = fakeActions();
 		const { target, destroy } = await openParent(actions);
-		button(target, '删除').click();
-		flushSync();
+		menuItem(target, '删除项目');
 		button(target.querySelector('.pp-modal')!, '连分支一起删（3 条笔记）').click();
 		await settle();
 		expect(actions.deleteTask).toHaveBeenCalledWith('T/父.md', true);
@@ -268,7 +279,7 @@ describe('task detail', () => {
 	it('marks the task done when progress reaches 100%', async () => {
 		const actions = fakeActions();
 		const { target, destroy } = await openParent(actions);
-		const form = target.querySelector<HTMLFormElement>('.pp-record form')!;
+		const form = openRecord(target);
 		const number = form.querySelector<HTMLInputElement>('input[type=number]')!;
 		type(number, '100');
 		expect(field(form, '状态').value).toBe('已完成');
@@ -338,17 +349,41 @@ describe('detail beside the timeline (0.9.0)', () => {
 		destroy();
 	});
 
-	it('opens a branch from the detail and goes back up through the path', async () => {
+	it('keeps the whole project in view and opens a branch inside it', async () => {
 		const { target, destroy } = await renderApp(fakeActions());
-		target.querySelector<HTMLElement>('.pp-row:not(.pp-row-head) .pp-label')!.click();
-		flushSync();
-		target.querySelector<HTMLButtonElement>('.pp-branch-card')!.click();
-		flushSync();
-		expect(target.querySelector('.pp-detail-title')?.textContent).toBe('子');
-		expect(target.querySelector('.pp-crumbs')?.textContent).toContain('父');
-		button(target.querySelector('.pp-crumbs')!, '父').click();
+		// Choosing a branch on the timeline shows its project, with the branch opened in the tree.
+		target.querySelector<HTMLElement>('[data-row="T/孙.md"] .pp-label')!.click();
 		flushSync();
 		expect(target.querySelector('.pp-detail-title')?.textContent).toBe('父');
+		const rows = () => [...target.querySelectorAll('.pp-ov-rows > li')].map((li) => li.getAttribute('data-path'));
+		expect(rows()).toEqual(['T/子.md', 'T/孙.md']);
+		expect(target.querySelector('[data-path="T/孙.md"] .pp-ov-row')?.classList.contains('is-selected')).toBe(true);
+		expect(target.querySelector('[data-path="T/孙.md"] .pp-ov-detail')).not.toBeNull();
+
+		// Clicking a row selects it on the timeline too; the project title goes back to the project.
+		target.querySelector<HTMLButtonElement>('[data-path="T/子.md"] .pp-ov-row')!.click();
+		flushSync();
+		expect(target.querySelector('.pp-row.is-selected')?.getAttribute('data-row')).toBe('T/子.md');
+		target.querySelector<HTMLButtonElement>('.pp-ov-title')!.click();
+		flushSync();
+		expect(target.querySelector('.pp-row.is-selected')?.getAttribute('data-row')).toBe('T/父.md');
+		destroy();
+	});
+
+	it('logs progress for the chosen branch from the record dialog', async () => {
+		const actions = fakeActions();
+		const { target, destroy } = await renderApp(actions);
+		target.querySelector<HTMLElement>('[data-row="T/子.md"] .pp-label')!.click();
+		flushSync();
+		const form = openRecord(target);
+		const which = field(target.querySelector('.pp-modal')!, '任务') as unknown as HTMLSelectElement;
+		expect(which.value).toBe('T/子.md');
+		type(which, 'T/孙.md');
+		const again = target.querySelector<HTMLFormElement>('.pp-modal form')!;
+		expect(again).not.toBe(form);
+		type(field(again, '做了什么'), '孙任务推进');
+		await submit(again);
+		expect(actions.recordProgress).toHaveBeenCalledWith('T/孙.md', expect.objectContaining({ note: '孙任务推进' }));
 		destroy();
 	});
 
@@ -364,6 +399,7 @@ describe('detail beside the timeline (0.9.0)', () => {
 		await settle();
 		expect(actions.checkProgress).toHaveBeenCalledWith('T/父.md', 0, true);
 
+		menuItem(target, '项目颜色');
 		target.querySelector<HTMLButtonElement>('.pp-swatch-btn[aria-label="颜色 3"]')!.click();
 		await settle();
 		expect(actions.setColor).toHaveBeenCalledWith('T/父.md', '#c8643f');
@@ -378,7 +414,7 @@ describe('detail beside the timeline (0.9.0)', () => {
 		const { target, destroy } = await renderApp(actions);
 		target.querySelector<HTMLElement>('.pp-row:not(.pp-row-head) .pp-label')!.click();
 		flushSync();
-		const form = target.querySelector<HTMLFormElement>('.pp-record form')!;
+		const form = openRecord(target);
 		type(field(form, '做了什么'), '下周补实验');
 		form.querySelector<HTMLInputElement>('.pp-todo-check input')!.click();
 		await submit(form);
@@ -476,10 +512,10 @@ describe('P5: priority, order, finish date, periods', () => {
 		const { target, destroy } = await renderApp(actions);
 		target.querySelector<HTMLElement>('[data-row="T/父.md"] .pp-label')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
 		flushSync();
-		const form = target.querySelector<HTMLFormElement>('.pp-record form')!;
+		const form = openRecord(target);
 		type(field(form, '截止日期'), '2026-12-01');
 		await submit(form);
-		expect(target.querySelector('.pp-record .pp-form-error')?.textContent).toContain('截止日期');
+		expect(target.querySelector('.pp-modal .pp-form-error')?.textContent).toContain('截止日期');
 		type(field(form, '截止日期'), '2026-12-20');
 		await submit(form);
 		expect(actions.recordProgress).toHaveBeenCalledWith('T/父.md', expect.objectContaining({ date: '2026-12-12', end: '2026-12-20' }));

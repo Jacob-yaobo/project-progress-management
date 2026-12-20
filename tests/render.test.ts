@@ -3,7 +3,8 @@ import { flushSync, mount, unmount, type Component } from 'svelte';
 import { describe, expect, it } from 'vitest';
 import type { TaskRecord } from '../src/data/types';
 import SelectedPanel from '../src/ui/SelectedPanel.svelte';
-import TaskDetail from '../src/ui/TaskDetail.svelte';
+import ProjectPanel from '../src/ui/ProjectPanel.svelte';
+import { projectOverview } from '../src/ui/timeline/overview';
 import TimelineGrid from '../src/ui/TimelineGrid.svelte';
 import ProgressForm from '../src/ui/forms/ProgressForm.svelte';
 import App from '../src/ui/App.svelte';
@@ -20,14 +21,17 @@ const record: TaskRecord = {
 };
 
 const detailCallbacks = {
-	today: '2026-12-12',
+	onClose: () => {},
+	onSelect: () => {},
+	openNote: () => {},
+	onRecord: () => {},
 	onEdit: () => {},
 	onAddBranch: () => {},
 	onDelete: () => {},
-	onRecord: () => Promise.resolve(),
 	onEditEntry: () => {},
 	onDeleteEntry: () => {},
 };
+const overviewOf = (records: TaskRecord[], path: string) => projectOverview(records, path, '2026-12-12')!;
 
 function render<P extends Record<string, unknown>>(component: Component<P>, props: P) {
 	const target = document.createElement('div');
@@ -38,14 +42,9 @@ function render<P extends Record<string, unknown>>(component: Component<P>, prop
 }
 
 describe('lists with duplicate progress entries', () => {
-	it('TaskDetail shows every entry', () => {
-		const { target, destroy } = render(TaskDetail, {
-			record,
-			missingParent: undefined,
-			branches: [],
-			onClose: () => {},
-			onOpen: () => {},
-			openNote: () => {},
+	it('the project panel shows every entry', () => {
+		const { target, destroy } = render(ProjectPanel, {
+			overview: overviewOf([record], record.task.path),
 			...detailCallbacks,
 		});
 		expect(target.querySelectorAll('.pp-log li')).toHaveLength(4);
@@ -158,13 +157,9 @@ describe('orphan branches and cancelled tasks', () => {
 	});
 
 	it('flags it in the task detail too', () => {
-		const { target, destroy } = render(TaskDetail, {
-			record: orphan,
+		const { target, destroy } = render(ProjectPanel, {
+			overview: overviewOf([orphan], orphan.task.path),
 			missingParent: '已删除的父任务',
-			branches: [],
-			onClose: () => {},
-			onOpen: () => {},
-			openNote: () => {},
 			...detailCallbacks,
 		});
 		expect(target.querySelector('.pp-warning')?.textContent).toContain('[[已删除的父任务]]');
@@ -268,13 +263,8 @@ describe('details under a progress entry (0.12.0)', () => {
 			],
 		};
 		const rendered: string[] = [];
-		const { target, destroy } = render(TaskDetail, {
-			record: withDetails,
-			missingParent: undefined,
-			branches: [],
-			onClose: () => {},
-			onOpen: () => {},
-			openNote: () => {},
+		const { target, destroy } = render(ProjectPanel, {
+			overview: overviewOf([withDetails], withDetails.task.path),
 			renderMarkdown: (el: HTMLElement, markdown: string) => {
 				rendered.push(markdown);
 				el.textContent = markdown;
