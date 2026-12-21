@@ -14,7 +14,11 @@ export interface ProgressEntry {
 	/** Last day of the period the entry covers, YYYY-MM-DD, if more than one day. */
 	end?: string;
 	status?: TaskStatus;
-	/** 0–100 */
+	/**
+	 * 0–100. Only read from notes written before data format v0.6; the
+	 * plugin no longer shows or writes percentages (progress is counted from
+	 * finished branches instead).
+	 */
 	progress?: number;
 	note: string;
 	/**
@@ -262,11 +266,20 @@ export function replaceProgressEntry(note: string, index: number, entry: Progres
 	return editEntryLines(note, index, formatEntryLines(entry), true);
 }
 
-/** Ticks or unticks the box of the entry at `index`, adding a box if the line had none. Details stay as they are. */
-export function setEntryChecked(note: string, index: number, checked: boolean): string {
+/**
+ * Ticks or unticks the box of the entry at `index`, adding a box if the line
+ * had none. Details stay as they are. With `date`, ticking an open to-do also
+ * moves it to that day, so it becomes a log entry of the day it was done.
+ */
+export function setEntryChecked(note: string, index: number, checked: boolean, date?: string): string {
 	const entry = parseProgressLog(note).entries[index];
 	if (!entry) throw new Error(`Progress entry ${index} not found.`);
-	return editEntryLines(note, index, [formatEntry({ ...entry, checked })], false);
+	const next: ProgressEntry = { ...entry, checked };
+	if (checked && date && isOpenTodo(entry)) {
+		next.date = date;
+		if (next.end && next.end <= date) delete next.end;
+	}
+	return editEntryLines(note, index, [formatEntry(next)], false);
 }
 
 /** Removes the entry at `index` (0 = newest, as returned by parseProgressLog) and its details. */

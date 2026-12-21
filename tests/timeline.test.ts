@@ -8,7 +8,7 @@ import { taskColors } from '../src/ui/timeline/colors';
 
 function rec(path: string, opts: Partial<Task> = {}, logDates: string[] = []): TaskRecord {
 	return {
-		task: { path, title: path, project: 'P', status: '进行中', start: '2026-12-01', progress: 0, ...opts },
+		task: { path, title: path, project: 'P', status: '进行中', start: '2026-12-01', ...opts },
 		description: '',
 		log: logDates.map((date) => ({ date, note: '' })),
 	};

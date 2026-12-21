@@ -36,8 +36,6 @@ export function periodOf(mode: PeriodMode, offset: number, today: string): Perio
 export type Change =
 	| { kind: 'done' }
 	| { kind: 'blocked' }
-	| { kind: 'progress'; from: number; to: number }
-	| { kind: 'level'; value: number }
 	| { kind: 'none' };
 
 export interface PeriodItem {
@@ -68,9 +66,7 @@ export interface PeriodSummary {
 function changeOf(entry: ProgressEntry, previous: ProgressEntry | undefined): Change {
 	if (entry.status === '已完成' && previous?.status !== '已完成') return { kind: 'done' };
 	if (entry.status === '受阻') return { kind: 'blocked' };
-	if (entry.progress === undefined) return { kind: 'none' };
-	const from = previous?.progress ?? 0;
-	return entry.progress > from ? { kind: 'progress', from, to: entry.progress } : { kind: 'level', value: entry.progress };
+	return { kind: 'none' };
 }
 
 /** The top-level task above `record` (itself if it has no parent); stops on loops and missing parents. */
@@ -142,17 +138,13 @@ export function periodLabel(period: Period): string {
 	return `${shortDate(period.start)} – ${shortDate(period.end)}`;
 }
 
-/** The chip beside an entry: `30% → 60%`, `✓ 完成`, `受阻`, or the level reached. */
+/** The chip beside an entry: `✓ 完成` or `受阻`; none for a plain log entry. */
 export function changeLabel(change: Change): string {
 	switch (change.kind) {
 		case 'done':
 			return t('changeDone');
 		case 'blocked':
 			return statusLabel('受阻');
-		case 'progress':
-			return `${change.from}% → ${change.to}%`;
-		case 'level':
-			return `${change.value}%`;
 		default:
 			return '';
 	}

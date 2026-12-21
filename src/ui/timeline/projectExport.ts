@@ -7,6 +7,7 @@
 import type { ProgressEntry } from '../../data/progressLog';
 import type { TaskRecord } from '../../data/types';
 import { priorityLabel, statusLabel, t } from '../../i18n';
+import { leafCounts, type LeafCount } from './structure';
 import { compareTasks } from './tree';
 
 interface Node {
@@ -34,12 +35,12 @@ function walk(records: TaskRecord[], root: TaskRecord): Node[] {
 	return out;
 }
 
-/** `进行中 · 60% · 优先级 高 · 截止 2026-12-20`: the short form used in the outline. */
-function brief(record: TaskRecord): string {
-	const { status, progress, priority, due, done } = record.task;
+/** `进行中 · 2 / 3 完成 · 优先级 高 · 截止 2026-12-20`: the short form used in the outline. */
+function brief(record: TaskRecord, leaves: LeafCount | undefined): string {
+	const { status, priority, due, done } = record.task;
 	return [
 		statusLabel(status),
-		`${progress}%`,
+		leaves ? t('leavesDone', { done: leaves.done, total: leaves.total }) : '',
 		priority ? t('priorityPill', { p: priorityLabel(priority) }) : '',
 		done ? t('doneOn', { date: done }) : due ? t('dueOn', { date: due }) : '',
 	]
@@ -51,9 +52,7 @@ function brief(record: TaskRecord): string {
 export function entryMarkdown(entry: ProgressEntry): string {
 	const box = entry.checked === undefined ? '' : entry.checked ? '[x] ' : '[ ] ';
 	const date = entry.end ? `${entry.date}~${entry.end}` : entry.date;
-	const fields = [date, entry.status ? statusLabel(entry.status) : '', entry.progress !== undefined ? `${entry.progress}%` : '', entry.note].filter(
-		Boolean,
-	);
+	const fields = [date, entry.status ? statusLabel(entry.status) : '', entry.note].filter(Boolean);
 	const lines = [`- ${box}${fields.join(' · ')}`];
 	if (entry.details) lines.push(...entry.details.split('\n').map((l) => (l.trim() ? `  ${l}` : '')));
 	return lines.join('\n');
@@ -65,6 +64,7 @@ export function entryMarkdown(entry: ProgressEntry): string {
  */
 export function projectMarkdown(records: TaskRecord[], record: TaskRecord, ancestors: TaskRecord[], today: string): string {
 	const nodes = walk(records, record);
+	const counts = leafCounts(records);
 	const entries = nodes.reduce((n, { record: r }) => n + r.log.length, 0);
 	const lines = [`# ${record.task.title}`, ''];
 	if (ancestors.length) lines.push(t('exportBranchOf', { path: ancestors.map((a) => a.task.title).join(' / ') }), '');
@@ -72,15 +72,16 @@ export function projectMarkdown(records: TaskRecord[], record: TaskRecord, ances
 
 	if (nodes.length > 1) {
 		lines.push('', `## ${t('exportOutline')}`, '');
-		for (const { record: r, depth } of nodes) lines.push(`${'  '.repeat(depth)}- ${r.task.title}${t('colon')}${brief(r)}`);
+		for (const { record: r, depth } of nodes) lines.push(`${'  '.repeat(depth)}- ${r.task.title}${t('colon')}${brief(r, counts.get(r.task.path))}`);
 	}
 
 	for (const { record: r, depth, trail } of nodes) {
 		const task = r.task;
 		lines.push('', `## ${depth === 0 ? task.title : trail.join(' / ')}`, '');
+		const leaves = counts.get(task.path);
 		const fields = [
 			[t('exportStatus'), statusLabel(task.status)],
-			[t('exportProgress'), `${task.progress}%`],
+			[t('exportProgress'), leaves ? t('leavesDone', { done: leaves.done, total: leaves.total }) : ''],
 			[t('exportPriority'), task.priority ? priorityLabel(task.priority) : ''],
 			[t('exportProject'), task.project],
 			[t('exportStart'), task.start],

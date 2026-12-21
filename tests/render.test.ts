@@ -13,9 +13,9 @@ import { taskSpans } from '../src/ui/timeline/scale';
 
 // Two entries with the same date and note: this used to crash the view
 // because the lists were keyed by date + note.
-const duplicate = { date: '2026-12-10', status: '进行中' as const, progress: 50, note: '同一条说明' };
+const duplicate = { date: '2026-12-10', status: '进行中' as const, note: '同一条说明' };
 const record: TaskRecord = {
-	task: { path: 'Projects/tasks/A.md', title: 'A', project: 'P', status: '进行中', start: '2026-12-01', due: '2026-12-20', progress: 50 },
+	task: { path: 'Projects/tasks/A.md', title: 'A', project: 'P', status: '进行中', start: '2026-12-01', due: '2026-12-20' },
 	description: '',
 	log: [duplicate, { ...duplicate }, { date: '2026-12-10', note: '' }, { date: '2026-12-10', note: '' }],
 };
@@ -47,7 +47,7 @@ describe('lists with duplicate progress entries', () => {
 			overview: overviewOf([record], record.task.path),
 			...detailCallbacks,
 		});
-		expect(target.querySelectorAll('.pp-log li')).toHaveLength(4);
+		expect(target.querySelectorAll('.pp-ov-log li, .pp-ov-todos li')).toHaveLength(4);
 		destroy();
 	});
 
@@ -253,8 +253,8 @@ describe('details under a progress entry (0.12.0)', () => {
 		const withDetails: TaskRecord = {
 			...record,
 			log: [
-				{ date: '2026-12-15', status: '进行中', progress: 60, note: '完成数据清洗', details: '- 剔除了 12 例\n- 原因：ID 对不上' },
-				{ date: '2026-12-10', status: '进行中', progress: 40, note: '影像 ID 对齐' },
+				{ date: '2026-12-15', status: '进行中', note: '完成数据清洗', details: '- 剔除了 12 例\n- 原因：ID 对不上' },
+				{ date: '2026-12-10', status: '进行中', note: '影像 ID 对齐' },
 			],
 		};
 		const rendered: string[] = [];
@@ -270,7 +270,6 @@ describe('details under a progress entry (0.12.0)', () => {
 		const toggles = target.querySelectorAll<HTMLButtonElement>('.pp-details-toggle');
 		expect(toggles).toHaveLength(1);
 		expect(toggles[0]?.getAttribute('aria-expanded')).toBe('false');
-		expect(target.querySelector('.pp-log li')?.textContent).toContain('详细说明 2 条');
 		expect(target.querySelector('.pp-entry-details')).toBeNull();
 
 		toggles[0]?.click();
@@ -290,7 +289,7 @@ describe('details field in the progress form (0.12.0)', () => {
 	it('fills in existing details and saves the edited text as sub-items', async () => {
 		const saved: unknown[] = [];
 		const { target, destroy } = render(ProgressForm, {
-			initial: { date: '2026-12-15', status: '进行中' as const, progress: 60, note: '完成数据清洗', details: '- 剔除了 12 例\n\t- 原因' },
+			initial: { date: '2026-12-15', status: '进行中' as const, note: '完成数据清洗', details: '- 剔除了 12 例\n\t- 原因' },
 			submitLabel: '保存',
 			onSubmit: (entry: unknown) => {
 				saved.push(entry);

@@ -3,6 +3,7 @@
 	import { shortDate, toDay } from './timeline/dates';
 	import type { Period } from './timeline/period';
 	import { makeScale, timelineRange, type Zoom } from './timeline/scale';
+	import { activityOf, entryKind, type LeafCount } from './timeline/structure';
 	import type { Row } from './timeline/tree';
 	import { PRIORITIES } from '../data/types';
 	import { isOpenTodo, type ProgressEntry } from '../data/progressLog';
@@ -36,6 +37,8 @@
 		colors?: ReadonlyMap<string, string>;
 		/** Day or week picked under the timeline; drawn as a band across all rows. */
 		period?: Period;
+		/** Leaf counts of tasks with branches (leafCounts over all tasks, not only the shown rows). */
+		leaves?: ReadonlyMap<string, LeafCount>;
 	}
 	let {
 		rows,
@@ -55,12 +58,36 @@
 		showPriority = false,
 		colors = new Map<string, string>(),
 		period,
+		leaves = new Map<string, LeafCount>(),
 	}: Props = $props();
 
-	/** How much of the bar is filled: the progress, none for tasks not started or cancelled. */
-	function fill(status: string, progress: number): number {
-		if (status === '未开始' || status === '已取消') return 0;
-		return status === '已完成' ? 100 : progress;
+	/**
+	 * How full the status circle is: the share of done leaves for a task with
+	 * branches, half for a leaf in progress (a leaf only has a status).
+	 */
+	function ring(path: string, status: string): number {
+		const count = leaves.get(path);
+		if (count) return count.total ? Math.round((count.done / count.total) * 100) : 0;
+		return status === '进行中' ? 50 : 0;
+	}
+
+	/**
+	 * The parts of a leaf's bar, in px from the bar's left edge. The bar is the
+	 * plan (start to due); `active` runs from the first to the last day
+	 * something was logged; `blocked` from the day it got blocked to the end;
+	 * `idle` (in lane px) from the last entry to today while it is in progress.
+	 * Only dates, never a share of work: a timeline shows time.
+	 */
+	function leafParts(row: Row, left: number, width: number) {
+		const { task } = row.record;
+		const act = activityOf(row.record);
+		const at = (d: string) => Math.min(width, Math.max(0, scale.x(d) + scale.dayWidth / 2 - left));
+		const open = task.status === '进行中' || task.status === '受阻';
+		const active = open && act.first && act.last ? { from: at(act.first), to: Math.max(at(act.last), at(act.first) + 4) } : undefined;
+		const blocked = task.status === '受阻' ? at(act.blockedSince ?? task.start) : undefined;
+		const lastX = act.last ? scale.x(act.last) + scale.dayWidth / 2 : undefined;
+		const idle = task.status === '进行中' && lastX !== undefined && act.last! < today ? { from: lastX + 6, to: todayCenter } : undefined;
+		return { active, blocked, idle };
 	}
 
 	/** The note beside a bar comes from the latest entry that is not an open to-do. */
@@ -201,13 +228,17 @@
 {#snippet legend()}
 <div class="pp-pop pp-legend" role="dialog" aria-label={t('legend')}>
 	<span class="pp-legend-title">{t('legendColors')}</span>
-	<span><i class="pp-status is-active" style:--pp-p="60%"></i><i class="pp-swatch is-active"><i class="pp-bar-fill" style:width="60%"></i></i>{statusLabel('进行中')} · {t('legendProgress')}</span>
-	<span><i class="pp-status is-blocked">!</i><i class="pp-swatch is-blocked"><i class="pp-bar-fill" style:width="30%"></i></i>{statusLabel('受阻')}</span>
+	<span><i class="pp-status is-active" style:--pp-p="50%"></i><i class="pp-swatch is-active"><i class="pp-bar-fill" style:left="5px" style:width="10px"></i></i>{statusLabel('进行中')} · {t('legendActive')}</span>
+	<span><i class="pp-legend-idle"></i>{t('legendIdle')}</span>
+	<span><i class="pp-status is-blocked">!</i><i class="pp-swatch is-blocked"><i class="pp-bar-block" style:left="8px"></i></i>{statusLabel('受阻')}</span>
 	<span><i class="pp-status is-todo"></i><i class="pp-swatch is-todo"></i>{statusLabel('未开始')}</span>
-	<span><i class="pp-status is-done"><Icon name="check" size={9} /></i><i class="pp-swatch is-done"><i class="pp-bar-fill" style:width="100%"></i></i>{statusLabel('已完成')}</span>
+	<span><i class="pp-status is-done"><Icon name="check" size={9} /></i><i class="pp-swatch is-done"></i>{statusLabel('已完成')}</span>
 	<span><i class="pp-status is-cancelled"></i><i class="pp-swatch is-cancelled"></i>{statusLabel('已取消')}</span>
+	<span><i class="pp-swatch is-parent"></i><i class="pp-segs"><i class="is-done"></i><i class="is-active"></i><i class="is-todo"></i></i>{t('legendParent')}</span>
 	<span><i class="pp-legend-branch"></i>{t('legendBranch')}</span>
 	<span><i class="pp-legend-dot"></i>{t('legendEntry')}</span>
+	<span><i class="pp-legend-dot is-blocked"></i>{t('legendEntryBlocked')}</span>
+	<span><i class="pp-legend-dot is-done"></i>{t('legendEntryDone')}</span>
 	<span><i class="pp-legend-dot is-todo"></i>{t('legendTodo')}</span>
 	<span><i class="pp-legend-seg"></i>{t('legendPeriod')}</span>
 	<span><i class="pp-legend-today"></i>{t('today')}</span>
@@ -315,7 +346,7 @@
 					{/if}
 					<span
 						class="pp-status {statusClass(task.status)}"
-						style:--pp-p="{fill(task.status, task.progress)}%"
+						style:--pp-p="{ring(task.path, task.status)}%"
 						role="img"
 						aria-label={statusLabel(task.status)}
 					>
@@ -355,16 +386,36 @@
 								style:width="{cn.width}px"
 							></div>
 						{/if}
-						<button
-							class="pp-bar {statusClass(task.status)}"
-							class:is-root={row.depth === 0}
-							style:left="{left}px"
-							style:width="{width}px"
-							aria-label="{task.title}，{task.progress}%"
-							onclick={() => tap(task.path)}
-							ondblclick={() => onOpen(task.path)}
-							><span class="pp-bar-fill" style:width="{fill(task.status, task.progress)}%"></span></button
-						>
+						{@const count = leaves.get(task.path)}
+						{#if count}
+							<button
+								class="pp-bar is-parent {statusClass(task.status)}"
+								class:is-root={row.depth === 0}
+								style:left="{left}px"
+								style:width="{width}px"
+								aria-label="{task.title}，{t('leavesDone', { done: count.done, total: count.total })}"
+								onclick={() => tap(task.path)}
+								ondblclick={() => onOpen(task.path)}
+							></button>
+						{:else}
+							{@const parts = leafParts(row, left, width)}
+							{#if parts.idle && parts.idle.to > parts.idle.from}
+								<span class="pp-idle" style:left="{parts.idle.from}px" style:width="{parts.idle.to - parts.idle.from}px" aria-hidden="true"></span>
+							{/if}
+							<button
+								class="pp-bar {statusClass(task.status)}"
+								class:is-root={row.depth === 0}
+								style:left="{left}px"
+								style:width="{width}px"
+								aria-label="{task.title}，{statusLabel(task.status)}"
+								onclick={() => tap(task.path)}
+								ondblclick={() => onOpen(task.path)}
+								>{#if parts.active}<span class="pp-bar-fill" style:left="{parts.active.from}px" style:width="{parts.active.to - parts.active.from}px"></span>{/if}{#if parts.blocked !== undefined}<span
+										class="pp-bar-block"
+										style:left="{parts.blocked}px"
+									></span>{/if}</button
+							>
+						{/if}
 						{#each log as entry, i (i)}
 							{#if entry.end && entry.date >= span[0]}
 								{@const a = scale.x(entry.date) + scale.dayWidth / 2}
@@ -373,12 +424,14 @@
 						{/each}
 						{#each log as entry, i (i)}
 							{#if entry.date >= span[0] && entry.date <= span[1]}
-								<span class="pp-dot" class:is-todo={isOpenTodo(entry)} style:left="{scale.x(entry.date) + scale.dayWidth / 2 - 5}px" title="{entry.date}{entry.end ? ` → ${entry.end}` : ''} {isOpenTodo(entry) ? '☐ ' : ''}{entry.note}"></span>
+								<span class="pp-dot is-{entryKind(entry)}" style:left="{scale.x(entry.date) + scale.dayWidth / 2 - 5}px" title="{entry.date}{entry.end ? ` → ${entry.end}` : ''} {isOpenTodo(entry) ? '☐ ' : ''}{entry.note}"></span>
 							{/if}
 						{/each}
 						{#if !compact}
 							<span class="pp-bar-note" style:left="{noteX(left + width, log)}px">
-								{lastNote(log)}
+								{#if count}<span class="pp-segs" aria-hidden="true">{#each count.statuses as st, k (k)}<i class={statusClass(st)}></i>{/each}</span><b class="pp-leafcount"
+										>{t('leavesDone', { done: count.done, total: count.total })}</b
+									>{:else}{lastNote(log)}{/if}
 								{#if row.depth === 0 && task.due}<span class="pp-bar-due">　{t('dueOn', { date: shortDate(task.due) })}</span>{/if}
 							</span>
 						{/if}

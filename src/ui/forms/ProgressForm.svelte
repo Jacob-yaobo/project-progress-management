@@ -6,7 +6,7 @@
 
 	interface Props {
 		/** `checked` is the entry's box, when it has one (false = an open to-do). */
-		initial: { date: string; end?: string; status: TaskStatus; progress: number; note: string; checked?: boolean; details?: string };
+		initial: { date: string; end?: string; status: TaskStatus; note: string; checked?: boolean; details?: string };
 		submitLabel: string;
 		onSubmit: (entry: ProgressEntry) => Promise<void>;
 		onCancel?: () => void;
@@ -34,14 +34,8 @@
 		if (autofocus) noteInput?.focus();
 	});
 
-	/** Reaching 100% means done, as in the design. */
-	function onProgressInput(event: Event & { currentTarget: HTMLInputElement }) {
-		if (Number(event.currentTarget.value) >= 100) values.status = '已完成';
-	}
-
 	function setStatus(status: TaskStatus) {
 		values.status = status;
-		if (status === '已完成') values.progress = 100;
 	}
 
 	async function submit(event: SubmitEvent) {
@@ -55,10 +49,9 @@
 			error = t('errDueBeforeStart');
 			return;
 		}
-		const progress = Math.min(100, Math.max(0, Math.round(Number(values.progress) || 0)));
 		busy = true;
 		try {
-			const entry: ProgressEntry = { date: values.date, status: values.status, progress, note: values.note.trim() };
+			const entry: ProgressEntry = { date: values.date, status: values.status, note: values.note.trim() };
 			if (values.end && values.end > values.date) entry.end = values.end;
 			const details = detailsFromText(detailsText);
 			if (details) entry.details = details;
@@ -105,14 +98,6 @@
 			</select>
 		</label>
 	</div>
-	<label class="pp-form-field">
-		<span>{t('progress')}</span>
-		<div class="pp-range">
-			<input type="range" min="0" max="100" step="5" bind:value={values.progress} oninput={onProgressInput} aria-label={t('progress')} />
-			<input type="number" min="0" max="100" bind:value={values.progress} oninput={onProgressInput} aria-label={t('progressPercent')} />
-			<span class="pp-muted">%</span>
-		</div>
-	</label>
 	{#if showTodo}
 		<label class="pp-check pp-todo-check"><input type="checkbox" bind:checked={todo} />{t('asTodo')}</label>
 	{/if}

@@ -26,7 +26,6 @@ export interface Task {
 	status: TaskStatus;
 	start: string;
 	due?: string;
-	progress: number;
 	priority?: Priority;
 	/** Position among siblings of the same priority; lower comes first. */
 	order?: number;
