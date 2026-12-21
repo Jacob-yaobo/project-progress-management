@@ -29,7 +29,7 @@
 		tapOpens?: boolean;
 		/** Bar span per task path, already widened to cover branches (taskSpans). */
 		spans: ReadonlyMap<string, [string, string]>;
-		/** Moves a task before or after a sibling of the same priority. */
+		/** Moves a task before or after a sibling (same parent). */
 		onReorder?: (path: string, target: string, after: boolean) => void;
 		/** A priority mark at the start of every row; otherwise only a red ↑ after high-priority names. */
 		showPriority?: boolean;
@@ -106,8 +106,8 @@
 	}
 
 	// ----- drag to reorder -----
-	/** Siblings that can trade places: same parent and same priority. */
-	const groupOf = (row: Row) => `${row.record.task.parent ?? ''}|${row.record.task.priority ?? ''}`;
+	/** Siblings that can trade places: same parent, whatever their priority. */
+	const groupOf = (row: Row) => row.record.task.parent ?? '';
 	let dragPath = $state<string | undefined>(undefined);
 	let drop = $state<{ path: string; after: boolean } | undefined>(undefined);
 

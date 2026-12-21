@@ -23,16 +23,16 @@ export function missingParent(record: TaskRecord, knownPaths: ReadonlySet<string
 const rank = (r: TaskRecord) => (r.task.priority ? PRIORITIES.indexOf(r.task.priority) : PRIORITIES.length);
 
 /**
- * Timeline order among siblings: priority (高, 中, 低, none), then the saved
- * order from drag-and-drop (tasks with one first), then start date and title.
+ * Timeline order among siblings: the saved order from drag-and-drop first
+ * (tasks with one come first), so a task stays where it was dropped whatever
+ * its priority. Tasks never dragged follow by priority (高, 中, 低, none),
+ * then start date and title.
  */
 export function compareTasks(a: TaskRecord, b: TaskRecord): number {
-	const byRank = rank(a) - rank(b);
-	if (byRank) return byRank;
 	const oa = a.task.order, ob = b.task.order;
 	if (oa !== undefined && ob !== undefined && oa !== ob) return oa - ob;
 	if ((oa === undefined) !== (ob === undefined)) return oa === undefined ? 1 : -1;
-	return a.task.start.localeCompare(b.task.start) || a.task.title.localeCompare(b.task.title, 'zh');
+	return rank(a) - rank(b) || a.task.start.localeCompare(b.task.start) || a.task.title.localeCompare(b.task.title, 'zh');
 }
 
 /** Siblings of a task (same parent, or both top level) in timeline order, the task included. */
