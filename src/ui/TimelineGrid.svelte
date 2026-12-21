@@ -39,6 +39,8 @@
 		period?: Period;
 		/** Leaf counts of tasks with branches (leafCounts over all tasks, not only the shown rows). */
 		leaves?: ReadonlyMap<string, LeafCount>;
+		/** Adds a branch under a task; shown as a + at the end of a row on hover. */
+		onAddBranch?: (path: string) => void;
 	}
 	let {
 		rows,
@@ -58,6 +60,7 @@
 		showPriority = false,
 		colors = new Map<string, string>(),
 		period,
+		onAddBranch,
 		leaves = new Map<string, LeafCount>(),
 	}: Props = $props();
 
@@ -370,6 +373,18 @@
 							{/if}
 						</div>
 					</div>
+					{#if onAddBranch}
+						<button
+							class="pp-row-add"
+							aria-label={t('addBranchFor', { title: task.title })}
+							title={t('addBranch')}
+							onclick={(e) => {
+								e.stopPropagation();
+								onAddBranch(task.path);
+							}}
+							ondblclick={(e) => e.stopPropagation()}><Icon name="plus" size={14} /></button
+						>
+					{/if}
 				</div>
 				<div class="pp-lane" style:width="{scale.width}px">
 					<div class="pp-today-line is-faint" style:left="{todayCenter - 1}px"></div>

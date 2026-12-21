@@ -225,6 +225,31 @@ describe('task detail', () => {
 		destroy();
 	});
 
+	it('adds a branch from the + at the end of a timeline row', async () => {
+		const actions = fakeActions();
+		const { target, destroy } = await renderApp(actions);
+		const add = target.querySelector<HTMLButtonElement>('.pp-row[data-row="T/子.md"] .pp-row-add')!;
+		expect(add.getAttribute('aria-label')).toBe('给「子」添加分支');
+		add.click();
+		flushSync();
+		// the + does not select the row
+		expect(target.querySelector('.pp-detail')).toBeNull();
+		const form = target.querySelector<HTMLFormElement>('.pp-modal form')!;
+		expect(field(form, '作为哪个任务的分支').value).toBe('T/子.md');
+		destroy();
+	});
+
+	it('adds a branch from an opened branch in the project panel', async () => {
+		const actions = fakeActions();
+		const { target, destroy } = await openParent(actions);
+		target.querySelector<HTMLButtonElement>('.pp-ov-row')!.click();
+		flushSync();
+		button(target.querySelector('.pp-ov-detail')!, '分支').click();
+		flushSync();
+		expect(field(target.querySelector<HTMLFormElement>('.pp-modal form')!, '作为哪个任务的分支').value).toBe('T/子.md');
+		destroy();
+	});
+
 	it('records progress with today and the current status as defaults', async () => {
 		const actions = fakeActions();
 		const { target, destroy } = await openParent(actions);

@@ -1,11 +1,11 @@
 <script lang="ts">
 	import Icon from './Icon.svelte';
-	import { isOpenTodo, type ProgressEntry } from '../data/progressLog';
+	import type { ProgressEntry } from '../data/progressLog';
 	import { PRIORITIES, type TaskRecord, type TaskStatus } from '../data/types';
 	import { PALETTE } from './timeline/colors';
 	import { shortDate } from './timeline/dates';
 	import { attentionScore, STALE_DAYS, type Overview, type OverviewRow } from './timeline/overview';
-	import { entryKind, type LeafCount } from './timeline/structure';
+	import { entryKind, orderedLog, type LeafCount } from './timeline/structure';
 	import { priorityLabel, statusLabel, t } from '../i18n';
 
 	interface Props {
@@ -211,12 +211,11 @@
 {#snippet entries(record: TaskRecord)}
 	{@const path = record.task.path}
 	{@const all = !!allEntries[path]}
-	{@const todos = record.log.map((entry, i) => ({ entry, i })).filter((x) => isOpenTodo(x.entry))}
-	{@const logged = record.log.map((entry, i) => ({ entry, i })).filter((x) => !isOpenTodo(x.entry))}
+	{@const { todos, logged } = orderedLog(record.log)}
 	{@const list = all ? logged : logged.slice(0, ENTRY_LIMIT)}
 	{#if todos.length}
 		<ul class="pp-ov-todos">
-			{#each todos as { entry, i } (i)}
+			{#each todos as { entry, index: i } (i)}
 				<li>
 					<input
 						type="checkbox"
@@ -239,7 +238,7 @@
 		{#if !todos.length}<p class="pp-muted pp-small">{t('ovNoEntries')}</p>{/if}
 	{:else}
 		<ul class="pp-ov-log">
-			{#each list as { entry, i } (i)}
+			{#each list as { entry, index: i } (i)}
 				{@const kind = entryKind(entry)}
 				{@const shownDetails = !!entry.details && !!expanded[entryKey(path, entry)]}
 				<li>
@@ -400,10 +399,10 @@
 											.join(' · ')}
 									</p>
 									<button class="pp-icon-btn is-small" aria-label={t('edit')} title={t('edit')} onclick={() => onEdit(r.task.path)}><Icon name="pencil" size={14} /></button>
-									<button class="pp-icon-btn is-small" aria-label={t('addBranch')} title={t('addBranch')} onclick={() => onAddBranch(r.task.path)}><Icon name="git-branch-plus" size={14} /></button>
 									<button class="pp-icon-btn is-small" aria-label={t('openNote')} title={t('openNote')} onclick={() => openNote(r.task.path)}><Icon name="file-text" size={14} /></button>
 									<button class="pp-icon-btn is-small pp-btn-danger-text" aria-label={t('delete')} title={t('delete')} onclick={() => onDelete(r.task.path)}><Icon name="trash-2" size={14} /></button>
 									<span class="pp-spacer"></span>
+									<button class="pp-btn is-small pp-ov-addbranch" onclick={() => onAddBranch(r.task.path)}><Icon name="plus" size={13} />{t('branchBtn')}</button>
 									<button class="pp-btn pp-btn-primary is-small" onclick={() => onRecord(r.task.path)}><Icon name="plus" size={13} />{t('ovRecord')}</button>
 								</div>
 								{#if r.description}<p class="pp-ov-desc">{r.description}</p>{/if}

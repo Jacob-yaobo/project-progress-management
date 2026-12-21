@@ -7,7 +7,7 @@
 import type { ProgressEntry } from '../../data/progressLog';
 import type { TaskRecord } from '../../data/types';
 import { priorityLabel, statusLabel, t } from '../../i18n';
-import { leafCounts, type LeafCount } from './structure';
+import { leafCounts, orderedLog, type LeafCount } from './structure';
 import { compareTasks } from './tree';
 
 interface Node {
@@ -93,7 +93,10 @@ export function projectMarkdown(records: TaskRecord[], record: TaskRecord, ances
 		if (r.description.trim()) lines.push('', r.description.trim());
 		lines.push('', `**${t('exportLog', { n: r.log.length })}**`, '');
 		if (r.log.length === 0) lines.push(t('noEntries'));
-		else lines.push(...r.log.map(entryMarkdown));
+		else {
+			const { todos, logged } = orderedLog(r.log);
+			lines.push(...[...todos, ...logged].map((x) => entryMarkdown(x.entry)));
+		}
 	}
 	return lines.join('\n') + '\n';
 }
