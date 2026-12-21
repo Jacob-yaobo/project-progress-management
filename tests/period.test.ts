@@ -57,6 +57,16 @@ describe('summarize', () => {
 		expect(byNote.has('A 2026-12-16')).toBe(false);
 	});
 
+	it('marks the entry that pauses a task, once', () => {
+		const r = rec('P', { status: '暂停中' }, [
+			{ date: '2026-12-12', note: 'still parked', status: '暂停中' },
+			{ date: '2026-12-10', note: 'park it', status: '暂停中' },
+			{ date: '2026-12-08', note: 'work' },
+		]);
+		expect(allItems([r]).map((it) => it.change.kind)).toEqual(['none', 'paused', 'none']);
+		expect(summarize([r], { start: '2026-12-07', end: '2026-12-13' }).groups[0]!.paused).toBe(1);
+	});
+
 	it('is empty for a day without entries', () => {
 		const s = summarize(records, { start: '2026-12-13', end: '2026-12-13' });
 		expect(s.entries).toBe(0);
@@ -96,5 +106,6 @@ describe('labels and Markdown', () => {
 		expect(summaryLine(s)).toBe('Entries: 1 · Projects: 1 · Tasks moved: 1 · Tasks done: 1');
 		expect(periodMarkdown(s, period, true, parentTitle)).toContain('- B: 返修已提交 (✓ Done)');
 		expect(changeLabel({ kind: 'blocked' })).toBe('Blocked');
+		expect(changeLabel({ kind: 'paused' })).toBe('Paused');
 	});
 });

@@ -77,20 +77,23 @@
 	/**
 	 * The parts of a leaf's bar, in px from the bar's left edge. The bar is the
 	 * plan (start to due); `active` runs from the first to the last day
-	 * something was logged; `blocked` from the day it got blocked to the end;
-	 * `idle` (in lane px) from the last entry to today while it is in progress.
+	 * something was logged; `blocked` from the day it got blocked to the end,
+	 * `paused` likewise from the day it was paused; `idle` (in lane px) from the
+	 * last entry to today while it is in progress (a paused task gets none: it
+	 * was stopped on purpose).
 	 * Only dates, never a share of work: a timeline shows time.
 	 */
 	function leafParts(row: Row, left: number, width: number) {
 		const { task } = row.record;
 		const act = activityOf(row.record);
 		const at = (d: string) => Math.min(width, Math.max(0, scale.x(d) + scale.dayWidth / 2 - left));
-		const open = task.status === '进行中' || task.status === '受阻';
+		const open = task.status === '进行中' || task.status === '受阻' || task.status === '暂停中';
 		const active = open && act.first && act.last ? { from: at(act.first), to: Math.max(at(act.last), at(act.first) + 4) } : undefined;
 		const blocked = task.status === '受阻' ? at(act.blockedSince ?? task.start) : undefined;
+		const paused = task.status === '暂停中' ? at(act.pausedSince ?? act.last ?? task.start) : undefined;
 		const lastX = act.last ? scale.x(act.last) + scale.dayWidth / 2 : undefined;
 		const idle = task.status === '进行中' && lastX !== undefined && act.last! < today ? { from: lastX + 6, to: todayCenter } : undefined;
-		return { active, blocked, idle };
+		return { active, blocked, paused, idle };
 	}
 
 	/** The note beside a bar comes from the latest entry that is not an open to-do. */
@@ -221,7 +224,7 @@
 
 	function statusClass(status: string): string {
 		return (
-			{ 进行中: 'is-active', 受阻: 'is-blocked', 已完成: 'is-done', 已取消: 'is-cancelled', 未开始: 'is-todo' }[status] ?? 'is-todo'
+			{ 进行中: 'is-active', 暂停中: 'is-paused', 受阻: 'is-blocked', 已完成: 'is-done', 已取消: 'is-cancelled', 未开始: 'is-todo' }[status] ?? 'is-todo'
 		);
 	}
 </script>
@@ -233,6 +236,7 @@
 	<span class="pp-legend-title">{t('legendColors')}</span>
 	<span><i class="pp-status is-active" style:--pp-p="50%"></i><i class="pp-swatch is-active"><i class="pp-bar-fill" style:left="5px" style:width="10px"></i></i>{statusLabel('进行中')} · {t('legendActive')}</span>
 	<span><i class="pp-legend-idle"></i>{t('legendIdle')}</span>
+	<span><i class="pp-status is-paused"></i><i class="pp-swatch is-paused"><i class="pp-bar-pause" style:left="8px"></i></i>{statusLabel('暂停中')}</span>
 	<span><i class="pp-status is-blocked">!</i><i class="pp-swatch is-blocked"><i class="pp-bar-block" style:left="8px"></i></i>{statusLabel('受阻')}</span>
 	<span><i class="pp-status is-todo"></i><i class="pp-swatch is-todo"></i>{statusLabel('未开始')}</span>
 	<span><i class="pp-status is-done"><Icon name="check" size={9} /></i><i class="pp-swatch is-done"></i>{statusLabel('已完成')}</span>
@@ -241,6 +245,7 @@
 	<span><i class="pp-legend-branch"></i>{t('legendBranch')}</span>
 	<span><i class="pp-legend-dot"></i>{t('legendEntry')}</span>
 	<span><i class="pp-legend-dot is-blocked"></i>{t('legendEntryBlocked')}</span>
+	<span><i class="pp-legend-dot is-paused"></i>{t('legendEntryPaused')}</span>
 	<span><i class="pp-legend-dot is-done"></i>{t('legendEntryDone')}</span>
 	<span><i class="pp-legend-dot is-todo"></i>{t('legendTodo')}</span>
 	<span><i class="pp-legend-seg"></i>{t('legendPeriod')}</span>
@@ -428,7 +433,7 @@
 								>{#if parts.active}<span class="pp-bar-fill" style:left="{parts.active.from}px" style:width="{parts.active.to - parts.active.from}px"></span>{/if}{#if parts.blocked !== undefined}<span
 										class="pp-bar-block"
 										style:left="{parts.blocked}px"
-									></span>{/if}</button
+									></span>{/if}{#if parts.paused !== undefined}<span class="pp-bar-pause" style:left="{parts.paused}px"></span>{/if}</button
 							>
 						{/if}
 						{#each log as entry, i (i)}

@@ -47,12 +47,13 @@ export function leafCounts(records: TaskRecord[]): Map<string, LeafCount> {
 	return out;
 }
 
-/** What a log entry is, for its marker: an open to-do, the day a task got blocked or done, or a plain log entry. */
-export type EntryKind = 'todo' | 'blocked' | 'done' | 'log';
+/** What a log entry is, for its marker: an open to-do, the day a task got blocked, paused or done, or a plain log entry. */
+export type EntryKind = 'todo' | 'blocked' | 'paused' | 'done' | 'log';
 
 export function entryKind(entry: ProgressEntry): EntryKind {
 	if (isOpenTodo(entry)) return 'todo';
 	if (entry.status === '受阻') return 'blocked';
+	if (entry.status === '暂停中') return 'paused';
 	if (entry.status === '已完成') return 'done';
 	return 'log';
 }
@@ -67,6 +68,8 @@ export interface Activity {
 	last?: string;
 	/** For a blocked task: the day of the newest entry that set it blocked. */
 	blockedSince?: string;
+	/** For a paused task: the day of the newest entry that paused it. */
+	pausedSince?: string;
 }
 
 export function activityOf(record: TaskRecord): Activity {
@@ -77,6 +80,7 @@ export function activityOf(record: TaskRecord): Activity {
 		const l = lastDay(e);
 		if (isDate(l) && (!out.last || l > out.last)) out.last = l;
 		if (record.task.status === '受阻' && e.status === '受阻' && (!out.blockedSince || e.date > out.blockedSince)) out.blockedSince = e.date;
+		if (record.task.status === '暂停中' && e.status === '暂停中' && (!out.pausedSince || e.date > out.pausedSince)) out.pausedSince = e.date;
 	}
 	return out;
 }

@@ -121,6 +121,7 @@
 	function leafState(row: OverviewRow): string {
 		const { task: tk } = row.record;
 		if (tk.status === '受阻') return row.blockedDays !== undefined ? t('ovBlockedFor', { n: row.blockedDays }) : statusLabel(tk.status);
+		if (tk.status === '暂停中') return row.pausedDays !== undefined ? t('ovPausedFor', { n: row.pausedDays }) : statusLabel(tk.status);
 		if (tk.status === '未开始' && tk.start) return t('ovStartsOn', { date: shortDate(tk.start) });
 		return statusLabel(tk.status);
 	}
@@ -143,9 +144,9 @@
 		return t('ovDaysLeft', { n: top.dueIn });
 	});
 
-	const STATUS_ORDER: TaskStatus[] = ['进行中', '受阻', '未开始', '已完成', '已取消'];
+	const STATUS_ORDER: TaskStatus[] = ['进行中', '受阻', '暂停中', '未开始', '已完成', '已取消'];
 	function dotClass(status: string): string {
-		return { 进行中: 'is-active', 受阻: 'is-blocked', 已完成: 'is-done', 已取消: 'is-cancelled' }[status] ?? 'is-todo';
+		return { 进行中: 'is-active', 暂停中: 'is-paused', 受阻: 'is-blocked', 已完成: 'is-done', 已取消: 'is-cancelled' }[status] ?? 'is-todo';
 	}
 
 	/** Which entries show their details. Only a view state. */
@@ -256,7 +257,7 @@
 						{:else}
 							<span class="pp-entry-note">{entry.note}</span>
 						{/if}
-						{#if kind === 'blocked' || kind === 'done'}<span class="pp-ov-chip-s is-{kind}">{statusLabel(entry.status ?? '')}</span>{/if}
+						{#if kind === 'blocked' || kind === 'paused' || kind === 'done'}<span class="pp-ov-chip-s is-{kind}">{statusLabel(entry.status ?? '')}</span>{/if}
 						{#if shownDetails && entry.details}
 							<div class="pp-entry-details markdown-rendered" use:markdown={{ text: entry.details, path }}></div>
 						{/if}

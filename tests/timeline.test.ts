@@ -57,6 +57,7 @@ describe('barSpan', () => {
 	it('runs to the due date, else to today while open', () => {
 		expect(barSpan(rec('a', { due: '2026-12-18' }).task, undefined, '2026-12-12')).toEqual(['2026-12-01', '2026-12-18']);
 		expect(barSpan(rec('a').task, '2026-12-05', '2026-12-12')).toEqual(['2026-12-01', '2026-12-12']);
+		expect(barSpan(rec('a', { status: '暂停中' }).task, '2026-12-05', '2026-12-12')).toEqual(['2026-12-01', '2026-12-12']);
 		expect(barSpan(rec('a', { status: '已完成' }).task, '2026-12-05', '2026-12-12')).toEqual(['2026-12-01', '2026-12-05']);
 		expect(barSpan(rec('a', { start: '' }).task, undefined, '2026-12-12')).toBeNull();
 	});
