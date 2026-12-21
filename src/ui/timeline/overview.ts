@@ -29,6 +29,8 @@ export interface OverviewRow {
 	dueIn?: number;
 	/** For a blocked task: days since the entry that set it blocked. */
 	blockedDays?: number;
+	/** For a paused task: days since the entry that paused it. */
+	pausedDays?: number;
 	flags: Flag[];
 }
 
@@ -143,13 +145,15 @@ function describe(row: OverviewRow, today: string): void {
 	if (row.lastUpdate && isDate(today)) row.daysSince = Math.max(0, toDay(today) - toDay(row.lastUpdate));
 	if (isDate(task.due) && isDate(today)) row.dueIn = toDay(task.due) - toDay(today);
 	if (activity.blockedSince && isDate(today)) row.blockedDays = Math.max(0, toDay(today) - toDay(activity.blockedSince));
+	if (activity.pausedSince && isDate(today)) row.pausedDays = Math.max(0, toDay(today) - toDay(activity.pausedSince));
 
 	if (task.status === '受阻') row.flags.push('blocked');
 	if (finished || row.dueIn === undefined) {
 		// nothing about dates
 	} else if (row.dueIn < 0) row.flags.push('overdue');
 	else if (row.dueIn <= DUE_SOON_DAYS) row.flags.push('dueSoon');
-	// Only leaves are worked on: a parent's pace shows in its branches.
+	// Only leaves are worked on: a parent's pace shows in its branches. A paused
+	// task was stopped on purpose, so it never counts as stale.
 	if (!row.childCount && task.status === '进行中') {
 		const since = row.lastUpdate ?? (isDate(task.start) ? task.start : undefined);
 		if (since && isDate(today) && toDay(today) - toDay(since) >= STALE_DAYS) row.flags.push('stale');

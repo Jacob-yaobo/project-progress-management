@@ -149,7 +149,7 @@ export function barSpan(task: Task, lastLogDate: string | undefined, today: stri
 	let end = isDate(task.due) ? task.due : undefined;
 	if (!end) {
 		const candidates = [task.start, lastLogDate].filter(isDate);
-		if (task.status === '进行中' || task.status === '受阻') candidates.push(today);
+		if (task.status === '进行中' || task.status === '受阻' || task.status === '暂停中') candidates.push(today);
 		end = candidates.reduce((a, b) => (a > b ? a : b));
 	}
 	return end < task.start ? [task.start, task.start] : [task.start, end];

@@ -621,6 +621,20 @@
 	background: var(--pp-red);
 }
 
+/* Paused on purpose: a grey ring with a pause sign. */
+.pp-status.is-paused {
+	border: 1.5px solid var(--text-muted);
+	background: linear-gradient(
+			90deg,
+			transparent 30%,
+			var(--text-muted) 30% 43%,
+			transparent 43% 57%,
+			var(--text-muted) 57% 70%,
+			transparent 70%
+		)
+		center / 100% 50% no-repeat;
+}
+
 .pp-status.is-cancelled {
 	border: 1.5px solid var(--text-faint);
 	background: linear-gradient(135deg, transparent 44%, var(--text-faint) 44% 56%, transparent 56%);
@@ -909,6 +923,20 @@
 	);
 }
 
+/* From the day a task was paused: calm grey upright stripes, not the red of blocked. */
+.pp-bar-pause {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	right: 0;
+	display: block;
+	background: repeating-linear-gradient(
+		90deg,
+		color-mix(in srgb, var(--text-muted) 55%, transparent) 0 2px,
+		transparent 2px 5px
+	);
+}
+
 .pp-bar.is-done {
 	background: var(--pp-c, var(--pp-primary));
 	opacity: 0.85;
@@ -982,6 +1010,10 @@
 	background: var(--pp-red);
 }
 
+.pp-dot.is-paused {
+	background: var(--text-muted);
+}
+
 .pp-dot.is-done {
 	background: var(--color-green, #2f855a);
 }
@@ -1014,6 +1046,10 @@
 
 .pp-segs > i.is-blocked {
 	background: var(--pp-red);
+}
+
+.pp-segs > i.is-paused {
+	background: color-mix(in srgb, var(--text-muted) 45%, transparent);
 }
 
 .pp-segs > i.is-todo {
@@ -1091,6 +1127,10 @@
 	left: 8px;
 }
 
+.pp-swatch.is-paused .pp-bar-pause {
+	left: 8px;
+}
+
 .pp-swatch.is-done {
 	background: var(--pp-primary);
 	opacity: 0.85;
@@ -1141,6 +1181,10 @@
 
 .pp-legend-dot.is-blocked {
 	background: var(--pp-red);
+}
+
+.pp-legend-dot.is-paused {
+	background: var(--text-muted);
 }
 
 .pp-legend-dot.is-done {
@@ -1668,6 +1712,11 @@
 	color: var(--text-error);
 }
 
+.pp-change.is-paused {
+	background: var(--background-modifier-hover);
+	color: var(--text-muted);
+}
+
 /* The picked day or week, across every row of the timeline. */
 .pp-period-band {
 	position: absolute;
@@ -1733,6 +1782,11 @@
 .pp-pill.is-blocked {
 	background: var(--pp-highlight);
 	color: #111d4e;
+}
+
+.pp-pill.is-paused {
+	background: var(--background-modifier-hover);
+	color: var(--text-muted);
 }
 
 .pp-progress {
@@ -2473,6 +2527,11 @@
 	background: var(--color-red, #c0392b);
 }
 
+.pp-ov-dot.is-paused {
+	border-color: var(--text-muted);
+	background: color-mix(in srgb, var(--text-muted) 45%, transparent);
+}
+
 .pp-ov-dot.is-done {
 	border-color: var(--pp-check);
 	background: var(--pp-check);
@@ -2725,6 +2784,10 @@
 	background: var(--pp-red);
 }
 
+.pp-mark.is-paused {
+	background: var(--text-muted);
+}
+
 .pp-mark.is-done {
 	background: var(--color-green, #2f855a);
 }
@@ -2774,6 +2837,10 @@
 .pp-ov-state-text.is-is-blocked {
 	color: var(--pp-blocked-text, var(--pp-red));
 	font-weight: 600;
+}
+
+.pp-ov-state-text.is-is-paused {
+	color: var(--text-muted);
 }
 
 .pp-ov-state-text.is-is-done {
@@ -2944,6 +3011,11 @@
 .pp-ov-chip-s.is-blocked {
 	background: color-mix(in srgb, var(--pp-red) 14%, transparent);
 	color: var(--pp-red);
+}
+
+.pp-ov-chip-s.is-paused {
+	background: var(--background-modifier-hover);
+	color: var(--text-muted);
 }
 
 .pp-ov-chip-s.is-done {

@@ -1,5 +1,5 @@
 /** Task status values, as defined in docs/data-format.md. */
-export const TASK_STATUSES = ['未开始', '进行中', '受阻', '已完成', '已取消'] as const;
+export const TASK_STATUSES = ['未开始', '进行中', '暂停中', '受阻', '已完成', '已取消'] as const;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 
 /** Priority values, highest first. Stored in Chinese like the statuses. */

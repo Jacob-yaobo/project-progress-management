@@ -36,6 +36,7 @@ export function periodOf(mode: PeriodMode, offset: number, today: string): Perio
 export type Change =
 	| { kind: 'done' }
 	| { kind: 'blocked' }
+	| { kind: 'paused' }
 	| { kind: 'none' };
 
 export interface PeriodItem {
@@ -54,6 +55,8 @@ export interface PeriodGroup {
 	done: number;
 	/** Entries that marked a task blocked. */
 	blocked: number;
+	/** Entries that paused a task. */
+	paused: number;
 }
 
 export interface PeriodSummary {
@@ -66,6 +69,7 @@ export interface PeriodSummary {
 function changeOf(entry: ProgressEntry, previous: ProgressEntry | undefined): Change {
 	if (entry.status === '已完成' && previous?.status !== '已完成') return { kind: 'done' };
 	if (entry.status === '受阻') return { kind: 'blocked' };
+	if (entry.status === '暂停中' && previous?.status !== '暂停中') return { kind: 'paused' };
 	return { kind: 'none' };
 }
 
@@ -102,7 +106,7 @@ export function summarize(records: TaskRecord[], period: Period): PeriodSummary 
 		const root = rootOf(item.record, byPath);
 		let g = groups.get(root.task.path);
 		if (!g) {
-			g = { root, items: [], tasks: 0, done: 0, blocked: 0 };
+			g = { root, items: [], tasks: 0, done: 0, blocked: 0, paused: 0 };
 			groups.set(root.task.path, g);
 		}
 		g.items.push(item);
@@ -111,6 +115,7 @@ export function summarize(records: TaskRecord[], period: Period): PeriodSummary 
 		g.tasks = new Set(g.items.map((it) => it.record.task.path)).size;
 		g.done = g.items.filter((it) => it.change.kind === 'done').length;
 		g.blocked = g.items.filter((it) => it.change.kind === 'blocked').length;
+		g.paused = g.items.filter((it) => it.change.kind === 'paused').length;
 	}
 	// Map keeps first-seen order (newest entry first), so ties stay in that order.
 	const list = [...groups.values()].sort((a, b) => b.items.length - a.items.length);
@@ -138,13 +143,15 @@ export function periodLabel(period: Period): string {
 	return `${shortDate(period.start)} – ${shortDate(period.end)}`;
 }
 
-/** The chip beside an entry: `✓ 完成` or `受阻`; none for a plain log entry. */
+/** The chip beside an entry: `✓ 完成`, `受阻` or `暂停中`; none for a plain log entry. */
 export function changeLabel(change: Change): string {
 	switch (change.kind) {
 		case 'done':
 			return t('changeDone');
 		case 'blocked':
 			return statusLabel('受阻');
+		case 'paused':
+			return statusLabel('暂停中');
 		default:
 			return '';
 	}
@@ -155,6 +162,7 @@ export function groupLine(g: PeriodGroup): string {
 	const parts = [t('groupSummary', { entries: g.items.length, tasks: g.tasks })];
 	if (g.done) parts.push(t('groupDone', { n: g.done }));
 	if (g.blocked) parts.push(t('groupBlocked', { n: g.blocked }));
+	if (g.paused) parts.push(t('groupPaused', { n: g.paused }));
 	return parts.join(' · ');
 }
 

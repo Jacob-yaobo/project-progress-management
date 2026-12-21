@@ -42,6 +42,7 @@ describe('entries', () => {
 	it('tells what each entry is', () => {
 		expect(entryKind({ date: '2026-12-01', note: '', checked: false })).toBe('todo');
 		expect(entryKind({ date: '2026-12-01', note: '', status: '受阻' })).toBe('blocked');
+		expect(entryKind({ date: '2026-12-01', note: '', status: '暂停中' })).toBe('paused');
 		expect(entryKind({ date: '2026-12-01', note: '', status: '已完成', checked: true })).toBe('done');
 		expect(entryKind({ date: '2026-12-01', note: '', status: '进行中' })).toBe('log');
 	});
@@ -55,6 +56,11 @@ describe('entries', () => {
 		]);
 		expect(activityOf(r)).toEqual({ first: '2026-12-03', last: '2026-12-15', blockedSince: '2026-12-15' });
 		expect(activityOf(rec('B'))).toEqual({});
+		const paused = rec('C', { status: '暂停中' }, [
+			{ date: '2026-12-12', note: 'park', status: '暂停中' },
+			{ date: '2026-12-04', note: 'work' },
+		]);
+		expect(activityOf(paused)).toEqual({ first: '2026-12-04', last: '2026-12-12', pausedSince: '2026-12-12' });
 		expect(daysBetween('2026-12-15', '2026-12-21')).toBe(6);
 		expect(daysBetween(undefined, '2026-12-21')).toBeUndefined();
 	});

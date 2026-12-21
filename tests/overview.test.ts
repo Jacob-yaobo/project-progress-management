@@ -56,7 +56,7 @@ describe('project overview', () => {
 
 	it('counts the statuses of leaf tasks, cancelled ones included', () => {
 		const o = projectOverview(all, 'R.md', TODAY)!;
-		expect(o.counts).toEqual({ 未开始: 0, 进行中: 2, 受阻: 1, 已完成: 1, 已取消: 1 });
+		expect(o.counts).toEqual({ 未开始: 0, 进行中: 2, 暂停中: 0, 受阻: 1, 已完成: 1, 已取消: 1 });
 	});
 
 	it('flags blocked, due and stale branches', () => {
@@ -81,6 +81,22 @@ describe('project overview', () => {
 		const o = projectOverview([blocked], 'X.md', TODAY)!;
 		expect(o.rows[0]!.blockedDays).toBe(5);
 		expect(o.leaves).toEqual({ done: 0, total: 1, statuses: ['受阻'] });
+	});
+
+	it('never calls a paused task stale or blocked, and counts it as not done', () => {
+		const paused = rec('X.md', { status: '暂停中' }, [
+			{ date: '2026-12-02', status: '暂停中', note: 'park it for now' },
+			{ date: '2026-12-01', status: '进行中', note: 'started' },
+		]);
+		const o = projectOverview([paused], 'X.md', TODAY)!;
+		expect(o.rows[0]!.flags).toEqual([]); // 18 days without an entry, but paused on purpose
+		expect(o.rows[0]!.pausedDays).toBe(18);
+		expect(o.rows[0]!.blockedDays).toBeUndefined();
+		expect(o.leaves).toEqual({ done: 0, total: 1, statuses: ['暂停中'] });
+		expect(o.counts.暂停中).toBe(1);
+		// a deadline still counts
+		const late = rec('Y.md', { status: '暂停中', due: '2026-12-15' });
+		expect(projectOverview([late], 'Y.md', TODAY)!.rows[0]!.flags).toEqual(['overdue']);
 	});
 
 	it('collects the open to-dos of the whole project', () => {
