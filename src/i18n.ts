@@ -102,6 +102,8 @@ const zh = {
 	cancel: '取消',
 	edit: '编辑',
 	addBranch: '添加分支',
+	addBranchFor: '给「{title}」添加分支',
+	branchBtn: '分支',
 	openNote: '打开笔记',
 	// timeline
 	tasksColumn: '任务',
@@ -348,6 +350,8 @@ const en: Record<Key, string> = {
 	cancel: 'Cancel',
 	edit: 'Edit',
 	addBranch: 'Add branch',
+	addBranchFor: 'Add a branch to “{title}”',
+	branchBtn: 'Branch',
 	openNote: 'Open note',
 	tasksColumn: 'Tasks',
 	today: 'Today',

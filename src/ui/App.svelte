@@ -516,6 +516,7 @@
 			{leaves}
 			{period}
 			onReorder={reorder}
+			onAddBranch={(path) => (dialog = { kind: 'new', parent: path })}
 			showPriority={display.showPriority}
 		/>
 

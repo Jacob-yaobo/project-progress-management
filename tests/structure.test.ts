@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ProgressEntry } from '../src/data/progressLog';
 import type { Task, TaskRecord } from '../src/data/types';
-import { activityOf, daysBetween, entryKind, leafCounts } from '../src/ui/timeline/structure';
+import { activityOf, daysBetween, entryKind, leafCounts, orderedLog } from '../src/ui/timeline/structure';
 
 function rec(path: string, opts: Partial<Task> = {}, log: ProgressEntry[] = []): TaskRecord {
 	return { task: { path, title: path, project: 'P', status: '进行中', start: '2026-12-01', ...opts }, description: '', log };
@@ -57,5 +57,21 @@ describe('entries', () => {
 		expect(activityOf(rec('B'))).toEqual({});
 		expect(daysBetween('2026-12-15', '2026-12-21')).toBe(6);
 		expect(daysBetween(undefined, '2026-12-21')).toBeUndefined();
+	});
+});
+
+describe('orderedLog', () => {
+	it('shows the log by day, newest first, whatever order the note has, and keeps note positions', () => {
+		const log: ProgressEntry[] = [
+			{ date: '2026-12-10', note: 'added late' },
+			{ date: '2026-12-20', note: 'plan B', checked: false },
+			{ date: '2026-12-17', note: 'c' },
+			{ date: '2026-12-18', note: 'plan A', checked: false },
+			{ date: '2026-12-15', end: '2026-12-18', note: 'period' },
+			{ date: '2026-12-16', note: 'b' },
+		];
+		const { todos, logged } = orderedLog(log);
+		expect(todos.map((x) => [x.entry.note, x.index])).toEqual([['plan A', 3], ['plan B', 1]]);
+		expect(logged.map((x) => [x.entry.note, x.index])).toEqual([['period', 4], ['c', 2], ['b', 5], ['added late', 0]]);
 	});
 });

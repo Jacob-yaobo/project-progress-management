@@ -2968,3 +2968,47 @@
 	margin-left: 2px;
 	color: var(--text-faint);
 }
+
+/* ---------- 0.18.0: add a branch from a row ---------- */
+.pp-view button.pp-row-add {
+	flex: none;
+	width: 22px;
+	height: 22px;
+	min-height: 22px;
+	margin-left: auto;
+	padding: 0;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	box-shadow: none;
+	color: var(--text-muted);
+	opacity: 0;
+	cursor: pointer;
+}
+
+.pp-view .pp-row:hover button.pp-row-add,
+.pp-view .pp-row.is-selected button.pp-row-add,
+.pp-view button.pp-row-add:focus-visible {
+	opacity: 1;
+}
+
+.pp-view button.pp-row-add:hover {
+	background: var(--background-modifier-hover);
+	color: var(--pp-primary);
+}
+
+@media (hover: none) {
+	.pp-view .pp-row:hover button.pp-row-add {
+		opacity: 0;
+	}
+
+	.pp-view .pp-row.is-selected button.pp-row-add {
+		opacity: 1;
+	}
+}
+
+.pp-view button.pp-ov-addbranch {
+	border: 1px solid var(--background-modifier-border);
+	background: var(--background-primary);
+	box-shadow: none;
+}

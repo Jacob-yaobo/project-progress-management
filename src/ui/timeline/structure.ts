@@ -86,3 +86,22 @@ export function daysBetween(from: string | undefined, to: string | undefined): n
 	if (!isDate(from) || !isDate(to)) return undefined;
 	return toDay(to) - toDay(from);
 }
+
+/** An entry with its position in the note, which editing, ticking and deleting need. */
+export interface IndexedEntry {
+	entry: ProgressEntry;
+	index: number;
+}
+
+/**
+ * A task's entries in display order, whatever order they are written in
+ * (an entry can be added later for an earlier day): open to-dos first,
+ * soonest first; then the log, newest day first. Entries of the same day
+ * keep the order of the note.
+ */
+export function orderedLog(log: readonly ProgressEntry[]): { todos: IndexedEntry[]; logged: IndexedEntry[] } {
+	const all = log.map((entry, index) => ({ entry, index }));
+	const todos = all.filter((x) => isOpenTodo(x.entry)).sort((a, b) => a.entry.date.localeCompare(b.entry.date));
+	const logged = all.filter((x) => !isOpenTodo(x.entry)).sort((a, b) => lastDay(b.entry).localeCompare(lastDay(a.entry)) || b.entry.date.localeCompare(a.entry.date));
+	return { todos, logged };
+}
