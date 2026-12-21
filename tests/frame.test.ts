@@ -129,7 +129,7 @@ describe('top bar filter', () => {
 
 describe('priority on the timeline', () => {
 	const records = [rec('h', { priority: '高' }), rec('m', { priority: '中' }), rec('l', { priority: '低' }), rec('n')];
-	function grid(showPriority: boolean) {
+	function grid(showPriority: boolean, onReorder?: (path: string, target: string, after: boolean) => void) {
 		const target = document.createElement('div');
 		document.body.appendChild(target);
 		const app = mount(TimelineGrid, {
@@ -146,11 +146,26 @@ describe('priority on the timeline', () => {
 				onSelect: () => {},
 				onOpen: () => {},
 				showPriority,
+				onReorder,
 			},
 		});
 		flushSync();
 		return { target, destroy: () => void unmount(app) };
 	}
+
+	it('lets a task move past a sibling of another priority', () => {
+		const moves: unknown[][] = [];
+		const { target, destroy } = grid(false, (...args) => moves.push(args));
+		const key = (row: string, k: string) =>
+			target.querySelector(`[data-row="${row}"] .pp-grip`)!.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+		key('l', 'ArrowUp');
+		key('h', 'ArrowDown');
+		expect(moves).toEqual([
+			['l', 'm', false],
+			['h', 'm', true],
+		]);
+		destroy();
+	});
 
 	it('marks only high priority with ↑ when the marks are off', () => {
 		const { target, destroy } = grid(false);
