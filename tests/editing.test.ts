@@ -460,13 +460,14 @@ describe('timeline drawing', () => {
 });
 
 describe('P5: priority, order, finish date, periods', () => {
-	it('sorts siblings by priority, then saved order, then start', () => {
+	it('sorts siblings by saved order, then (never dragged) by priority and start', () => {
 		const a = rec('A.md', 'A', { start: '2026-12-01' });
 		const b = rec('B.md', 'B', { start: '2026-12-09', priority: '高' });
-		const c = rec('C.md', 'C', { start: '2026-12-05', order: 10 });
-		const d = rec('D.md', 'D', { start: '2026-12-07', order: 0 });
+		const c = rec('C.md', 'C', { start: '2026-12-05', order: 10, priority: '高' });
+		const d = rec('D.md', 'D', { start: '2026-12-07', order: 0, priority: '低' });
 		const order = buildRows([a, b, c, d], { project: '', hideFinished: false }, new Set()).map((r) => r.record.task.title);
-		expect(order).toEqual(['B', 'D', 'C', 'A']);
+		// A dropped low-priority task stays above a high one; undragged tasks follow, high first.
+		expect(order).toEqual(['D', 'C', 'B', 'A']);
 	});
 
 	it('ends a finished bar on its finish date and covers a period entry', () => {
