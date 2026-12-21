@@ -400,10 +400,10 @@
 											.join(' · ')}
 									</p>
 									<button class="pp-icon-btn is-small" aria-label={t('edit')} title={t('edit')} onclick={() => onEdit(r.task.path)}><Icon name="pencil" size={14} /></button>
-									<button class="pp-icon-btn is-small" aria-label={t('addBranch')} title={t('addBranch')} onclick={() => onAddBranch(r.task.path)}><Icon name="git-branch-plus" size={14} /></button>
 									<button class="pp-icon-btn is-small" aria-label={t('openNote')} title={t('openNote')} onclick={() => openNote(r.task.path)}><Icon name="file-text" size={14} /></button>
 									<button class="pp-icon-btn is-small pp-btn-danger-text" aria-label={t('delete')} title={t('delete')} onclick={() => onDelete(r.task.path)}><Icon name="trash-2" size={14} /></button>
 									<span class="pp-spacer"></span>
+									<button class="pp-btn is-small pp-ov-addbranch" onclick={() => onAddBranch(r.task.path)}><Icon name="plus" size={13} />{t('branchBtn')}</button>
 									<button class="pp-btn pp-btn-primary is-small" onclick={() => onRecord(r.task.path)}><Icon name="plus" size={13} />{t('ovRecord')}</button>
 								</div>
 								{#if r.description}<p class="pp-ov-desc">{r.description}</p>{/if}
