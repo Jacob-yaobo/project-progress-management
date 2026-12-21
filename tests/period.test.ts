@@ -7,20 +7,20 @@ import { allItems, changeLabel, periodLabel, periodMarkdown, periodOf, summarize
 afterEach(() => setLanguage('zh'));
 
 function rec(path: string, opts: Partial<Task>, log: ProgressEntry[]): TaskRecord {
-	return { task: { path, title: path, project: 'P', status: '进行中', start: '2026-12-01', progress: 0, ...opts }, description: '', log };
+	return { task: { path, title: path, project: 'P', status: '进行中', start: '2026-12-01', ...opts }, description: '', log };
 }
 
 const records: TaskRecord[] = [
 	rec('A', {}, [
 		{ date: '2026-12-16', note: '下周待办', checked: false },
-		{ date: '2026-12-10', note: '重构', status: '进行中', progress: 60 },
-		{ date: '2026-12-04', note: '打包', status: '进行中', progress: 30 },
+		{ date: '2026-12-10', note: '重构', status: '进行中' },
+		{ date: '2026-12-04', note: '打包', status: '进行中' },
 	]),
-	rec('A1', { parent: 'A' }, [{ date: '2026-12-11', note: '等数据', status: '受阻', progress: 20 }]),
-	rec('A1a', { parent: 'A1' }, [{ date: '2026-12-09', note: '筛选', progress: 40 }]),
+	rec('A1', { parent: 'A' }, [{ date: '2026-12-11', note: '等数据', status: '受阻' }]),
+	rec('A1a', { parent: 'A1' }, [{ date: '2026-12-09', note: '筛选' }]),
 	rec('B', {}, [
-		{ date: '2026-12-08', note: '返修已提交', status: '已完成', progress: 100 },
-		{ date: '2026-12-03', note: '开始', status: '进行中', progress: 40 },
+		{ date: '2026-12-08', note: '返修已提交', status: '已完成' },
+		{ date: '2026-12-03', note: '开始', status: '进行中' },
 	]),
 ];
 
@@ -48,10 +48,10 @@ describe('summarize', () => {
 		expect(s.done).toBe(1);
 	});
 
-	it('compares each entry with the one before it in the same note', () => {
+	it('marks entries that block or finish a task', () => {
 		const byNote = new Map(allItems(records).map((it) => [`${it.record.task.path} ${it.entry.date}`, it.change]));
-		expect(byNote.get('A 2026-12-10')).toEqual({ kind: 'progress', from: 30, to: 60 });
-		expect(byNote.get('A 2026-12-04')).toEqual({ kind: 'progress', from: 0, to: 30 });
+		expect(byNote.get('A 2026-12-10')).toEqual({ kind: 'none' }); // percentages are no longer compared
+		expect(byNote.get('A 2026-12-04')).toEqual({ kind: 'none' });
 		expect(byNote.get('A1 2026-12-11')).toEqual({ kind: 'blocked' });
 		expect(byNote.get('B 2026-12-08')).toEqual({ kind: 'done' });
 		expect(byNote.has('A 2026-12-16')).toBe(false);
@@ -78,8 +78,8 @@ describe('labels and Markdown', () => {
 				'',
 				'### A',
 				'- 12/11 周五 A / A1：等数据（受阻）',
-				'- 12/10 周四 A：重构（30% → 60%）',
-				'- 12/9 周三 A1 / A1a：筛选（0% → 40%）',
+				'- 12/10 周四 A：重构',
+				'- 12/9 周三 A1 / A1a：筛选',
 				'',
 				'### B',
 				'- 12/8 周二 B：返修已提交（✓ 完成）',

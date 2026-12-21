@@ -131,3 +131,21 @@ describe('backfillTitles', () => {
 		expect(await store.backfillTitles()).toBe(0);
 	});
 });
+
+describe('progress counted from the log (0.17.0)', () => {
+	it('starts a task with its first entry and drops the old progress field', async () => {
+		const { vault, store } = setup((v) => v.add(`${F}/A.md`, task({ title: 'A', status: '未开始', progress: 40 })));
+		await store.recordProgress(`${F}/A.md`, { date: '2026-12-20', note: '开了个头', progress: 30 });
+		expect(vault.fm(`${F}/A.md`)?.status).toBe('进行中');
+		// Old percentages stay in the note untouched; new entries carry none.
+		expect(vault.fm(`${F}/A.md`)?.progress).toBe(40);
+		expect(vault.notes.get(`${F}/A.md`)!.body).toContain('- 2026-12-20 · 开了个头');
+		expect(vault.notes.get(`${F}/A.md`)!.body).not.toContain('30%');
+	});
+
+	it('keeps the status of a started task when an entry has none', async () => {
+		const { vault, store } = setup((v) => v.add(`${F}/A.md`, task({ title: 'A', status: '受阻' })));
+		await store.recordProgress(`${F}/A.md`, { date: '2026-12-20', note: '还在等' });
+		expect(vault.fm(`${F}/A.md`)?.status).toBe('受阻');
+	});
+});

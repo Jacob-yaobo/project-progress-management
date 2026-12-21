@@ -11,7 +11,7 @@ import { clampSide, parseViewState, type ViewState } from '../src/ui/viewState';
 
 function rec(path: string, fields: Partial<TaskRecord['task']> = {}): TaskRecord {
 	return {
-		task: { path, title: path, project: 'P', status: '进行中', start: '2026-12-01', progress: 0, ...fields },
+		task: { path, title: path, project: 'P', status: '进行中', start: '2026-12-01', ...fields },
 		description: '',
 		log: [],
 	};

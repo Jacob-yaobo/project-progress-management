@@ -877,29 +877,41 @@
 
 /*
  * Bars take the task's colour (--pp-c, set per row from the project palette).
- * The filled part is the progress; the status shows in the bar's style.
+ * The timeline only shows time (data format v0.6): the pale bar is the plan,
+ * the dark part runs from the first to the last progress entry, hatching
+ * marks the days since a task got blocked. How much is done shows as a count
+ * beside a task with branches, never as a bar length.
  */
 .pp-bar {
-	background: color-mix(in srgb, var(--pp-c, var(--pp-primary)) 26%, transparent);
+	background: color-mix(in srgb, var(--pp-c, var(--pp-primary)) 22%, transparent);
 }
 
 .pp-bar-fill {
+	position: absolute;
+	top: 0;
+	bottom: 0;
 	display: block;
-	height: 100%;
 	margin: 0;
-	background: var(--pp-c, var(--pp-primary));
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--pp-c, var(--pp-primary)) 70%, transparent);
 }
 
-.pp-bar.is-blocked {
+.pp-bar-block {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	right: 0;
+	display: block;
 	background: repeating-linear-gradient(
 		-45deg,
-		color-mix(in srgb, var(--pp-c, var(--pp-primary)) 55%, transparent) 0 2px,
-		color-mix(in srgb, var(--pp-c, var(--pp-primary)) 12%, transparent) 2px 6px
+		color-mix(in srgb, var(--pp-red) 60%, transparent) 0 2px,
+		transparent 2px 5px
 	);
 }
 
 .pp-bar.is-done {
-	opacity: 0.5;
+	background: var(--pp-c, var(--pp-primary));
+	opacity: 0.85;
 }
 
 .pp-bar.is-cancelled {
@@ -912,6 +924,47 @@
 	border: 1.5px dashed var(--pp-c, var(--text-muted));
 }
 
+/* A task with branches: a thin line for its time span, ticks at both ends. */
+.pp-bar.is-parent,
+.pp-bar.is-parent.is-root,
+.pp-bar.is-parent.is-todo,
+.pp-bar.is-parent.is-done {
+	top: calc(50% - 2px);
+	height: 4px;
+	overflow: visible;
+	border: 0;
+	opacity: 1;
+	background: color-mix(in srgb, var(--pp-c, var(--pp-primary)) 35%, transparent);
+}
+
+.pp-bar.is-parent::before,
+.pp-bar.is-parent::after {
+	content: '';
+	position: absolute;
+	top: -4px;
+	width: 2px;
+	height: 12px;
+	border-radius: 1px;
+	background: var(--pp-c, var(--pp-primary));
+}
+
+.pp-bar.is-parent::before {
+	left: 0;
+}
+
+.pp-bar.is-parent::after {
+	right: 0;
+}
+
+/* Days since the last entry of a task in progress: the longer, the longer it has stood still. */
+.pp-idle {
+	position: absolute;
+	top: calc(50% - 1px);
+	height: 0;
+	border-top: 2px dotted var(--pp-amber);
+	pointer-events: none;
+}
+
 .pp-dot {
 	position: absolute;
 	top: calc(50% - 5px);
@@ -919,14 +972,58 @@
 	height: 10px;
 	box-sizing: border-box;
 	border-radius: 50%;
-	background: var(--background-primary);
-	border: 2px solid var(--pp-c, var(--pp-highlight));
+	background: var(--pp-c, var(--pp-primary));
+	border: 2px solid var(--background-primary);
 	pointer-events: auto;
 }
 
-/* An open to-do (`- [ ]`) on the timeline. */
+/* The day a task got blocked or done. */
+.pp-dot.is-blocked {
+	background: var(--pp-red);
+}
+
+.pp-dot.is-done {
+	background: var(--color-green, #2f855a);
+}
+
+/* An open to-do (`- [ ]`): a plan, not something that happened. */
 .pp-dot.is-todo {
-	border-style: dashed;
+	background: var(--background-primary);
+	border: 1.5px dashed var(--pp-amber);
+}
+
+/* Leaf tasks under a task with branches, one segment each, coloured by status. */
+.pp-segs {
+	display: inline-flex;
+	gap: 2px;
+	vertical-align: middle;
+	margin-right: 6px;
+}
+
+.pp-segs > i {
+	display: block;
+	width: 8px;
+	height: 8px;
+	border-radius: 2px;
+	background: color-mix(in srgb, var(--pp-c, var(--pp-primary)) 28%, transparent);
+}
+
+.pp-segs > i.is-done {
+	background: var(--pp-c, var(--pp-primary));
+}
+
+.pp-segs > i.is-blocked {
+	background: var(--pp-red);
+}
+
+.pp-segs > i.is-todo {
+	background: transparent;
+	box-shadow: inset 0 0 0 1px var(--background-modifier-border-hover, var(--text-faint));
+}
+
+.pp-leafcount {
+	font-weight: 600;
+	color: var(--text-normal);
 }
 
 .pp-bar-note {
@@ -982,16 +1079,21 @@
 	background: color-mix(in srgb, var(--pp-primary) 26%, transparent);
 }
 
+.pp-swatch {
+	position: relative;
+}
+
 .pp-swatch .pp-bar-fill {
 	background: var(--pp-primary);
 }
 
-.pp-swatch.is-blocked {
-	background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--pp-primary) 55%, transparent) 0 2px, transparent 2px 5px);
+.pp-swatch.is-blocked .pp-bar-block {
+	left: 8px;
 }
 
 .pp-swatch.is-done {
-	opacity: 0.5;
+	background: var(--pp-primary);
+	opacity: 0.85;
 }
 
 .pp-swatch.is-cancelled {
@@ -1002,6 +1104,25 @@
 .pp-swatch.is-todo {
 	background: transparent;
 	border: 1.5px dashed var(--pp-primary);
+}
+
+.pp-swatch.is-parent {
+	height: 4px;
+	border-radius: 0;
+	border-left: 2px solid var(--pp-primary);
+	border-right: 2px solid var(--pp-primary);
+	background: color-mix(in srgb, var(--pp-primary) 35%, transparent);
+}
+
+.pp-legend .pp-segs {
+	--pp-c: var(--pp-primary);
+	margin-right: 0;
+}
+
+.pp-legend-idle {
+	display: inline-block;
+	width: 22px;
+	border-top: 2px dotted var(--pp-amber);
 }
 
 .pp-legend-title {
@@ -1015,11 +1136,20 @@
 	height: 10px;
 	box-sizing: border-box;
 	border-radius: 50%;
-	border: 2px solid var(--pp-primary);
+	background: var(--pp-primary);
+}
+
+.pp-legend-dot.is-blocked {
+	background: var(--pp-red);
+}
+
+.pp-legend-dot.is-done {
+	background: var(--color-green, #2f855a);
 }
 
 .pp-legend-dot.is-todo {
-	border-style: dashed;
+	background: transparent;
+	border: 1.5px dashed var(--pp-amber);
 }
 
 .pp-legend-today {
@@ -1529,10 +1659,6 @@
 	white-space: nowrap;
 }
 
-.pp-change.is-level {
-	color: var(--text-muted);
-}
-
 .pp-change.is-done {
 	color: var(--pp-check);
 }
@@ -1964,8 +2090,6 @@
 	font-size: var(--font-ui-small);
 }
 
-
-
 .is-compact .pp-recent {
 	flex-basis: 100%;
 	padding: 16px;
@@ -2134,7 +2258,6 @@
 	max-width: 160px;
 }
 
-
 .pp-view button.pp-details-toggle {
 	display: inline-flex;
 	align-items: flex-start;
@@ -2284,64 +2407,6 @@
 	color: var(--text-muted);
 }
 
-.pp-ov-late {
-	color: var(--text-warning, #b45309);
-	font-weight: 600;
-}
-
-.pp-ov-timebar,
-.pp-ov-mini {
-	position: relative;
-	display: block;
-	border-radius: 99px;
-	background: color-mix(in srgb, var(--pp-c, var(--pp-primary)) 18%, transparent);
-}
-
-.pp-ov-timebar {
-	height: 8px;
-	margin-top: 4px;
-}
-
-.pp-ov-mini {
-	height: 6px;
-}
-
-.pp-ov-timebar-fill,
-.pp-ov-mini-fill {
-	position: absolute;
-	inset: 0 auto 0 0;
-	border-radius: 99px;
-	background: var(--pp-c, var(--pp-primary));
-}
-
-.pp-ov-timebar.is-behind .pp-ov-timebar-fill,
-.pp-ov-mini.is-behind .pp-ov-mini-fill {
-	background: var(--color-orange, #d9822b);
-}
-
-/* Where progress should be today, given the time already used. */
-.pp-ov-tick {
-	position: absolute;
-	top: -4px;
-	bottom: -4px;
-	width: 2px;
-	margin-left: -1px;
-	border-radius: 1px;
-	background: var(--pp-heading);
-}
-
-.pp-ov-mini .pp-ov-tick {
-	top: -3px;
-	bottom: -3px;
-	opacity: 0.75;
-}
-
-.pp-ov-legend {
-	display: flex;
-	justify-content: space-between;
-	font-size: var(--font-ui-smaller);
-}
-
 .pp-ov-chips {
 	display: flex;
 	flex-wrap: wrap;
@@ -2377,8 +2442,7 @@
 
 .pp-view button.pp-ov-chip.is-overdue,
 .pp-view button.pp-ov-chip.is-dueSoon,
-.pp-view button.pp-ov-chip.is-stale,
-.pp-view button.pp-ov-chip.is-behind {
+.pp-view button.pp-ov-chip.is-stale {
 	border-color: rgba(var(--color-yellow-rgb, 224, 172, 0), 0.45);
 	background: rgba(var(--color-yellow-rgb, 224, 172, 0), 0.12);
 }
@@ -2437,25 +2501,11 @@
 	font-size: var(--font-ui-smaller);
 }
 
-.pp-ov-cols,
 .pp-view button.pp-ov-row {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) 64px 36px 52px;
+	grid-template-columns: minmax(0, 1fr) auto auto;
 	gap: 8px;
 	align-items: center;
-}
-
-.pp-ov-cols {
-	padding: 0 6px 4px;
-	font-size: 11px;
-}
-
-.pp-ov-cols > :nth-child(2) {
-	grid-column: 2 / 4;
-}
-
-.pp-ov-cols > :last-child {
-	text-align: right;
 }
 
 .pp-ov-rows {
@@ -2537,24 +2587,6 @@
 	color: var(--text-warning, #b45309);
 }
 
-.pp-ov-pct {
-	font-size: var(--font-ui-smaller);
-	text-align: right;
-	font-variant-numeric: tabular-nums;
-}
-
-.pp-ov-ago {
-	font-size: var(--font-ui-smaller);
-	color: var(--text-muted);
-	text-align: right;
-	white-space: nowrap;
-}
-
-.pp-ov-ago.is-stale {
-	color: var(--text-warning, #b45309);
-	font-weight: 600;
-}
-
 .pp-ov-detail {
 	margin: 2px 6px 10px 22px;
 	padding: 8px 12px;
@@ -2578,13 +2610,6 @@
 	grid-template-columns: 14px 56px minmax(0, 1fr);
 	gap: 8px;
 	padding: 6px 0;
-}
-
-.pp-ov-acts {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px 14px;
-	margin-top: 8px;
 }
 
 .pp-ov-rootlog {
@@ -2683,8 +2708,263 @@
 	flex: 1;
 }
 
-.is-compact .pp-ov-cols,
-.is-compact .pp-view button.pp-ov-row,
-.is-compact button.pp-ov-row {
-	grid-template-columns: minmax(0, 1fr) 48px 34px 46px;
+/* A progress entry's marker, the same as its dot on the timeline. */
+.pp-mark {
+	display: inline-block;
+	flex: none;
+	width: 8px;
+	height: 8px;
+	box-sizing: border-box;
+	border-radius: 50%;
+	margin-right: 6px;
+	vertical-align: middle;
+	background: var(--pp-c, var(--pp-primary));
+}
+
+.pp-mark.is-blocked {
+	background: var(--pp-red);
+}
+
+.pp-mark.is-done {
+	background: var(--color-green, #2f855a);
+}
+
+.pp-mark.is-todo {
+	background: transparent;
+	border: 1.5px dashed var(--pp-amber);
+}
+
+/* ---------- 0.17.0: the project panel counts leaf tasks ---------- */
+.pp-segs.is-wide {
+	display: flex;
+	width: 100%;
+	margin: 0;
+	gap: 3px;
+}
+
+.pp-segs.is-wide > i {
+	flex: 1;
+	width: auto;
+	height: 10px;
+	max-width: 48px;
+}
+
+.pp-ov-state {
+	display: inline-flex;
+	align-items: center;
+	justify-content: flex-end;
+	white-space: nowrap;
+	font-size: var(--font-ui-smaller);
+	font-variant-numeric: tabular-nums;
+}
+
+.pp-ov-state .pp-segs {
+	margin-right: 6px;
+}
+
+.pp-ov-state .pp-segs > i {
+	width: 6px;
+	height: 6px;
+}
+
+.pp-ov-state-text {
+	color: var(--text-muted);
+}
+
+.pp-ov-state-text.is-is-blocked {
+	color: var(--pp-blocked-text, var(--pp-red));
+	font-weight: 600;
+}
+
+.pp-ov-state-text.is-is-done {
+	color: var(--color-green, #2f855a);
+}
+
+.pp-ov-idle {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-warning, #b45309);
+	white-space: nowrap;
+}
+
+.pp-ov-idle:empty {
+	display: none;
+}
+
+/* What needs a look, with one reason each */
+.pp-ov-attn h4 {
+	margin: 4px 0 2px;
+	font-weight: 600;
+}
+
+.pp-ov-attn ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.pp-view button.pp-ov-attn-row {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	width: 100%;
+	height: auto;
+	padding: 3px 4px;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	box-shadow: none;
+	font-size: var(--font-ui-small);
+	font-weight: 400;
+	color: var(--text-normal);
+	text-align: left;
+	cursor: pointer;
+}
+
+.pp-view button.pp-ov-attn-row:hover {
+	background: var(--background-modifier-hover);
+}
+
+.pp-view button.pp-ov-attn-row .pp-ov-tag {
+	margin-left: auto;
+}
+
+.pp-ov-tag.is-idle {
+	background: rgba(var(--color-yellow-rgb, 224, 172, 0), 0.18);
+	color: var(--text-warning, #b45309);
+}
+
+/* An opened branch: actions, next steps, then the log */
+.pp-ov-detail-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	margin-bottom: 6px;
+}
+
+.pp-ov-detail-head p {
+	flex-basis: 100%;
+	margin: 0 0 2px;
+}
+
+.pp-view button.pp-btn.is-small {
+	height: 26px;
+	min-height: 26px;
+	padding: 0 10px;
+	gap: 4px;
+	font-size: var(--font-ui-smaller);
+}
+
+.pp-view button.pp-icon-btn.is-small {
+	width: 26px;
+	height: 26px;
+	border-radius: 6px;
+	color: var(--text-muted);
+}
+
+.pp-view button.pp-icon-btn.is-small:hover {
+	color: var(--text-normal);
+}
+
+.pp-ov-todos,
+.pp-ov-log {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.pp-ov-todos {
+	margin-bottom: 6px;
+}
+
+.pp-ov-todos > li {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 4px 8px;
+	border-radius: 6px;
+	background: color-mix(in srgb, var(--pp-amber) 10%, transparent);
+}
+
+.pp-ov-todos > li + li {
+	margin-top: 3px;
+}
+
+.pp-ov-todos .pp-entry-note {
+	flex: 1;
+	min-width: 0;
+}
+
+.pp-ov-log > li {
+	position: relative;
+	display: grid;
+	grid-template-columns: 10px auto minmax(0, 1fr) auto;
+	column-gap: 8px;
+	align-items: baseline;
+	gap: 6px;
+	padding: 4px 0;
+}
+
+/* a thin line joins the markers, like a log */
+.pp-ov-log > li:not(:last-child)::before {
+	content: "";
+	position: absolute;
+	left: 3px;
+	top: 16px;
+	bottom: -6px;
+	width: 1px;
+	background: var(--background-modifier-border);
+}
+
+.pp-ov-log .pp-mark {
+	margin: 0;
+	position: relative;
+	z-index: 1;
+}
+
+.pp-ov-log-date {
+	font-size: var(--font-ui-smaller);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.pp-ov-log-body {
+	min-width: 0;
+}
+
+.pp-ov-chip-s {
+	display: inline-block;
+	margin-left: 6px;
+	padding: 0 6px;
+	border-radius: 6px;
+	font-size: 11px;
+	line-height: 1.6;
+}
+
+.pp-ov-chip-s.is-blocked {
+	background: color-mix(in srgb, var(--pp-red) 14%, transparent);
+	color: var(--pp-red);
+}
+
+.pp-ov-chip-s.is-done {
+	background: color-mix(in srgb, var(--color-green, #2f855a) 14%, transparent);
+	color: var(--color-green, #2f855a);
+}
+
+.pp-ov-log .pp-entry-actions,
+.pp-ov-todos .pp-entry-actions {
+	gap: 0;
+	margin-left: 0;
+}
+
+.pp-ov-log > li:hover .pp-entry-actions,
+.pp-ov-log > li:focus-within .pp-entry-actions,
+.pp-ov-todos > li:hover .pp-entry-actions,
+.pp-ov-todos > li:focus-within .pp-entry-actions {
+	opacity: 1;
+}
+
+.pp-ov-log .pp-details-toggle .pp-details-chevron {
+	margin-left: 2px;
+	color: var(--text-faint);
 }

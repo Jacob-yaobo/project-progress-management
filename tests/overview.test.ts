@@ -1,23 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import type { ProgressEntry } from '../src/data/progressLog';
 import type { TaskRecord } from '../src/data/types';
-import { attentionScore, elapsedPercent, lastUpdateOf, projectOverview, projectRootOf } from '../src/ui/timeline/overview';
+import { attentionScore, lastUpdateOf, projectOverview, projectRootOf } from '../src/ui/timeline/overview';
 
 function rec(path: string, extra: Partial<TaskRecord['task']> = {}, log: ProgressEntry[] = []): TaskRecord {
-	return { task: { path, title: path.replace('.md', ''), project: 'P', status: '进行中', start: '2026-12-01', progress: 0, ...extra }, description: '', log };
+	return { task: { path, title: path.replace('.md', ''), project: 'P', status: '进行中', start: '2026-12-01', ...extra }, description: '', log };
 }
 
 const TODAY = '2026-12-20';
-const root = rec('R.md', { progress: 60, due: '2027-01-31' }, [{ date: '2026-12-02', note: 'kick-off' }]);
-const a = rec('A.md', { parent: 'R.md', progress: 70, due: '2026-12-28' }, [{ date: '2026-12-18', status: '进行中', progress: 70, note: 'x' }]);
-const b = rec('B.md', { parent: 'R.md', progress: 50 }, [{ date: '2026-12-16', note: 'y' }]);
-const b1 = rec('B1.md', { parent: 'B.md', progress: 40, due: '2026-12-20' }, [{ date: '2026-12-12', note: 'z' }]);
-const b2 = rec('B2.md', { parent: 'B.md', status: '受阻', progress: 20, due: '2027-01-10' }, [
+const root = rec('R.md', { due: '2027-01-31' }, [{ date: '2026-12-02', note: 'kick-off' }]);
+const a = rec('A.md', { parent: 'R.md', due: '2026-12-28' }, [{ date: '2026-12-18', status: '进行中', note: 'x' }]);
+const b = rec('B.md', { parent: 'R.md' }, [{ date: '2026-12-16', note: 'y' }]);
+const b1 = rec('B1.md', { parent: 'B.md', due: '2026-12-20' }, [{ date: '2026-12-12', note: 'z' }]);
+const b2 = rec('B2.md', { parent: 'B.md', status: '受阻', due: '2027-01-10' }, [
 	{ date: '2026-12-05', note: 'waiting' },
 	{ date: '2026-12-21', note: 'ask again', checked: false },
 ]);
-const c = rec('C.md', { parent: 'R.md', status: '已完成', progress: 100, done: '2026-12-10' });
-const d = rec('D.md', { parent: 'R.md', status: '已取消', progress: 0 });
+const c = rec('C.md', { parent: 'R.md', status: '已完成', done: '2026-12-10' });
+const d = rec('D.md', { parent: 'R.md', status: '已取消' });
 const other = rec('O.md', { project: 'Q' });
 const all = [root, a, b, b1, b2, c, d, other];
 
@@ -45,29 +45,42 @@ describe('project overview', () => {
 		]);
 	});
 
-	it('rolls progress up from the branches and leaves cancelled ones out', () => {
+	it('counts done leaf tasks and leaves cancelled ones out', () => {
 		const o = projectOverview(all, 'R.md', TODAY)!;
-		const roll = (p: string) => o.rows.find((r) => r.record.task.path === p)!.rollup;
-		expect(roll('B.md')).toBe(30); // (40 + 20) / 2
-		expect(roll('R.md')).toBe(67); // (70 + 30 + 100) / 3, D cancelled
-		expect(roll('A.md')).toBe(70); // a leaf keeps its own
+		const leaves = (p: string) => o.rows.find((r) => r.record.task.path === p)!.leaves;
+		expect(leaves('B.md')).toEqual({ done: 0, total: 2, statuses: ['进行中', '受阻'] });
+		expect(leaves('R.md')).toEqual({ done: 1, total: 4, statuses: ['进行中', '进行中', '受阻', '已完成'] }); // A, B1, B2, C; D cancelled
+		expect(leaves('A.md')).toBeUndefined(); // a leaf only has a status
+		expect(o.leaves).toEqual(leaves('R.md'));
 	});
 
-	it('counts branch statuses without the project itself', () => {
+	it('counts the statuses of leaf tasks, cancelled ones included', () => {
 		const o = projectOverview(all, 'R.md', TODAY)!;
-		expect(o.counts).toEqual({ 未开始: 0, 进行中: 3, 受阻: 1, 已完成: 1, 已取消: 1 });
+		expect(o.counts).toEqual({ 未开始: 0, 进行中: 2, 受阻: 1, 已完成: 1, 已取消: 1 });
 	});
 
-	it('flags blocked, due, stale and behind branches', () => {
+	it('flags blocked, due and stale branches', () => {
 		const o = projectOverview(all, 'R.md', TODAY)!;
-		const flags = (p: string) => o.rows.find((r) => r.record.task.path === p)!.flags;
-		expect(flags('B2.md')).toEqual(['blocked', 'stale', 'behind']); // 15 days without an entry (the open to-do does not count); 20% with half the time used
-		expect(flags('B1.md')).toEqual(['dueSoon', 'behind']); // due today, 40% with all the time used
-		expect(flags('C.md')).toEqual([]);
-		expect(flags('A.md')).toEqual([]);
+		const row = (p: string) => o.rows.find((r) => r.record.task.path === p)!;
+		expect(row('B2.md').flags).toEqual(['blocked']); // a blocked task is not also "stale"
+		expect(row('B1.md').flags).toEqual(['dueSoon', 'stale']); // due today; 8 days since the last entry
+		expect(row('B1.md').daysSince).toBe(8);
+		expect(row('B.md').flags).toEqual([]); // a parent's pace shows in its branches
+		expect(row('C.md').flags).toEqual([]);
+		expect(row('A.md').flags).toEqual([]);
 		expect(o.attention.blocked.map((r) => r.record.task.path)).toEqual(['B2.md']);
 		const ranked = o.rows.filter((r) => r.flags.length).sort((x, y) => attentionScore(y) - attentionScore(x));
 		expect(ranked[0]!.record.task.path).toBe('B2.md');
+	});
+
+	it('says since when a task is blocked', () => {
+		const blocked = rec('X.md', { status: '受阻' }, [
+			{ date: '2026-12-15', status: '受阻', note: 'waiting for data' },
+			{ date: '2026-12-10', status: '进行中', note: 'started' },
+		]);
+		const o = projectOverview([blocked], 'X.md', TODAY)!;
+		expect(o.rows[0]!.blockedDays).toBe(5);
+		expect(o.leaves).toEqual({ done: 0, total: 1, statuses: ['受阻'] });
 	});
 
 	it('collects the open to-dos of the whole project', () => {
@@ -75,11 +88,7 @@ describe('project overview', () => {
 		expect(o.todos.map((t) => [t.record.task.path, t.index, t.entry.note])).toEqual([['B2.md', 1, 'ask again']]);
 	});
 
-	it('measures time used and the latest update', () => {
-		expect(elapsedPercent('2026-12-01', '2026-12-11', '2026-12-06')).toBe(50);
-		expect(elapsedPercent('2026-12-01', '2026-12-11', '2026-11-20')).toBe(0);
-		expect(elapsedPercent('2026-12-01', '2026-12-11', '2027-01-01')).toBe(100);
-		expect(elapsedPercent('2026-12-01', undefined, '2026-12-06')).toBeUndefined();
+	it('finds the latest update', () => {
 		expect(lastUpdateOf(rec('P.md', {}, [{ date: '2026-12-01', end: '2026-12-09', note: '' }, { date: '2026-12-05', note: '' }]))).toBe('2026-12-09');
 		const o = projectOverview(all, 'R.md', TODAY)!;
 		expect(o.rows.find((r) => r.record.task.path === 'B.md')!.daysSince).toBe(4);

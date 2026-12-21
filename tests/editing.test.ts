@@ -12,14 +12,14 @@ import { fireResize } from './setup';
 
 function rec(path: string, title: string, extra: Partial<TaskRecord['task']> = {}, log: ProgressEntry[] = []): TaskRecord {
 	return {
-		task: { path, title, project: '论文', status: '进行中', start: '2026-12-01', progress: 40, ...extra },
+		task: { path, title, project: '论文', status: '进行中', start: '2026-12-01', ...extra },
 		description: '',
 		log,
 	};
 }
 
-const parent = rec('T/父.md', '父', {}, [{ date: '2026-12-10', status: '进行中', progress: 40, note: '第一条' }]);
-const child = rec('T/子.md', '子', { parent: 'T/父.md', parentLink: '父' });
+const parent = rec('T/父.md', '父', {}, [{ date: '2026-12-10', status: '进行中', note: '第一条' }]);
+const child = rec('T/子.md', '子', { parent: 'T/父.md', parentLink: '父' }, [{ date: '2026-12-14', note: '下一步', checked: false }]);
 const grandchild = rec('T/孙.md', '孙', { parent: 'T/子.md', parentLink: '子' });
 const other = rec('T/别的.md', '别的', { project: '课程', start: '2026-12-05' });
 const records = [parent, child, grandchild, other];
@@ -59,7 +59,7 @@ async function settle() {
 }
 
 function button(root: ParentNode, text: string): HTMLButtonElement {
-	const found = [...root.querySelectorAll('button')].find((b) => b.textContent?.trim() === text);
+	const found = [...root.querySelectorAll('button')].find((b) => b.textContent?.trim() === text || b.getAttribute('aria-label') === text);
 	if (!found) throw new Error(`No button "${text}"`);
 	return found;
 }
@@ -235,7 +235,6 @@ describe('task detail', () => {
 		expect(actions.recordProgress).toHaveBeenCalledWith('T/父.md', {
 			date: '2026-12-12',
 			status: '已完成',
-			progress: 100,
 			note: '方法部分写完',
 		});
 		destroy();
@@ -276,28 +275,18 @@ describe('task detail', () => {
 		destroy();
 	});
 
-	it('marks the task done when progress reaches 100%', async () => {
-		const actions = fakeActions();
-		const { target, destroy } = await openParent(actions);
-		const form = openRecord(target);
-		const number = form.querySelector<HTMLInputElement>('input[type=number]')!;
-		type(number, '100');
-		expect(field(form, '状态').value).toBe('已完成');
-		destroy();
-	});
-
 	it('edits and deletes a progress entry by index', async () => {
 		const actions = fakeActions();
 		const { target, destroy } = await openParent(actions);
-		button(target.querySelector('.pp-log')!, '编辑').click();
+		button(target.querySelector('.pp-ov-log')!, '编辑').click();
 		flushSync();
 		const form = target.querySelector<HTMLFormElement>('.pp-modal form')!;
 		expect(field(form, '做了什么').value).toBe('第一条');
 		type(field(form, '做了什么'), '改过的');
 		await submit(form);
-		expect(actions.editProgress).toHaveBeenCalledWith('T/父.md', 0, { date: '2026-12-10', status: '进行中', progress: 40, note: '改过的' });
+		expect(actions.editProgress).toHaveBeenCalledWith('T/父.md', 0, { date: '2026-12-10', status: '进行中', note: '改过的' });
 
-		button(target.querySelector('.pp-log')!, '删除').click();
+		button(target.querySelector('.pp-ov-log')!, '删除').click();
 		flushSync();
 		button(target.querySelector('.pp-modal')!, '删除').click();
 		await settle();
@@ -394,12 +383,13 @@ describe('detail beside the timeline (0.9.0)', () => {
 		const { target, destroy } = await renderApp(actions);
 		target.querySelector<HTMLElement>('.pp-row:not(.pp-row-head) .pp-label')!.click();
 		flushSync();
-		const box = target.querySelector<HTMLInputElement>('.pp-log .pp-entry-check')!;
-		// Boxes start unticked; ticking one writes `- [x]`.
+		// Only open to-dos have a box; ticking one writes `- [x]` (and moves it to today).
+		expect(target.querySelector('.pp-ov-log .pp-entry-check')).toBeNull();
+		const box = target.querySelector<HTMLInputElement>('.pp-ov-next .pp-entry-check')!;
 		expect(box.checked).toBe(false);
 		box.click();
 		await settle();
-		expect(actions.checkProgress).toHaveBeenCalledWith('T/父.md', 0, true);
+		expect(actions.checkProgress).toHaveBeenCalledWith('T/子.md', 0, true);
 
 		menuItem(target, '项目颜色');
 		target.querySelector<HTMLButtonElement>('.pp-swatch-btn[aria-label="颜色 3"]')!.click();

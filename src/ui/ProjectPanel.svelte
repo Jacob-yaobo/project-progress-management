@@ -4,7 +4,8 @@
 	import { PRIORITIES, type TaskRecord, type TaskStatus } from '../data/types';
 	import { PALETTE } from './timeline/colors';
 	import { shortDate } from './timeline/dates';
-	import { attentionScore, DUE_SOON_DAYS, STALE_DAYS, type Flag, type Overview, type OverviewRow } from './timeline/overview';
+	import { attentionScore, STALE_DAYS, type Overview, type OverviewRow } from './timeline/overview';
+	import { entryKind, type LeafCount } from './timeline/structure';
 	import { priorityLabel, statusLabel, t } from '../i18n';
 
 	interface Props {
@@ -59,6 +60,7 @@
 	/** How many entries an opened row shows before "all n". */
 	const ENTRY_LIMIT = 5;
 	const TODO_LIMIT = 8;
+	const ATTENTION_LIMIT = 3;
 
 	const root = $derived(overview.root);
 	const task = $derived(root.task);
@@ -68,8 +70,6 @@
 	const branches = $derived(overview.rows.slice(1));
 	const hasBranches = $derived(branches.length > 0);
 	const finished = $derived(task.status === '已完成' || task.status === '已取消');
-	const shown = $derived(hasBranches ? top.rollup : task.progress);
-	const behind = $derived(top.flags.includes('behind'));
 
 	/** Rows opened to show their entries. Only a view state. */
 	let opened = $state<Record<string, boolean>>({});
@@ -109,28 +109,6 @@
 		onSelect(path);
 	}
 
-	const FLAG_ORDER: Flag[] = ['blocked', 'overdue', 'dueSoon', 'stale', 'behind'];
-	function flagLabel(flag: Flag, n: number): string {
-		switch (flag) {
-			case 'blocked':
-				return t('flagBlocked', { n });
-			case 'overdue':
-				return t('flagOverdue', { n });
-			case 'dueSoon':
-				return t('flagDueSoon', { n, d: DUE_SOON_DAYS });
-			case 'stale':
-				return t('flagStale', { n, d: STALE_DAYS });
-			case 'behind':
-				return t('flagBehind', { n });
-		}
-	}
-
-	function focusFlag(flag: Flag) {
-		const first = overview.attention[flag][0];
-		if (!first) return;
-		onSelect(first.record.task.path);
-	}
-
 	/** The one tag a row shows after its name: the most pressing flag. */
 	function rowTag(row: OverviewRow): { cls: string; text: string } | undefined {
 		if (row.flags.includes('blocked')) return { cls: 'is-blocked', text: t('tagBlocked') };
@@ -139,9 +117,23 @@
 		return undefined;
 	}
 
-	function agoText(row: OverviewRow): string {
-		if (row.daysSince === undefined) return t('ovNever');
-		return row.daysSince === 0 ? t('ovToday') : t('ovDaysAgo', { n: row.daysSince });
+	/** What a leaf row says instead of a count. */
+	function leafState(row: OverviewRow): string {
+		const { task: tk } = row.record;
+		if (tk.status === '受阻') return row.blockedDays !== undefined ? t('ovBlockedFor', { n: row.blockedDays }) : statusLabel(tk.status);
+		if (tk.status === '未开始' && tk.start) return t('ovStartsOn', { date: shortDate(tk.start) });
+		return statusLabel(tk.status);
+	}
+
+	/** Branches (and the project) that need a look, most pressing first. */
+	const attentionRows = $derived(overview.rows.filter((r) => r.flags.length).sort((a, b) => attentionScore(b) - attentionScore(a)));
+
+	/** The one reason an attention row gives. */
+	function attentionReason(row: OverviewRow): { cls: string; text: string } {
+		if (row.flags.includes('blocked')) return { cls: 'is-blocked', text: row.blockedDays !== undefined ? t('ovBlockedFor', { n: row.blockedDays }) : t('tagBlocked') };
+		const tag = rowTag(row);
+		if (tag) return tag;
+		return { cls: 'is-idle', text: t('ovIdle', { n: row.daysSince ?? STALE_DAYS }) };
 	}
 
 	const dueText = $derived.by(() => {
@@ -210,74 +202,77 @@
 
 <svelte:window onclick={onWindowClick} />
 
+{#snippet segs(count: LeafCount, wide = false)}
+	<span class="pp-segs" class:is-wide={wide} aria-hidden="true">
+		{#each count.statuses as s, i (i)}<i class={dotClass(s)}></i>{/each}
+	</span>
+{/snippet}
+
 {#snippet entries(record: TaskRecord)}
 	{@const path = record.task.path}
 	{@const all = !!allEntries[path]}
-	{@const list = all ? record.log : record.log.slice(0, ENTRY_LIMIT)}
-	{#if record.log.length === 0}
-		<p class="pp-muted pp-small">{t('ovNoEntries')}</p>
-	{:else}
-		<ul class="pp-log">
-			{#each list as entry, i (i)}
-				{@const open = isOpenTodo(entry)}
-				{@const shownDetails = !!entry.details && !!expanded[entryKey(path, entry)]}
-				<li class:is-todo={open}>
+	{@const todos = record.log.map((entry, i) => ({ entry, i })).filter((x) => isOpenTodo(x.entry))}
+	{@const logged = record.log.map((entry, i) => ({ entry, i })).filter((x) => !isOpenTodo(x.entry))}
+	{@const list = all ? logged : logged.slice(0, ENTRY_LIMIT)}
+	{#if todos.length}
+		<ul class="pp-ov-todos">
+			{#each todos as { entry, i } (i)}
+				<li>
 					<input
 						type="checkbox"
 						class="pp-entry-check"
-						checked={entry.checked === true}
-						aria-label={entry.checked ? t('markNotDone') : t('markDone')}
-						title={entry.checked ? t('markNotDone') : t('markDone')}
+						aria-label={t('markDone')}
+						title={t('markDone')}
 						onchange={(e) => onCheckEntry(path, i, e.currentTarget.checked)}
 					/>
-					<span class="pp-muted">{shortDate(entry.date)}{#if entry.end}<br />→ {shortDate(entry.end)}{/if}</span>
-					<span class:has-details={!!entry.details}>
+					<span class="pp-entry-note">{entry.note}</span>
+					<span class="pp-muted pp-small">{t('ovNextStep')} · {shortDate(entry.date)}</span>
+					<span class="pp-entry-actions">
+						<button class="pp-icon-btn is-small" aria-label={t('edit')} title={t('edit')} onclick={() => onEditEntry(path, i)}><Icon name="pencil" size={13} /></button>
+						<button class="pp-icon-btn is-small" aria-label={t('delete')} title={t('delete')} onclick={() => onDeleteEntry(path, i)}><Icon name="trash-2" size={13} /></button>
+					</span>
+				</li>
+			{/each}
+		</ul>
+	{/if}
+	{#if logged.length === 0}
+		{#if !todos.length}<p class="pp-muted pp-small">{t('ovNoEntries')}</p>{/if}
+	{:else}
+		<ul class="pp-ov-log">
+			{#each list as { entry, i } (i)}
+				{@const kind = entryKind(entry)}
+				{@const shownDetails = !!entry.details && !!expanded[entryKey(path, entry)]}
+				<li>
+					<span class="pp-mark is-{kind}" aria-hidden="true"></span>
+					<span class="pp-ov-log-date pp-muted">{shortDate(entry.date)}{#if entry.end && entry.end > entry.date}–{shortDate(entry.end)}{/if}</span>
+					<span class="pp-ov-log-body">
 						{#if entry.details}
 							<button
 								class="pp-details-toggle"
 								aria-expanded={shownDetails}
 								title={shownDetails ? t('hideDetails') : t('showDetails')}
 								onclick={() => (expanded[entryKey(path, entry)] = !shownDetails)}
-								><span class="pp-details-chevron"><Icon name={shownDetails ? 'chevron-down' : 'chevron-right'} size={14} /></span><span class="pp-entry-note">{entry.note}</span></button
+								><span class="pp-entry-note">{entry.note}</span><span class="pp-details-chevron"><Icon name={shownDetails ? 'chevron-down' : 'chevron-right'} size={13} /></span></button
 							>
 						{:else}
 							<span class="pp-entry-note">{entry.note}</span>
 						{/if}
-						{#if open || entry.status || entry.progress !== undefined || (entry.details && !shownDetails)}
-							<br /><span class="pp-muted pp-small pp-entry-meta"
-								>{[
-									open ? t('todoTag') : '',
-									entry.status ? statusLabel(entry.status) : '',
-									entry.progress !== undefined ? `${entry.progress}%` : '',
-									entry.details && !shownDetails ? t('detailsCount', { n: detailCount(entry.details) }) : '',
-								]
-									.filter(Boolean)
-									.join(' · ')}</span
-							>
-						{/if}
+						{#if kind === 'blocked' || kind === 'done'}<span class="pp-ov-chip-s is-{kind}">{statusLabel(entry.status ?? '')}</span>{/if}
 						{#if shownDetails && entry.details}
 							<div class="pp-entry-details markdown-rendered" use:markdown={{ text: entry.details, path }}></div>
 						{/if}
-						<span class="pp-entry-actions">
-							<button class="pp-link pp-small" onclick={() => onEditEntry(path, i)}>{t('edit')}</button>
-							<button class="pp-link pp-small" onclick={() => onDeleteEntry(path, i)}>{t('delete')}</button>
-						</span>
+					</span>
+					<span class="pp-entry-actions">
+						<button class="pp-icon-btn is-small" aria-label={t('edit')} title={t('edit')} onclick={() => onEditEntry(path, i)}><Icon name="pencil" size={13} /></button>
+						<button class="pp-icon-btn is-small" aria-label={t('delete')} title={t('delete')} onclick={() => onDeleteEntry(path, i)}><Icon name="trash-2" size={13} /></button>
 					</span>
 				</li>
 			{/each}
 		</ul>
-		{#if record.log.length > ENTRY_LIMIT}
-			<button class="pp-link pp-small" onclick={() => (allEntries[path] = !all)}>{all ? t('ovShowLess') : t('ovShowAll', { n: record.log.length })}</button>
+		{#if logged.length > ENTRY_LIMIT}
+			<button class="pp-link pp-small" onclick={() => (allEntries[path] = !all)}>{all ? t('ovShowLess') : t('ovShowAll', { n: logged.length })}</button>
 		{/if}
 	{/if}
-{/snippet}
-
-{#snippet bar(row: OverviewRow, progress: number)}
-	{@const late = row.flags.includes('behind')}
-	<span class="pp-ov-mini" class:is-behind={late} title="{progress}%{row.elapsed !== undefined ? ` · ${t('ovElapsed', { n: row.elapsed })}` : ''}">
-		<span class="pp-ov-mini-fill" style:width="{progress}%"></span>
-		{#if row.elapsed !== undefined && row.elapsed > 0 && row.elapsed < 100}<span class="pp-ov-tick" style:left="{row.elapsed}%"></span>{/if}
-	</span>
 {/snippet}
 
 <aside class="pp-card pp-detail pp-ov is-{layout}" style:--pp-c={colors.get(task.path)} aria-label={task.title} bind:this={panel}>
@@ -313,37 +308,38 @@
 		<p class="pp-description">{root.description}</p>
 	{/if}
 
-	<!-- ① the project at a glance -->
+	<!-- ① the project at a glance: how many leaf tasks are done -->
 	<section class="pp-ov-summary">
-		<div class="pp-ov-big">
-			<span class="pp-ov-num">{shown}<small>%</small></span>
-			<span class="pp-muted pp-small">
-				{hasBranches ? `${t('ovRollup')} · ${t('ovOwn', { n: task.progress })}` : t('ovProgress')}
-				{#if top.elapsed !== undefined}<br /><span class:pp-ov-late={behind}>{t('ovElapsed', { n: top.elapsed })} · {behind ? t('ovBehind') : t('ovAhead')}</span>
-				{:else if !finished && !task.due}<br />{t('ovNoDue')}{/if}
-			</span>
-		</div>
-		<div class="pp-ov-timebar" class:is-behind={behind}>
-			<span class="pp-ov-timebar-fill" style:width="{shown}%"></span>
-			{#if top.elapsed !== undefined && top.elapsed > 0 && top.elapsed < 100}<span class="pp-ov-tick" style:left="{top.elapsed}%" title={t('ovTodayMark')}></span>{/if}
-		</div>
-		{#if task.due && !finished}
-			<div class="pp-ov-legend pp-muted"><span>{t('ovStart', { date: shortDate(task.start) })}</span><span>{t('ovDue', { date: shortDate(task.due) })}</span></div>
-		{/if}
 		{#if hasBranches}
+			<div class="pp-ov-big">
+				<span class="pp-ov-num">{overview.leaves.done}<small> / {overview.leaves.total}</small></span>
+				<span class="pp-muted pp-small">{t('ovLeaves')}</span>
+			</div>
+			{@render segs(overview.leaves, true)}
 			<div class="pp-ov-chips">
 				{#each STATUS_ORDER as s (s)}
 					{#if overview.counts[s]}<span class="pp-ov-chip"><span class="pp-ov-dot {dotClass(s)}"></span>{statusLabel(s)} {overview.counts[s]}</span>{/if}
 				{/each}
 			</div>
+		{:else}
+			<p class="pp-muted pp-small">{t('ovNoLeaves')}</p>
 		{/if}
-		{#if FLAG_ORDER.some((f) => overview.attention[f].length)}
-			<div class="pp-ov-chips">
-				{#each FLAG_ORDER as f (f)}
-					{#if overview.attention[f].length}
-						<button class="pp-ov-chip is-flag is-{f}" onclick={() => focusFlag(f)}>{flagLabel(f, overview.attention[f].length)}</button>
-					{/if}
-				{/each}
+		{#if attentionRows.length}
+			<div class="pp-ov-attn">
+				<h4 class="pp-muted pp-small">{t('ovAttention')}</h4>
+				<ul>
+					{#each attentionRows.slice(0, ATTENTION_LIMIT) as row (row.record.task.path)}
+						{@const reason = attentionReason(row)}
+						<li style:--pp-c={colors.get(row.record.task.path)}>
+							<button class="pp-ov-attn-row" onclick={() => onSelect(row.record.task.path)}
+								><span class="pp-ov-dot {dotClass(row.record.task.status)}"></span><span class="pp-ov-title-text">{row.record.task.title}</span><span
+									class="pp-ov-tag {reason.cls}">{reason.text}</span
+								></button
+							>
+						</li>
+					{/each}
+				</ul>
+				{#if attentionRows.length > ATTENTION_LIMIT}<p class="pp-muted pp-small">{t('ovMoreAttention', { n: attentionRows.length - ATTENTION_LIMIT })}</p>{/if}
 			</div>
 		{/if}
 	</section>
@@ -364,13 +360,11 @@
 			<p class="pp-muted pp-small">{t('ovNoBranches')}</p>
 			<div class="pp-ov-own">{@render entries(root)}</div>
 		{:else}
-			<div class="pp-ov-cols pp-muted"><span></span><span title={t('ovColProgressHint')}>{t('ovColProgress')} ┃</span><span>{t('ovColUpdated')}</span></div>
 			<ul class="pp-ov-rows">
 				{#each listed as row (row.record.task.path)}
 					{@const r = row.record}
 					{@const isOpen = !!opened[r.task.path]}
 					{@const tag = rowTag(row)}
-					{@const progress = row.childCount ? row.rollup : r.task.progress}
 					<li style:--pp-c={colors.get(r.task.path)} data-path={r.task.path}>
 						<button
 							class="pp-ov-row is-{dotClass(r.task.status)}"
@@ -384,31 +378,36 @@
 								<span class="pp-ov-title-text" title={r.task.title}>{r.task.title}</span>
 								{#if tag}<span class="pp-ov-tag {tag.cls}">{tag.text}</span>{/if}
 							</span>
-							{@render bar(row, progress)}
-							<span class="pp-ov-pct">{progress}%</span>
-							<span class="pp-ov-ago" class:is-stale={row.flags.includes('stale')}>{agoText(row)}</span>
+							<span class="pp-ov-state">
+								{#if row.leaves}
+									{@render segs(row.leaves)}<b class="pp-leafcount">{row.leaves.done}/{row.leaves.total}</b>
+								{:else}
+									<span class="pp-ov-state-text is-{dotClass(r.task.status)}">{leafState(row)}</span>
+								{/if}
+							</span>
+							<span class="pp-ov-idle">{row.flags.includes('stale') ? t('ovIdle', { n: row.daysSince ?? STALE_DAYS }) : ''}</span>
 						</button>
 						{#if isOpen}
 							<div class="pp-ov-detail">
-								<p class="pp-muted pp-small">
-									{[
-										statusLabel(r.task.status),
-										r.task.priority ? t('priorityPill', { p: priorityLabel(r.task.priority) }) : '',
-										[shortDate(r.task.start), r.task.done ? shortDate(r.task.done) : r.task.due ? shortDate(r.task.due) : ''].filter(Boolean).join(' → '),
-										row.childCount ? `${t('ovOwn', { n: r.task.progress })}` : '',
-									]
-										.filter(Boolean)
-										.join(' · ')}
-								</p>
+								<div class="pp-ov-detail-head">
+									<p class="pp-muted pp-small">
+										{[
+											statusLabel(r.task.status),
+											r.task.priority ? t('priorityPill', { p: priorityLabel(r.task.priority) }) : '',
+											[shortDate(r.task.start), r.task.done ? shortDate(r.task.done) : r.task.due ? shortDate(r.task.due) : ''].filter(Boolean).join(' → '),
+										]
+											.filter(Boolean)
+											.join(' · ')}
+									</p>
+									<button class="pp-icon-btn is-small" aria-label={t('edit')} title={t('edit')} onclick={() => onEdit(r.task.path)}><Icon name="pencil" size={14} /></button>
+									<button class="pp-icon-btn is-small" aria-label={t('addBranch')} title={t('addBranch')} onclick={() => onAddBranch(r.task.path)}><Icon name="git-branch-plus" size={14} /></button>
+									<button class="pp-icon-btn is-small" aria-label={t('openNote')} title={t('openNote')} onclick={() => openNote(r.task.path)}><Icon name="file-text" size={14} /></button>
+									<button class="pp-icon-btn is-small pp-btn-danger-text" aria-label={t('delete')} title={t('delete')} onclick={() => onDelete(r.task.path)}><Icon name="trash-2" size={14} /></button>
+									<span class="pp-spacer"></span>
+									<button class="pp-btn pp-btn-primary is-small" onclick={() => onRecord(r.task.path)}><Icon name="plus" size={13} />{t('ovRecord')}</button>
+								</div>
 								{#if r.description}<p class="pp-ov-desc">{r.description}</p>{/if}
 								{@render entries(r)}
-								<div class="pp-ov-acts">
-									<button class="pp-link pp-small" onclick={() => onRecord(r.task.path)}>{t('ovRecord')}</button>
-									<button class="pp-link pp-small" onclick={() => onEdit(r.task.path)}>{t('edit')}</button>
-									<button class="pp-link pp-small" onclick={() => onAddBranch(r.task.path)}>{t('addBranch')}</button>
-									<button class="pp-link pp-small" onclick={() => openNote(r.task.path)}>{t('openNote')}</button>
-									<button class="pp-link pp-small pp-btn-danger-text" onclick={() => onDelete(r.task.path)}>{t('delete')}</button>
-								</div>
 							</div>
 						{/if}
 					</li>

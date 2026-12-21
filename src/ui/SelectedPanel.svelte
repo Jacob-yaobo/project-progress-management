@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { entryKind } from './timeline/structure';
 	import Icon from './Icon.svelte';
 	import type { TaskRecord } from '../data/types';
 	import { t } from '../i18n';
@@ -81,7 +82,7 @@
 			<span class="pp-muted pp-period-date">{numericDate(entry.date)} <span class="pp-period-wd">{weekdayOf(entry.date)}</span></span>
 		{/if}
 		<span class="pp-period-text">
-			<span class="pp-color-mark" aria-hidden="true"></span>
+			<span class="pp-mark is-{entryKind(entry)}" aria-hidden="true"></span>
 			{#if parent}<span class="pp-muted">{parent} / </span>{/if}
 			<span
 				class="pp-link"

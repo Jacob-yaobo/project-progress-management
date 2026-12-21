@@ -11,6 +11,7 @@
 	import { getLang, onLanguageChange, statusLabel, t, type Lang } from '../i18n';
 	import type { Zoom } from './timeline/scale';
 	import { taskSpans } from './timeline/scale';
+	import { leafCounts } from './timeline/structure';
 	import { periodOf, type PeriodMode } from './timeline/period';
 	import {
 		ALL_PROJECTS,
@@ -222,6 +223,7 @@
 	const projects = $derived(projectsOf(records));
 	const rows = $derived(buildRows(records, { project, ...filters, today: todayDate }, collapsed));
 	const spans = $derived(taskSpans(records, todayDate));
+	const leaves = $derived(leafCounts(records));
 	const roots = $derived(topLevelTasks(records));
 	const detail = $derived(detailPath ? byPath.get(detailPath) : undefined);
 	/** The whole project of the task chosen on the timeline, for the panel beside it. */
@@ -346,7 +348,7 @@
 
 	function entryLabel(entry: ProgressEntry | undefined): string {
 		if (!entry) return '';
-		return [entry.end ? `${entry.date} → ${entry.end}` : entry.date, entry.status ? statusLabel(entry.status) : '', entry.progress !== undefined ? `${entry.progress}%` : '', entry.note]
+		return [entry.end ? `${entry.date} → ${entry.end}` : entry.date, entry.status ? statusLabel(entry.status) : '', entry.note]
 			.filter(Boolean)
 			.join(' · ');
 	}
@@ -511,6 +513,7 @@
 			{short}
 			{tapOpens}
 			{spans}
+			{leaves}
 			{period}
 			onReorder={reorder}
 			showPriority={display.showPriority}
@@ -607,7 +610,7 @@
 				{/if}
 				{#key current.task.path}
 					<ProgressForm
-						initial={{ date: todayDate, status: current.task.status === '未开始' ? '进行中' : current.task.status, progress: current.task.progress, note: '' }}
+						initial={{ date: todayDate, status: current.task.status === '未开始' ? '进行中' : current.task.status, note: '' }}
 						submitLabel={t('logProgress')}
 						autofocus
 						allowTodo
@@ -659,7 +662,6 @@
 						date: entry.date,
 						end: entry.end,
 						status: entry.status ?? target.task.status,
-						progress: entry.progress ?? target.task.progress,
 						note: entry.note,
 						checked: entry.checked,
 						details: entry.details,
