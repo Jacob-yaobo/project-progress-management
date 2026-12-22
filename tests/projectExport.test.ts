@@ -37,14 +37,14 @@ describe('projectMarkdown', () => {
 
 	it('covers the task and every branch, depth first in timeline order, and nothing else', () => {
 		expect(md).toContain('导出于 2026-12-16 · 4 个任务（3 个分支） · 4 条进度记录');
-		expect(md).toContain('## 分支结构\n\n- A：进行中 · 0 / 2 完成 · 优先级 高 · 截止 2026-12-20\n  - A1：已完成 · 0 / 1 完成 · 2026-12-09 完成\n    - A1a：进行中\n  - A2：受阻');
+		expect(md).toContain('## 分支结构\n\n- A：进行中 · 分支 1 / 3 完成 · 优先级 高 · 截止 2026-12-20\n  - A1：已完成 · 分支 0 / 1 完成 · 2026-12-09 完成\n    - A1a：进行中\n  - A2：受阻');
 		const order = ['## A\n', '## A / A1\n', '## A / A1 / A1a\n', '## A / A2\n'].map((h) => md.indexOf(h));
 		expect(order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1]!))).toBe(true);
 		expect(md).not.toContain('别的项目');
 	});
 
 	it('includes fields, description, the note path and the whole log', () => {
-		expect(md).toContain('状态：进行中 · 进度：0 / 2 完成 · 优先级：高 · 项目：P · 开始：2026-12-01 · 截止：2026-12-20');
+		expect(md).toContain('状态：进行中 · 进度：分支 1 / 3 完成 · 优先级：高 · 项目：P · 开始：2026-12-01 · 截止：2026-12-20');
 		expect(md).toContain('笔记：`tasks/A.md`\n\n整理数据并写论文。');
 		expect(md).toContain('**进度记录（2 条，新的在前）**\n\n- [ ] 2026-12-16 · 下周待办\n- 2026-12-10 · 进行中 · 重构\n  - 拆分模块');
 		expect(md).toContain('## A / A1 / A1a\n\n状态：进行中 · 项目：P · 开始：2026-12-01\n笔记：`tasks/A1a.md`\n\n**进度记录（0 条，新的在前）**\n\n还没有进度记录。');
@@ -65,7 +65,7 @@ describe('projectMarkdown', () => {
 	it('follows the interface language', () => {
 		setLanguage('en');
 		const en = projectMarkdown(records, A, [], '2026-12-16');
-		expect(en).toContain('Status: In progress · Progress: 0 / 2 done · Priority: High');
+		expect(en).toContain('Status: In progress · Progress: Branches 1 / 3 done · Priority: High');
 		expect(en).toContain('- 2026-12-10 · In progress · 重构');
 	});
 });

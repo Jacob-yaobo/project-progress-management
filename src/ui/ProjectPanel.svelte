@@ -5,7 +5,7 @@
 	import { PALETTE } from './timeline/colors';
 	import { shortDate } from './timeline/dates';
 	import { attentionScore, STALE_DAYS, type Overview, type OverviewRow } from './timeline/overview';
-	import { entryKind, orderedLog, type LeafCount } from './timeline/structure';
+	import { entryKind, orderedLog, readyToFinish, type BranchCount } from './timeline/structure';
 	import { priorityLabel, statusLabel, t } from '../i18n';
 
 	interface Props {
@@ -22,7 +22,8 @@
 		/** Selects a task of this project (and shows it on the timeline). */
 		onSelect: (path: string) => void;
 		openNote: (path: string) => void;
-		onRecord: (path: string) => void;
+		/** Opens the form for a log entry, with `status` filled in when given. */
+		onRecord: (path: string, status?: TaskStatus) => void;
 		onEdit: (path: string) => void;
 		onAddBranch: (path: string) => void;
 		onDelete: (path: string) => void;
@@ -114,10 +115,11 @@
 		if (row.flags.includes('blocked')) return { cls: 'is-blocked', text: t('tagBlocked') };
 		if (row.flags.includes('overdue')) return { cls: 'is-due', text: t('tagOverdue') };
 		if (row.flags.includes('dueSoon')) return { cls: 'is-due', text: row.dueIn === 0 ? t('tagDueToday') : t('tagDueIn', { n: row.dueIn ?? 0 }) };
+		if (readyToFinish(row.record.task.status, row.below)) return { cls: 'is-ready', text: t('readyToFinish') };
 		return undefined;
 	}
 
-	/** What a leaf row says instead of a count. */
+	/** What a row without branches says instead of a count. */
 	function leafState(row: OverviewRow): string {
 		const { task: tk } = row.record;
 		if (tk.status === '受阻') return row.blockedDays !== undefined ? t('ovBlockedFor', { n: row.blockedDays }) : statusLabel(tk.status);
@@ -203,7 +205,7 @@
 
 <svelte:window onclick={onWindowClick} />
 
-{#snippet segs(count: LeafCount, wide = false)}
+{#snippet segs(count: BranchCount, wide = false)}
 	<span class="pp-segs" class:is-wide={wide} aria-hidden="true">
 		{#each count.statuses as s, i (i)}<i class={dotClass(s)}></i>{/each}
 	</span>
@@ -308,21 +310,27 @@
 		<p class="pp-description">{root.description}</p>
 	{/if}
 
-	<!-- ① the project at a glance: how many leaf tasks are done -->
+	<!-- ① the project at a glance: how many of its branches are done -->
 	<section class="pp-ov-summary">
 		{#if hasBranches}
 			<div class="pp-ov-big">
-				<span class="pp-ov-num">{overview.leaves.done}<small> / {overview.leaves.total}</small></span>
-				<span class="pp-muted pp-small">{t('ovLeaves')}</span>
+				<span class="pp-ov-num">{overview.below.done}<small> / {overview.below.total}</small></span>
+				<span class="pp-muted pp-small">{t('ovBranchesDone')}</span>
 			</div>
-			{@render segs(overview.leaves, true)}
+			{@render segs(overview.below, true)}
+			{#if readyToFinish(task.status, overview.below)}
+				<div class="pp-ov-below">
+					<span class="pp-ready-text">{t('readyToFinish')}</span><span class="pp-spacer"></span>
+					<button class="pp-btn is-small pp-ov-finish" onclick={() => onRecord(task.path, '已完成')}><Icon name="check" size={13} />{t('markTaskDone')}</button>
+				</div>
+			{/if}
 			<div class="pp-ov-chips">
 				{#each STATUS_ORDER as s (s)}
 					{#if overview.counts[s]}<span class="pp-ov-chip"><span class="pp-ov-dot {dotClass(s)}"></span>{statusLabel(s)} {overview.counts[s]}</span>{/if}
 				{/each}
 			</div>
 		{:else}
-			<p class="pp-muted pp-small">{t('ovNoLeaves')}</p>
+			<p class="pp-muted pp-small">{t('ovNoCount')}</p>
 		{/if}
 		{#if attentionRows.length}
 			<div class="pp-ov-attn">
@@ -379,8 +387,8 @@
 								{#if tag}<span class="pp-ov-tag {tag.cls}">{tag.text}</span>{/if}
 							</span>
 							<span class="pp-ov-state">
-								{#if row.leaves}
-									{@render segs(row.leaves)}<b class="pp-leafcount">{row.leaves.done}/{row.leaves.total}</b>
+								{#if row.below}
+									{@render segs(row.below)}<b class="pp-leafcount">{row.below.done}/{row.below.total}</b>
 								{:else}
 									<span class="pp-ov-state-text is-{dotClass(r.task.status)}">{leafState(row)}</span>
 								{/if}
@@ -406,6 +414,12 @@
 									<button class="pp-btn is-small pp-ov-addbranch" onclick={() => onAddBranch(r.task.path)}><Icon name="plus" size={13} />{t('branchBtn')}</button>
 									<button class="pp-btn pp-btn-primary is-small" onclick={() => onRecord(r.task.path)}><Icon name="plus" size={13} />{t('ovRecord')}</button>
 								</div>
+								{#if row.below}
+									<div class="pp-ov-below">
+										<span>{t('branchesDone', { done: row.below.done, total: row.below.total })}</span>
+										{#if readyToFinish(r.task.status, row.below)}<span class="pp-spacer"></span><button class="pp-btn is-small pp-ov-finish" onclick={() => onRecord(r.task.path, '已完成')}><Icon name="check" size={13} />{t('markTaskDone')}</button>{/if}
+									</div>
+								{/if}
 								{#if r.description}<p class="pp-ov-desc">{r.description}</p>{/if}
 								{@render entries(r)}
 							</div>

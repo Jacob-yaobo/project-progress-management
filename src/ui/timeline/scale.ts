@@ -1,6 +1,7 @@
 import { fromDay, isDate, toDay, weekday } from './dates';
 import type { Task, TaskRecord } from '../../data/types';
 import { monthHeading } from '../../i18n';
+import { branchCounts, isGroupOnly } from './structure';
 
 export type Zoom = 'day' | 'week' | 'month';
 
@@ -102,9 +103,9 @@ const minDate = (a: string, b: string | undefined) => (b && b < a ? b : a);
 const maxDate = (a: string, b: string | undefined) => (b && b > a ? b : a);
 
 /**
- * Bar spans for every task. A task's own span (barSpan, starting no later
- * than its first progress entry) is widened to cover all of its branches,
- * so a parent bar runs from its earliest branch to its latest one.
+ * Bar spans for every task: its own dates (barSpan, starting no later than
+ * its first progress entry). A task that only groups branches (isGroupOnly)
+ * runs from its earliest branch to its latest one instead.
  */
 export function taskSpans(records: TaskRecord[], today: string): Map<string, [string, string]> {
 	const own = new Map<string, [string, string]>();
@@ -123,9 +124,11 @@ export function taskSpans(records: TaskRecord[], today: string): Map<string, [st
 		if (!task.parent || task.parent === task.path) continue;
 		children.set(task.parent, [...(children.get(task.parent) ?? []), task.path]);
 	}
-	const out = new Map<string, [string, string]>();
+	const counts = branchCounts(records);
+	/** From the earliest to the latest day of a task and everything under it. */
+	const reach = new Map<string, [string, string]>();
 	const visit = (path: string, seen: Set<string>): [string, string] | undefined => {
-		if (out.has(path)) return out.get(path);
+		if (reach.has(path)) return reach.get(path);
 		if (seen.has(path)) return own.get(path); // parent cycle
 		seen.add(path);
 		let span = own.get(path);
@@ -133,10 +136,16 @@ export function taskSpans(records: TaskRecord[], today: string): Map<string, [st
 			const k = visit(kid, seen);
 			if (k) span = span ? [minDate(span[0], k[0]), maxDate(span[1], k[1])] : k;
 		}
-		if (span) out.set(path, span);
+		if (span) reach.set(path, span);
 		return span;
 	};
-	for (const { task } of records) visit(task.path, new Set());
+	const out = new Map<string, [string, string]>();
+	for (const record of records) {
+		const { path } = record.task;
+		const whole = visit(path, new Set());
+		const span = isGroupOnly(record, counts.get(path)) ? whole : own.get(path);
+		if (span) out.set(path, span);
+	}
 	return out;
 }
 

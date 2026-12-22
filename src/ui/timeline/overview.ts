@@ -5,7 +5,7 @@
 import { isOpenTodo, type ProgressEntry } from '../../data/progressLog';
 import { FINISHED_STATUSES, TASK_STATUSES, type TaskRecord, type TaskStatus } from '../../data/types';
 import { isDate, toDay } from './dates';
-import { activityOf, type LeafCount } from './structure';
+import { activityOf, isGroupOnly, type BranchCount } from './structure';
 import { compareTasks } from './tree';
 
 /** Days without a progress entry after which an open task counts as stale. */
@@ -19,8 +19,8 @@ export interface OverviewRow {
 	depth: number;
 	/** Branches directly under this task. */
 	childCount: number;
-	/** Leaf tasks under this task and how many are done; undefined for a leaf. */
-	leaves?: LeafCount;
+	/** Tasks at every level under this one and how many are done; undefined without branches. */
+	below?: BranchCount;
 	/** Date of the newest progress entry (its end for a period), open to-dos left out. */
 	lastUpdate?: string;
 	/** Days since lastUpdate; undefined without one. */
@@ -45,9 +45,9 @@ export interface Overview {
 	root: TaskRecord;
 	/** The project and its branches in timeline order, each after its parent. */
 	rows: OverviewRow[];
-	/** Leaf tasks of the whole project, done and in all (the project itself when it has no branches). */
-	leaves: LeafCount;
-	/** How many leaf tasks (cancelled ones included) have each status. */
+	/** Tasks at every level under the project, done and in all; the project itself is not counted. */
+	below: BranchCount;
+	/** How many tasks under the project (cancelled ones included) have each status. */
 	counts: Record<TaskStatus, number>;
 	/** Branches (and the project) carrying each flag, in row order. */
 	attention: Record<Flag, OverviewRow[]>;
@@ -103,7 +103,7 @@ export function projectOverview(records: TaskRecord[], path: string, today: stri
 
 	const rows: OverviewRow[] = [];
 	const seen = new Set<string>();
-	/** Returns the statuses of the leaves under `record` (itself for a leaf), cancelled ones included. */
+	/** Returns the statuses of `record` and everything under it, cancelled ones included. */
 	const visit = (record: TaskRecord, depth: number): TaskStatus[] => {
 		seen.add(record.task.path);
 		const row: OverviewRow = { record, depth, childCount: 0, flags: [] };
@@ -112,11 +112,13 @@ export function projectOverview(records: TaskRecord[], path: string, today: stri
 		row.childCount = kids.length;
 		const statuses: TaskStatus[] = [];
 		for (const kid of kids) statuses.push(...visit(kid, depth + 1));
-		if (kids.length) row.leaves = countOf(statuses);
-		describe(row, today);
-		return kids.length ? statuses : [record.task.status];
+		if (kids.length) row.below = countOf(statuses);
+		// Branches are described by now, so the newest update below is known.
+		const below = rows.slice(rows.indexOf(row) + 1).map((r) => r.lastUpdate ?? '');
+		describe(row, today, below.reduce((a, b) => (a > b ? a : b), ''));
+		return [record.task.status, ...statuses];
 	};
-	const all = visit(root, 0);
+	const all = visit(root, 0).slice(1);
 
 	const counts = Object.fromEntries(TASK_STATUSES.map((s) => [s, 0])) as Record<TaskStatus, number>;
 	for (const s of all) counts[s]++;
@@ -128,16 +130,17 @@ export function projectOverview(records: TaskRecord[], path: string, today: stri
 	for (const row of rows) row.record.log.forEach((entry, index) => isOpenTodo(entry) && todos.push({ record: row.record, entry, index }));
 	todos.sort((a, b) => a.entry.date.localeCompare(b.entry.date));
 
-	return { root, rows, leaves: countOf(all), counts, attention, todos };
+	return { root, rows, below: countOf(all), counts, attention, todos };
 }
 
-/** Done and counted leaves; cancelled ones are left out. */
-function countOf(statuses: TaskStatus[]): LeafCount {
+/** Done and counted tasks; cancelled ones are left out. */
+function countOf(statuses: TaskStatus[]): BranchCount {
 	const counted = statuses.filter((s) => s !== '已取消');
 	return { done: counted.filter((s) => s === '已完成').length, total: counted.length, statuses: counted };
 }
 
-function describe(row: OverviewRow, today: string): void {
+/** `updatedBelow` is the newest update of any branch under the row, '' without one. */
+function describe(row: OverviewRow, today: string, updatedBelow: string): void {
 	const { task } = row.record;
 	const finished = isFinished(task.status);
 	const activity = activityOf(row.record);
@@ -152,10 +155,11 @@ function describe(row: OverviewRow, today: string): void {
 		// nothing about dates
 	} else if (row.dueIn < 0) row.flags.push('overdue');
 	else if (row.dueIn <= DUE_SOON_DAYS) row.flags.push('dueSoon');
-	// Only leaves are worked on: a parent's pace shows in its branches. A paused
-	// task was stopped on purpose, so it never counts as stale.
-	if (!row.childCount && task.status === '进行中') {
-		const since = row.lastUpdate ?? (isDate(task.start) ? task.start : undefined);
+	// A paused task was stopped on purpose, so it never counts as stale. Neither
+	// does one that only groups branches, or one whose branches still move.
+	if (task.status === '进行中' && !isGroupOnly(row.record, row.below)) {
+		const own = row.lastUpdate ?? (isDate(task.start) ? task.start : undefined);
+		const since = own && updatedBelow > own ? updatedBelow : own;
 		if (since && isDate(today) && toDay(today) - toDay(since) >= STALE_DAYS) row.flags.push('stale');
 	}
 }

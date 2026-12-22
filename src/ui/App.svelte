@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import type { ProgressEntry } from '../data/progressLog';
 	import { taskColors } from './timeline/colors';
-	import type { TaskRecord } from '../data/types';
+	import type { TaskRecord, TaskStatus } from '../data/types';
 	import type { TaskActions, TaskFormValues } from './actions';
 	import ConfirmDialog from './forms/ConfirmDialog.svelte';
 	import Modal from './forms/Modal.svelte';
@@ -11,7 +11,7 @@
 	import { getLang, onLanguageChange, statusLabel, t, type Lang } from '../i18n';
 	import type { Zoom } from './timeline/scale';
 	import { taskSpans } from './timeline/scale';
-	import { leafCounts } from './timeline/structure';
+	import { branchCounts } from './timeline/structure';
 	import { periodOf, type PeriodMode } from './timeline/period';
 	import {
 		ALL_PROJECTS,
@@ -148,7 +148,7 @@
 
 	type Dialog =
 		| { kind: 'new'; parent?: string }
-		| { kind: 'record'; path: string }
+		| { kind: 'record'; path: string; status?: TaskStatus }
 		| { kind: 'edit'; path: string }
 		| { kind: 'deleteTask'; path: string }
 		| { kind: 'editEntry'; path: string; index: number }
@@ -222,8 +222,8 @@
 	const byPath = $derived(new Map(records.map((r) => [r.task.path, r])));
 	const projects = $derived(projectsOf(records));
 	const rows = $derived(buildRows(records, { project, ...filters, today: todayDate }, collapsed));
+	const below = $derived(branchCounts(records));
 	const spans = $derived(taskSpans(records, todayDate));
-	const leaves = $derived(leafCounts(records));
 	const roots = $derived(topLevelTasks(records));
 	const detail = $derived(detailPath ? byPath.get(detailPath) : undefined);
 	/** The whole project of the task chosen on the timeline, for the panel beside it. */
@@ -513,7 +513,7 @@
 			{short}
 			{tapOpens}
 			{spans}
-			{leaves}
+			{below}
 			{period}
 			onReorder={reorder}
 			onAddBranch={(path) => (dialog = { kind: 'new', parent: path })}
@@ -564,7 +564,7 @@
 				onClose={closeDetail}
 				onSelect={(path) => openDetail(path)}
 				{openNote}
-				onRecord={(path) => (dialog = { kind: 'record', path })}
+				onRecord={(path, status) => (dialog = { kind: 'record', path, status })}
 				onEdit={(path) => (dialog = { kind: 'edit', path })}
 				onAddBranch={(path) => (dialog = { kind: 'new', parent: path })}
 				onDelete={(path) => (dialog = { kind: 'deleteTask', path })}
@@ -611,7 +611,7 @@
 				{/if}
 				{#key current.task.path}
 					<ProgressForm
-						initial={{ date: todayDate, status: current.task.status === '未开始' ? '进行中' : current.task.status, note: '' }}
+						initial={{ date: todayDate, status: dialog.status ?? (current.task.status === '未开始' ? '进行中' : current.task.status), note: '' }}
 						submitLabel={t('logProgress')}
 						autofocus
 						allowTodo

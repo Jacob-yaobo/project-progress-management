@@ -45,18 +45,18 @@ describe('project overview', () => {
 		]);
 	});
 
-	it('counts done leaf tasks and leaves cancelled ones out', () => {
+	it('counts the done tasks at every level and leaves cancelled ones out', () => {
 		const o = projectOverview(all, 'R.md', TODAY)!;
-		const leaves = (p: string) => o.rows.find((r) => r.record.task.path === p)!.leaves;
-		expect(leaves('B.md')).toEqual({ done: 0, total: 2, statuses: ['进行中', '受阻'] });
-		expect(leaves('R.md')).toEqual({ done: 1, total: 4, statuses: ['进行中', '进行中', '受阻', '已完成'] }); // A, B1, B2, C; D cancelled
-		expect(leaves('A.md')).toBeUndefined(); // a leaf only has a status
-		expect(o.leaves).toEqual(leaves('R.md'));
+		const below = (p: string) => o.rows.find((r) => r.record.task.path === p)!.below;
+		expect(below('B.md')).toEqual({ done: 0, total: 2, statuses: ['进行中', '受阻'] });
+		expect(below('R.md')).toEqual({ done: 1, total: 5, statuses: ['进行中', '进行中', '进行中', '受阻', '已完成'] }); // A, B, B1, B2, C; D cancelled
+		expect(below('A.md')).toBeUndefined(); // no branches: it only has a status
+		expect(o.below).toEqual(below('R.md'));
 	});
 
-	it('counts the statuses of leaf tasks, cancelled ones included', () => {
+	it('counts the statuses of everything under the project, cancelled ones included', () => {
 		const o = projectOverview(all, 'R.md', TODAY)!;
-		expect(o.counts).toEqual({ 未开始: 0, 进行中: 2, 暂停中: 0, 受阻: 1, 已完成: 1, 已取消: 1 });
+		expect(o.counts).toEqual({ 未开始: 0, 进行中: 3, 暂停中: 0, 受阻: 1, 已完成: 1, 已取消: 1 });
 	});
 
 	it('flags blocked, due and stale branches', () => {
@@ -65,12 +65,21 @@ describe('project overview', () => {
 		expect(row('B2.md').flags).toEqual(['blocked']); // a blocked task is not also "stale"
 		expect(row('B1.md').flags).toEqual(['dueSoon', 'stale']); // due today; 8 days since the last entry
 		expect(row('B1.md').daysSince).toBe(8);
-		expect(row('B.md').flags).toEqual([]); // a parent's pace shows in its branches
+		expect(row('B.md').flags).toEqual([]); // updated 4 days ago
 		expect(row('C.md').flags).toEqual([]);
 		expect(row('A.md').flags).toEqual([]);
 		expect(o.attention.blocked.map((r) => r.record.task.path)).toEqual(['B2.md']);
 		const ranked = o.rows.filter((r) => r.flags.length).sort((x, y) => attentionScore(y) - attentionScore(x));
 		expect(ranked[0]!.record.task.path).toBe('B2.md');
+	});
+
+	it('calls a task with branches stale only when neither it nor its branches move', () => {
+		const old = [{ date: '2026-12-02', note: 'work' }];
+		const flags = (rs: TaskRecord[]) => projectOverview(rs, 'T.md', TODAY)!.rows[0]!.flags;
+		expect(flags([rec('T.md', {}, old), rec('K.md', { parent: 'T.md' }, [{ date: '2026-12-19', note: 'new' }])])).toEqual([]);
+		expect(flags([rec('T.md', {}, old), rec('K.md', { parent: 'T.md' }, [{ date: '2026-12-05', note: 'z' }])])).toEqual(['stale']);
+		// nothing logged on it: it only groups its branches
+		expect(flags([rec('T.md'), rec('K.md', { parent: 'T.md' }, old)])).toEqual([]);
 	});
 
 	it('says since when a task is blocked', () => {
@@ -80,7 +89,6 @@ describe('project overview', () => {
 		]);
 		const o = projectOverview([blocked], 'X.md', TODAY)!;
 		expect(o.rows[0]!.blockedDays).toBe(5);
-		expect(o.leaves).toEqual({ done: 0, total: 1, statuses: ['受阻'] });
 	});
 
 	it('never calls a paused task stale or blocked, and counts it as not done', () => {
@@ -92,8 +100,9 @@ describe('project overview', () => {
 		expect(o.rows[0]!.flags).toEqual([]); // 18 days without an entry, but paused on purpose
 		expect(o.rows[0]!.pausedDays).toBe(18);
 		expect(o.rows[0]!.blockedDays).toBeUndefined();
-		expect(o.leaves).toEqual({ done: 0, total: 1, statuses: ['暂停中'] });
-		expect(o.counts.暂停中).toBe(1);
+		const above = projectOverview([rec('T.md'), rec('X.md', { parent: 'T.md', status: '暂停中' })], 'T.md', TODAY)!;
+		expect(above.below).toEqual({ done: 0, total: 1, statuses: ['暂停中'] });
+		expect(above.counts.暂停中).toBe(1);
 		// a deadline still counts
 		const late = rec('Y.md', { status: '暂停中', due: '2026-12-15' });
 		expect(projectOverview([late], 'Y.md', TODAY)!.rows[0]!.flags).toEqual(['overdue']);
