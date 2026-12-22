@@ -7,7 +7,7 @@
 import type { ProgressEntry } from '../../data/progressLog';
 import type { TaskRecord } from '../../data/types';
 import { priorityLabel, statusLabel, t } from '../../i18n';
-import { leafCounts, orderedLog, type LeafCount } from './structure';
+import { branchCounts, orderedLog, type BranchCount } from './structure';
 import { compareTasks } from './tree';
 
 interface Node {
@@ -35,12 +35,12 @@ function walk(records: TaskRecord[], root: TaskRecord): Node[] {
 	return out;
 }
 
-/** `进行中 · 2 / 3 完成 · 优先级 高 · 截止 2026-12-20`: the short form used in the outline. */
-function brief(record: TaskRecord, leaves: LeafCount | undefined): string {
+/** `进行中 · 分支 2 / 3 完成 · 优先级 高 · 截止 2026-12-20`: the short form used in the outline. */
+function brief(record: TaskRecord, below: BranchCount | undefined): string {
 	const { status, priority, due, done } = record.task;
 	return [
 		statusLabel(status),
-		leaves ? t('leavesDone', { done: leaves.done, total: leaves.total }) : '',
+		below ? t('branchesDone', { done: below.done, total: below.total }) : '',
 		priority ? t('priorityPill', { p: priorityLabel(priority) }) : '',
 		done ? t('doneOn', { date: done }) : due ? t('dueOn', { date: due }) : '',
 	]
@@ -64,7 +64,7 @@ export function entryMarkdown(entry: ProgressEntry): string {
  */
 export function projectMarkdown(records: TaskRecord[], record: TaskRecord, ancestors: TaskRecord[], today: string): string {
 	const nodes = walk(records, record);
-	const counts = leafCounts(records);
+	const counts = branchCounts(records);
 	const entries = nodes.reduce((n, { record: r }) => n + r.log.length, 0);
 	const lines = [`# ${record.task.title}`, ''];
 	if (ancestors.length) lines.push(t('exportBranchOf', { path: ancestors.map((a) => a.task.title).join(' / ') }), '');
@@ -78,10 +78,10 @@ export function projectMarkdown(records: TaskRecord[], record: TaskRecord, ances
 	for (const { record: r, depth, trail } of nodes) {
 		const task = r.task;
 		lines.push('', `## ${depth === 0 ? task.title : trail.join(' / ')}`, '');
-		const leaves = counts.get(task.path);
+		const below = counts.get(task.path);
 		const fields = [
 			[t('exportStatus'), statusLabel(task.status)],
-			[t('exportProgress'), leaves ? t('leavesDone', { done: leaves.done, total: leaves.total }) : ''],
+			[t('exportProgress'), below ? t('branchesDone', { done: below.done, total: below.total }) : ''],
 			[t('exportPriority'), task.priority ? priorityLabel(task.priority) : ''],
 			[t('exportProject'), task.project],
 			[t('exportStart'), task.start],

@@ -533,6 +533,11 @@
 	cursor: default;
 }
 
+/* Above the rows' labels, or they would cover the legend that opens from it. */
+.pp-label.pp-label-head {
+	z-index: 3;
+}
+
 .pp-legend-wrap {
 	position: relative;
 }
@@ -952,7 +957,7 @@
 	border: 1.5px dashed var(--pp-c, var(--text-muted));
 }
 
-/* A task with branches: a thin line for its time span, ticks at both ends. */
+/* A task that only groups branches: a thin line over all of them, ticks at both ends. */
 .pp-bar.is-parent,
 .pp-bar.is-parent.is-root,
 .pp-bar.is-parent.is-todo,
@@ -1024,7 +1029,7 @@
 	border: 1.5px dashed var(--pp-amber);
 }
 
-/* Leaf tasks under a task with branches, one segment each, coloured by status. */
+/* Tasks under a task with branches, one segment each, coloured by status. */
 .pp-segs {
 	display: inline-flex;
 	gap: 2px;
@@ -3083,4 +3088,34 @@
 	border: 1px solid var(--background-modifier-border);
 	background: var(--background-primary);
 	box-shadow: none;
+}
+
+/* ---------- 0.20.0: everything below is done, the task itself is not ---------- */
+.pp-ready,
+.pp-ready-text,
+.pp-ov-tag.is-ready {
+	color: color-mix(in srgb, var(--color-green, #2f855a) 65%, var(--text-normal));
+}
+
+.pp-ready {
+	margin-left: 8px;
+	font-weight: 500;
+}
+
+.pp-ov-tag.is-ready {
+	background: color-mix(in srgb, var(--color-green, #2f855a) 14%, transparent);
+}
+
+.pp-ov-below {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0 0 8px;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+
+/* The task's own latest note, after the count of its branches. */
+.pp-own-note {
+	margin-left: 10px;
 }

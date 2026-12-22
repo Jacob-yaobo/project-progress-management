@@ -307,3 +307,61 @@ describe('details field in the progress form (0.12.0)', () => {
 		destroy();
 	});
 });
+
+describe('a task that has work of its own and branches', () => {
+	const log = [{ date: '2026-12-08', status: '进行中' as const, note: 'half way' }, { date: '2026-12-03', note: 'began' }];
+	const own: TaskRecord = { ...record, task: { ...record.task, path: 'O.md', title: 'Own' }, log };
+	const group: TaskRecord = { ...own, task: { ...own.task, path: 'G.md', title: 'Group' }, log: [] };
+	const kid = (parent: string, status: TaskRecord['task']['status']): TaskRecord => ({
+		...record,
+		task: { ...record.task, path: `${parent}-kid.md`, title: `${parent} kid`, parent, status, start: '2026-12-15', due: '2026-12-28' },
+		log: [],
+	});
+
+	async function app(records: TaskRecord[]) {
+		setLanguage('zh');
+		const view = render(App, {
+			load: () => Promise.resolve(records),
+			subscribe: () => () => {},
+			openNote: () => {},
+			today: () => '2026-12-12',
+			actions: {} as never,
+		});
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		flushSync();
+		return view;
+	}
+
+	it('keeps its own bar and status, with the count of its branches beside it', async () => {
+		const { target, destroy } = await app([own, kid('O.md', '未开始')]);
+		const row = target.querySelector('[data-row="O.md"]')!;
+		expect(row.querySelector('.pp-bar.is-parent')).toBeNull();
+		expect(row.querySelector('.pp-bar-fill')).not.toBeNull();
+		expect(row.querySelector('.pp-idle')).not.toBeNull();
+		expect(row.querySelector<HTMLElement>('.pp-bar')!.style.width).toBe('400px'); // 12-01 to 12-20, not to the branch's 12-28
+		expect(row.querySelector<HTMLElement>('.pp-status')!.style.getPropertyValue('--pp-p')).toBe('50%');
+		expect(row.querySelector('.pp-leafcount')?.textContent).toBe('分支 0 / 1 完成');
+		expect(row.querySelector('.pp-ready')).toBeNull();
+		destroy();
+	});
+
+	it('draws a thin line over the branches of a task without entries', async () => {
+		const { target, destroy } = await app([group, kid('G.md', '未开始')]);
+		const bar = target.querySelector<HTMLElement>('[data-row="G.md"] .pp-bar')!;
+		expect(bar.classList.contains('is-parent')).toBe(true);
+		expect(bar.style.width).toBe('560px'); // 12-01 to the branch's 12-28
+		destroy();
+	});
+
+	it('offers to finish it once its branches are done, through the log form', async () => {
+		const { target, destroy } = await app([own, kid('O.md', '已完成')]);
+		expect(target.querySelector('[data-row="O.md"] .pp-ready')?.textContent).toBe('可标完成');
+		expect(target.querySelector('[data-row="O.md"] .pp-status')?.classList.contains('is-active')).toBe(true);
+		target.querySelector<HTMLElement>('[data-row="O.md"] .pp-label')!.click();
+		flushSync();
+		target.querySelector<HTMLButtonElement>('.pp-ov-finish')!.click();
+		flushSync();
+		expect(target.querySelector<HTMLSelectElement>('.pp-progress-form select')?.value).toBe('已完成');
+		destroy();
+	});
+});
