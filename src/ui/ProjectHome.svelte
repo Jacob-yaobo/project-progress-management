@@ -65,6 +65,11 @@
 
 	/** Leaves opened by a click. Only a view state. */
 	let opened = $state<Record<string, boolean>>({});
+	/** Picking a density shows every leaf that way, so leaves opened one by one close again. */
+	function pickDensity(d: MapDensity) {
+		opened = {};
+		onDensity(d);
+	}
 	const leafKey = (c: MapColumn, l: MapLeaf) => `${c.record.task.path}\n${l.index}\n${l.day}`;
 	const canOpen = (l: MapLeaf) => l.lines.length > 0;
 
@@ -207,7 +212,7 @@
 	<span class="pp-spacer"></span>
 	<div class="pp-segmented pp-home-density" role="group" aria-label={t('homeDensity')}>
 		{#each MAP_DENSITIES as d (d)}
-			<button class:is-active={density === d} aria-pressed={density === d} onclick={() => onDensity(d)}>{DENSITY_LABEL[d]()}</button>
+			<button class:is-active={density === d} aria-pressed={density === d} onclick={() => pickDensity(d)}>{DENSITY_LABEL[d]()}</button>
 		{/each}
 	</div>
 </header>

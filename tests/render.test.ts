@@ -409,6 +409,10 @@ describe('project home', () => {
 		target.querySelector<HTMLButtonElement>('button.pp-leaf-main')!.click();
 		flushSync();
 		expect(target.querySelector('.pp-leaf-details')?.textContent).toContain('第二点');
+		// Picking a density, even the current one, closes leaves opened one by one.
+		target.querySelectorAll<HTMLButtonElement>('.pp-home-density button')[0]!.click();
+		flushSync();
+		expect(target.querySelector('.pp-leaf-details')).toBeNull();
 
 		target.querySelector<HTMLButtonElement>('.pp-map-name')!.click();
 		flushSync();
