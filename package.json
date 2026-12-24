@@ -1,12 +1,13 @@
 {
 	"name": "project-progress",
-	"version": "0.20.0",
+	"version": "0.21.0",
 	"description": "Project Progress: a timeline-based project manager for Obsidian, with tasks stored as Markdown notes.",
 	"main": "main.js",
 	"type": "module",
 	"scripts": {
 		"dev": "node esbuild.config.mjs",
 		"build": "tsc -noEmit -skipLibCheck && svelte-check --fail-on-warnings && node esbuild.config.mjs production",
+		"build:trial": "npm run build && node scripts/build-trial.mjs",
 		"version": "node version-bump.mjs && git add manifest.json versions.json",
 		"lint": "eslint .",
 		"link:test-vault": "node scripts/link-test-vault.mjs",

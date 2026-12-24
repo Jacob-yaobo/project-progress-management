@@ -6,6 +6,7 @@
 	import { activityOf, entryKind, isGroupOnly, readyToFinish, type BranchCount } from './timeline/structure';
 	import type { Row } from './timeline/tree';
 	import { PRIORITIES } from '../data/types';
+	import { isProblem, problemKey } from '../data/problems';
 	import { isOpenTodo, type ProgressEntry } from '../data/progressLog';
 	import { priorityLabel, statusLabel, t } from '../i18n';
 
@@ -41,6 +42,10 @@
 		below?: ReadonlyMap<string, BranchCount>;
 		/** Adds a branch under a task; shown as a + at the end of a row on hover. */
 		onAddBranch?: (path: string) => void;
+		/** Opens a project's home page; shown at the end of a top-level row on hover. */
+		onHome?: (path: string) => void;
+		/** Opens a problem's page, from its mark on the bar. */
+		onProblem?: (key: string) => void;
 	}
 	let {
 		rows,
@@ -61,6 +66,8 @@
 		colors = new Map<string, string>(),
 		period,
 		onAddBranch,
+		onHome,
+		onProblem,
 		below = new Map<string, BranchCount>(),
 	}: Props = $props();
 
@@ -377,6 +384,18 @@
 							{/if}
 						</div>
 					</div>
+					{#if onHome && row.depth === 0 && !row.missingParent}
+						<button
+							class="pp-row-add pp-row-home"
+							aria-label={t('homeOpenFor', { title: task.title })}
+							title={t('homeOpen')}
+							onclick={(e) => {
+								e.stopPropagation();
+								onHome(task.path);
+							}}
+							ondblclick={(e) => e.stopPropagation()}><Icon name="sprout" size={14} /></button
+						>
+					{/if}
 					{#if onAddBranch}
 						<button
 							class="pp-row-add"
@@ -442,7 +461,15 @@
 							{/if}
 						{/each}
 						{#each log as entry, i (i)}
-							{#if entry.date >= span[0] && entry.date <= span[1]}
+							{#if onProblem && isProblem(entry) && entry.date >= span[0] && entry.date <= span[1]}
+								<button
+									class="pp-ask-dot"
+									style:left="{scale.x(entry.date) + scale.dayWidth / 2 - 8}px"
+									title="{entry.date} {entry.note}"
+									aria-label={t('problemOpenPage', { title: entry.note })}
+									onclick={() => onProblem(problemKey(task.path, entry))}>?</button
+								>
+							{:else if entry.date >= span[0] && entry.date <= span[1]}
 								<span class="pp-dot is-{entryKind(entry)}" style:left="{scale.x(entry.date) + scale.dayWidth / 2 - 5}px" title="{entry.date}{entry.end ? ` → ${entry.end}` : ''} {isOpenTodo(entry) ? '☐ ' : ''}{entry.note}"></span>
 							{/if}
 						{/each}

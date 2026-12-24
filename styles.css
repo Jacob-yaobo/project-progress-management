@@ -3119,3 +3119,914 @@
 .pp-own-note {
 	margin-left: 10px;
 }
+
+/* ---------- project home: one project as a map, today at the top ---------- */
+.pp-view button.pp-row-home + button.pp-row-add {
+	margin-left: 0;
+}
+
+.pp-view button.pp-ov-home {
+	align-self: flex-start;
+}
+
+.pp-home {
+	--pp-map-date: 92px;
+	--pp-map-trunk: color-mix(in srgb, var(--text-muted) 75%, var(--background-secondary));
+}
+
+.pp-home-title {
+	margin: 0 0 4px;
+	font-size: 24px;
+	font-weight: 650;
+	line-height: 1.25;
+	letter-spacing: -0.01em;
+	color: var(--pp-heading);
+}
+
+.pp-home-sum {
+	margin: 0;
+	font-size: var(--pp-fs-m);
+	line-height: 1.55;
+	color: var(--text-muted);
+}
+
+.pp-home-sum strong {
+	font-weight: 600;
+	color: var(--text-normal);
+}
+
+.pp-home .pp-description {
+	margin: 8px 0 0;
+	max-width: 70ch;
+	white-space: pre-line;
+}
+
+.pp-map-scroll {
+	margin-top: 18px;
+	/* Room for the cards' outline, which overflow would cut. */
+	padding: 2px 2px 16px;
+	overflow-x: auto;
+}
+
+.pp-map {
+	position: relative;
+	display: grid;
+	width: 100%;
+}
+
+.pp-map-lines {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+}
+
+.pp-map-lines path {
+	fill: none;
+	stroke: var(--pp-c, var(--pp-map-trunk));
+	stroke-linecap: round;
+}
+
+.pp-map-lines path.is-planned {
+	stroke: var(--text-faint);
+	stroke-dasharray: 2 9;
+}
+
+.pp-map-lines path.is-cut {
+	stroke: var(--text-faint);
+}
+
+.pp-map-lines path.is-since {
+	opacity: 0.32;
+}
+
+.pp-map-lines path.is-twig.is-problem {
+	stroke: var(--pp-primary);
+}
+
+.pp-map-lines circle {
+	fill: var(--background-primary);
+	stroke: var(--pp-c);
+	stroke-width: 3;
+}
+
+.pp-map-lines circle.is-problem {
+	fill: var(--pp-primary);
+	stroke: var(--pp-primary);
+}
+
+.pp-map-lines circle.is-done {
+	fill: var(--color-green, #2f855a);
+	stroke: var(--color-green, #2f855a);
+}
+
+.pp-map-lines circle.is-blocked {
+	fill: var(--pp-red);
+	stroke: var(--pp-red);
+}
+
+.pp-map-day {
+	padding: 16px 8px 0 0;
+	border-top: 1px solid var(--pp-hairline);
+	font-size: var(--pp-fs-s);
+	line-height: 20px;
+	white-space: nowrap;
+	color: var(--text-muted);
+}
+
+.pp-map-day strong {
+	display: block;
+	font-size: var(--pp-fs-m);
+	font-weight: 600;
+	color: var(--text-normal);
+}
+
+.pp-map-day.is-now strong {
+	font-size: 17px;
+	color: var(--pp-primary);
+}
+
+.pp-map-cell {
+	min-width: 0;
+	min-height: 62px;
+	padding: 14px 14px 26px 32px;
+	border-top: 1px solid var(--pp-hairline);
+}
+
+.pp-map-cell[data-card='0'],
+.pp-map-cell[data-col='0'] {
+	padding-left: 36px;
+	padding-right: 0;
+}
+
+.pp-map-day.is-now,
+.pp-map-cell.is-now {
+	border-top: 0;
+}
+
+.pp-map-gap {
+	grid-column: 1 / -1;
+	height: 30px;
+	border-top: 1px solid var(--pp-hairline);
+	font-size: var(--pp-fs-xs);
+	line-height: 30px;
+	color: var(--text-muted);
+}
+
+.pp-map-tip {
+	padding: 12px 14px;
+	border-radius: var(--pp-radius-l);
+	background: var(--background-primary);
+	box-shadow: 0 0 0 1.5px var(--pp-c);
+}
+
+.pp-map-tip.is-sub {
+	padding: 10px 12px;
+}
+
+.pp-map-tip.is-quiet {
+	box-shadow: 0 0 0 1px var(--pp-hairline);
+}
+
+.pp-view button.pp-map-name {
+	display: block;
+	width: 100%;
+	height: auto;
+	min-height: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	box-shadow: none;
+	font-size: var(--pp-fs-m);
+	font-weight: 600;
+	line-height: 1.35;
+	text-align: left;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	color: var(--text-normal);
+	cursor: pointer;
+}
+
+.pp-view .pp-map-tip.is-quiet button.pp-map-name {
+	color: var(--text-muted);
+}
+
+.pp-view button.pp-map-name:hover {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.pp-map-tip p {
+	margin: 3px 0 0;
+	font-size: var(--pp-fs-s);
+	line-height: 1.5;
+	color: var(--text-muted);
+}
+
+.pp-map-tip p.is-blocked {
+	color: var(--pp-red);
+}
+
+.pp-map-tip p.pp-map-next {
+	margin-top: 8px;
+	padding-top: 8px;
+	border-top: 1px solid var(--pp-hairline);
+	color: var(--text-normal);
+}
+
+.pp-map-next span {
+	display: block;
+	font-size: var(--pp-fs-xs);
+	color: var(--text-muted);
+}
+
+.pp-map-next span.is-late {
+	color: var(--pp-amber);
+}
+
+.pp-leaf {
+	position: relative;
+	margin: 0 0 8px;
+	border-radius: 3px 16px 16px 16px;
+	background: color-mix(in srgb, var(--pp-c) 11%, var(--background-primary));
+	overflow: hidden;
+}
+
+.pp-view .pp-leaf .pp-leaf-main {
+	display: block;
+	width: 100%;
+	height: auto;
+	min-height: 0;
+	box-sizing: border-box;
+	padding: 8px 12px 9px;
+	border: 0;
+	border-radius: inherit;
+	background: none;
+	box-shadow: none;
+	font-size: var(--pp-fs-s);
+	font-weight: 400;
+	line-height: 1.45;
+	text-align: left;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	color: var(--text-muted);
+}
+
+.pp-view .pp-leaf button.pp-leaf-main {
+	cursor: pointer;
+}
+
+.pp-view .pp-leaf button.pp-leaf-main:hover {
+	background: color-mix(in srgb, var(--pp-c) 9%, transparent);
+}
+
+.pp-view .pp-leaf button.pp-leaf-main:focus-visible {
+	outline: 2px solid var(--pp-accent-line);
+	outline-offset: -2px;
+}
+
+.pp-leaf-title {
+	display: block;
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.4;
+	color: var(--text-normal);
+}
+
+.pp-leaf-ask {
+	margin-right: 5px;
+}
+
+.pp-leaf-line {
+	display: -webkit-box;
+	margin-top: 3px;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+.pp-leaf-line.is-full {
+	display: block;
+}
+
+.pp-leaf-note {
+	display: block;
+	margin-top: 3px;
+	font-size: var(--pp-fs-xs);
+}
+
+.pp-leaf-details {
+	padding: 0 12px 10px;
+	font-size: var(--pp-fs-s);
+	line-height: 1.5;
+}
+
+.pp-leaf.is-problem {
+	background: var(--pp-primary);
+}
+
+.pp-view .pp-leaf.is-problem .pp-leaf-main,
+.pp-leaf.is-problem .pp-leaf-title,
+.pp-leaf.is-problem .pp-leaf-details {
+	color: var(--pp-on-primary);
+}
+
+.pp-leaf.is-done {
+	box-shadow: inset 0 0 0 1.5px var(--color-green, #2f855a);
+}
+
+.pp-leaf.is-blocked {
+	box-shadow: inset 0 0 0 1.5px var(--pp-red);
+}
+
+.pp-map.is-titles .pp-map-day {
+	padding-top: 10px;
+}
+
+.pp-map.is-titles .pp-map-cell:not(.is-now) {
+	padding-top: 9px;
+	padding-bottom: 20px;
+}
+
+.pp-map.is-titles .pp-leaf {
+	margin-bottom: 5px;
+}
+
+.pp-view .pp-map.is-titles .pp-leaf .pp-leaf-main {
+	padding: 5px 11px 6px;
+}
+
+.pp-map.is-titles .pp-map-gap {
+	height: 24px;
+	line-height: 24px;
+}
+
+.is-compact .pp-topbar > .pp-segmented.pp-home-density {
+	display: flex;
+	order: 9;
+	width: 100%;
+}
+
+.is-compact .pp-home-density button {
+	flex: 1;
+}
+
+.is-compact .pp-home {
+	--pp-map-date: 72px;
+}
+
+.is-compact .pp-map-day.is-now {
+	white-space: normal;
+}
+
+.is-compact .pp-home-title {
+	font-size: 20px;
+}
+
+/* ---------- problems and ideas ---------- */
+.pp-kind {
+	align-self: flex-start;
+}
+
+.pp-view .pp-kind button {
+	padding: 0 14px;
+}
+
+.pp-idea-quote {
+	margin: 0;
+	padding-left: 12px;
+	border-left: 3px solid var(--pp-primary);
+	font-size: var(--pp-fs-m);
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+/* A problem on the timeline: opens its page. */
+.pp-view button.pp-ask-dot,
+.pp-stage-ask {
+	position: absolute;
+	top: calc(50% - 8px);
+	width: 16px;
+	height: 16px;
+	min-height: 0;
+	box-sizing: border-box;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: var(--pp-primary);
+	box-shadow: 0 0 0 2px var(--background-primary);
+	color: var(--pp-on-primary);
+	font-size: 11px;
+	font-weight: 700;
+	line-height: 16px;
+	text-align: center;
+}
+
+.pp-view button.pp-ask-dot {
+	z-index: 1;
+	cursor: pointer;
+}
+
+.pp-view button.pp-ask-dot:hover {
+	transform: scale(1.2);
+}
+
+.pp-marks {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	margin-top: 5px;
+	font-size: var(--pp-fs-xs);
+	line-height: 16px;
+}
+
+.pp-idea-mark {
+	width: 14px;
+	height: 14px;
+	box-sizing: border-box;
+	border: 2px solid currentcolor;
+	border-radius: 50%;
+	font-size: 9px;
+	font-weight: 700;
+	line-height: 10px;
+	text-align: center;
+}
+
+.pp-asks {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 14px;
+}
+
+.pp-view button.pp-ask {
+	display: block;
+	height: auto;
+	min-height: 0;
+	max-width: 340px;
+	padding: 8px 14px 9px 10px;
+	border: 1px solid var(--pp-hairline);
+	border-radius: var(--pp-radius-l);
+	background: var(--background-primary);
+	box-shadow: none;
+	text-align: left;
+	white-space: normal;
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.pp-view button.pp-ask:hover {
+	border-color: var(--pp-accent-line);
+}
+
+.pp-view button.pp-ask.is-active {
+	border-color: var(--pp-primary);
+	box-shadow: inset 0 0 0 1px var(--pp-primary);
+}
+
+.pp-ask-title {
+	display: flex;
+	gap: 7px;
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.4;
+	overflow-wrap: anywhere;
+	color: var(--text-normal);
+}
+
+.pp-ask.is-settled .pp-ask-title {
+	font-weight: 400;
+	color: var(--text-muted);
+}
+
+.pp-ask-title i {
+	flex: none;
+	width: 18px;
+	height: 18px;
+	margin-top: 1px;
+	border-radius: 50%;
+	background: var(--pp-primary);
+	color: var(--pp-on-primary);
+	font-size: 12px;
+	font-style: normal;
+	font-weight: 700;
+	line-height: 18px;
+	text-align: center;
+}
+
+.pp-ask .pp-marks {
+	margin-left: 25px;
+}
+
+.pp-problem .pp-asks {
+	margin: 0 0 16px;
+}
+
+/* The page: the main line on top, the problem below it, ideas forking down from it.
+   Everything on .pp-axis shares one time scale; the right gutter holds how each idea ended. */
+.pp-stage {
+	--pp-idea-green: var(--color-green, #2f855a);
+	--pp-stage-left: 52px;
+	--pp-stage-right: 250px;
+	padding: 0;
+	overflow: hidden;
+}
+
+.pp-axis {
+	position: relative;
+	margin: 0 var(--pp-stage-right) 0 var(--pp-stage-left);
+}
+
+.pp-stage-axis {
+	height: 36px;
+	font-size: var(--pp-fs-xs);
+	line-height: 36px;
+	color: var(--text-muted);
+}
+
+.pp-stage-axis span {
+	position: absolute;
+	white-space: nowrap;
+	transform: translateX(-50%);
+}
+
+.pp-stage-axis .is-today {
+	font-weight: 600;
+	color: var(--pp-primary);
+}
+
+.pp-stage-main {
+	padding: 10px 0 12px;
+	border-top: 1px solid var(--pp-hairline);
+}
+
+.pp-stage-task {
+	display: block;
+	margin: 0 20px 4px var(--pp-stage-left);
+	font-size: var(--pp-fs-s);
+	color: var(--text-muted);
+}
+
+.pp-stage-bar {
+	height: 28px;
+}
+
+.pp-stage-line {
+	position: absolute;
+	top: 9px;
+	left: 0;
+	height: 10px;
+	border-radius: 5px;
+	background: var(--pp-c, var(--pp-primary));
+}
+
+/* The bar comes from before the problem. */
+.pp-stage-line::before {
+	content: '';
+	position: absolute;
+	right: 100%;
+	width: var(--pp-stage-left);
+	height: 100%;
+	background: linear-gradient(to right, transparent, var(--pp-c, var(--pp-primary)));
+}
+
+.pp-stage-ask {
+	z-index: 1;
+	top: 0;
+	width: 28px;
+	height: 28px;
+	margin-left: -14px;
+	box-shadow: 0 0 0 4px var(--background-primary);
+	font-size: 17px;
+	line-height: 28px;
+}
+
+.pp-stage-body {
+	position: relative;
+	padding: 4px 0 28px;
+}
+
+.pp-stage-head {
+	position: relative;
+	padding: 6px 24px 20px calc(var(--pp-stage-left) + 26px);
+}
+
+/* The stem from the problem down to its ideas. */
+.pp-stage-body.has-ideas .pp-stage-head::before,
+.pp-idea:not(:last-child)::before {
+	content: '';
+	position: absolute;
+	top: -20px;
+	bottom: 0;
+	left: calc(var(--pp-stage-left) - 2px);
+	width: 4px;
+	background: var(--pp-primary);
+}
+
+.pp-idea:not(:last-child)::before {
+	top: 0;
+}
+
+.pp-stage-notes {
+	max-width: 70ch;
+	margin-top: 8px;
+	font-size: var(--pp-fs-m);
+	color: var(--text-muted);
+	white-space: pre-line;
+}
+
+.pp-stage-notes.markdown-rendered {
+	white-space: normal;
+}
+
+.pp-stage-outcome {
+	max-width: 70ch;
+	margin: 12px 0 0;
+	padding: 10px 14px;
+	border-radius: var(--pp-radius-m);
+	background: var(--pp-sunken);
+}
+
+.pp-stage-outcome strong {
+	display: block;
+}
+
+.pp-stage-outcome.is-solved strong {
+	color: var(--pp-idea-green);
+}
+
+.pp-stage-empty,
+.pp-idea-none {
+	margin: 0;
+	padding-left: calc(var(--pp-stage-left) + 26px);
+	color: var(--text-muted);
+}
+
+.pp-idea {
+	--pp-i: var(--pp-accent-line);
+	/* Where the idea starts on the axis. */
+	--pp-start-x: calc(var(--pp-stage-left) + (100% - var(--pp-stage-left) - var(--pp-stage-right)) * var(--pp-start));
+	/* Where its text starts. */
+	--pp-x: var(--pp-start-x);
+	position: relative;
+	min-height: 96px;
+	padding-bottom: 22px;
+}
+
+.pp-idea.is-adopted {
+	--pp-i: var(--pp-idea-green);
+}
+
+.pp-idea.is-closed {
+	--pp-i: var(--text-muted);
+}
+
+.pp-idea-head {
+	position: relative;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 14px;
+	padding: 6px 20px 6px calc(var(--pp-x) + 26px);
+}
+
+/* The stem beside the name, as tall as the name wraps. */
+.pp-idea-head::before {
+	content: '';
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: calc(var(--pp-stage-left) - 2px);
+	width: 4px;
+	background: var(--pp-primary);
+}
+
+.pp-idea-head h3 {
+	margin: 0;
+	min-width: 0;
+	font-size: inherit;
+}
+
+.pp-view button.pp-idea-name {
+	height: auto;
+	min-height: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	box-shadow: none;
+	font-size: 17px;
+	font-weight: 600;
+	line-height: 1.4;
+	text-align: left;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	color: var(--text-normal);
+	cursor: pointer;
+}
+
+.pp-view .pp-idea.is-closed button.pp-idea-name {
+	color: var(--text-muted);
+}
+
+.pp-view button.pp-idea-name:hover {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.pp-idea-actions {
+	display: flex;
+	flex: none;
+	gap: 6px;
+}
+
+.pp-idea-lane {
+	position: relative;
+	height: 30px;
+}
+
+/* From the stem across to the day the idea came up. */
+.pp-idea-fork {
+	position: absolute;
+	top: 0;
+	left: calc(var(--pp-stage-left) - 2px);
+	width: calc(var(--pp-start-x) - var(--pp-stage-left) + 18px);
+	height: 17px;
+	box-sizing: border-box;
+	border: solid var(--pp-primary);
+	border-width: 0 0 4px 4px;
+	border-bottom-left-radius: 16px;
+	pointer-events: none;
+}
+
+.pp-idea-lane .pp-axis {
+	height: 100%;
+}
+
+.pp-idea-bar {
+	position: absolute;
+	top: 10px;
+	height: 10px;
+	/* An idea that ended the day it came up still gets a short bar. */
+	min-width: 40px;
+	box-sizing: border-box;
+	/* Leaves room for the bend of the stem. */
+	border-left: 14px solid transparent;
+	background-clip: padding-box;
+	border-radius: 5px;
+	background-color: var(--pp-i);
+}
+
+.pp-idea.is-trying .pp-idea-bar {
+	background-color: color-mix(in srgb, var(--pp-i) 45%, var(--background-primary));
+}
+
+.pp-idea-dot {
+	position: absolute;
+	top: 9px;
+	width: 12px;
+	height: 12px;
+	margin-left: -6px;
+	box-sizing: border-box;
+	border: 3px solid var(--pp-i);
+	border-radius: 50%;
+	background: var(--background-primary);
+}
+
+.pp-node {
+	position: absolute;
+	top: 2px;
+	width: 26px;
+	height: 26px;
+	margin-left: -13px;
+	box-sizing: border-box;
+	border-radius: 50%;
+	background: var(--pp-idea-green);
+	box-shadow: 0 0 0 3px var(--background-primary);
+	color: var(--background-primary);
+	font-size: 14px;
+	line-height: 26px;
+	text-align: center;
+}
+
+.pp-stage-bar .pp-node {
+	top: 1px;
+}
+
+.pp-node.is-closed {
+	background: var(--text-muted);
+}
+
+.pp-node.is-trying {
+	border: 4px solid var(--pp-i);
+	background: var(--background-primary);
+}
+
+.pp-idea-end {
+	position: absolute;
+	top: 5px;
+	width: calc(var(--pp-stage-right) - 40px);
+	margin: 0 0 0 22px;
+	font-size: var(--pp-fs-s);
+	line-height: 1.45;
+}
+
+.pp-idea-end strong,
+.pp-idea-end span {
+	display: block;
+	overflow-wrap: anywhere;
+}
+
+.pp-idea-end strong {
+	color: var(--pp-i);
+}
+
+.pp-idea-end .is-idle {
+	color: var(--pp-amber);
+}
+
+.pp-idea-tries {
+	margin: 4px 0 0;
+	/* Clear of the text in the right gutter. */
+	max-width: 420px;
+	padding: 0 0 0 calc(var(--pp-x) + 26px);
+	box-sizing: content-box;
+	list-style: none;
+}
+
+.pp-idea-tries li {
+	margin: 0;
+}
+
+.pp-view .pp-idea-tries button {
+	display: flex;
+	gap: 10px;
+	width: 100%;
+	height: auto;
+	min-height: 0;
+	padding: 3px 0;
+	border: 0;
+	background: none;
+	box-shadow: none;
+	font-size: 14px;
+	font-weight: 400;
+	line-height: 1.45;
+	text-align: left;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	color: var(--text-normal);
+	cursor: pointer;
+}
+
+.pp-view .pp-idea-tries button:hover {
+	color: var(--pp-primary);
+}
+
+.pp-idea-tries span {
+	flex: none;
+	color: var(--text-muted);
+}
+
+.pp-idea-none {
+	padding-left: calc(var(--pp-x) + 26px);
+	font-size: var(--pp-fs-s);
+}
+
+/* Narrow: how an idea ended goes under its bar instead of beside it. */
+.is-compact .pp-stage {
+	--pp-stage-left: 26px;
+	--pp-stage-right: 64px;
+}
+
+.is-compact .pp-stage-axis span:not(.is-today) {
+	display: none;
+}
+
+.is-compact .pp-idea {
+	--pp-x: var(--pp-stage-left);
+}
+
+.is-compact .pp-idea-lane {
+	height: auto;
+}
+
+.is-compact .pp-idea-lane .pp-axis {
+	height: 30px;
+}
+
+.is-compact .pp-idea-lane .pp-axis {
+	position: relative;
+	height: auto;
+	padding-top: 32px;
+}
+
+.is-compact .pp-idea-end {
+	position: static;
+	width: auto;
+	margin: 0 calc(16px - var(--pp-stage-right)) 0 26px;
+}
+
+.is-compact .pp-topbar > .pp-home-back {
+	order: -9;
+}

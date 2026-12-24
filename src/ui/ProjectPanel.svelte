@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Icon from './Icon.svelte';
+	import { isProblem, problemKey } from '../data/problems';
 	import type { ProgressEntry } from '../data/progressLog';
 	import { PRIORITIES, type TaskRecord, type TaskStatus } from '../data/types';
 	import { PALETTE } from './timeline/colors';
@@ -36,6 +37,10 @@
 		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
 		/** The project and its branches as Markdown, for "复制为 Markdown". */
 		exportMarkdown?: () => string;
+		/** Opens the project's home page. */
+		onHome?: () => void;
+		/** Opens a problem's page. */
+		onProblem?: (key: string) => void;
 	}
 	let {
 		overview,
@@ -56,6 +61,8 @@
 		onColor = () => {},
 		renderMarkdown,
 		exportMarkdown,
+		onHome,
+		onProblem,
 	}: Props = $props();
 
 	/** How many entries an opened row shows before "all n". */
@@ -259,6 +266,7 @@
 						{:else}
 							<span class="pp-entry-note">{entry.note}</span>
 						{/if}
+						{#if onProblem && isProblem(entry)}<button class="pp-link pp-small pp-ask-link" onclick={() => onProblem(problemKey(path, entry))}>{t('kindProblem')} →</button>{/if}
 						{#if kind === 'blocked' || kind === 'paused' || kind === 'done'}<span class="pp-ov-chip-s is-{kind}">{statusLabel(entry.status ?? '')}</span>{/if}
 						{#if shownDetails && entry.details}
 							<div class="pp-entry-details markdown-rendered" use:markdown={{ text: entry.details, path }}></div>
@@ -305,6 +313,10 @@
 				: ''}</span
 		>
 	</div>
+
+	{#if onHome}
+		<button class="pp-btn pp-ov-home" onclick={onHome}><Icon name="sprout" size={15} />{t('homeOpen')}</button>
+	{/if}
 
 	{#if root.description}
 		<p class="pp-description">{root.description}</p>

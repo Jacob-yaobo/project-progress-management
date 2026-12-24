@@ -219,7 +219,11 @@ export class TaskStore {
 		const file = this.requireFile(path);
 		const full: ProgressEntry = { ...entry };
 		delete full.progress;
-		await this.app.vault.process(file, (content) => replaceProgressEntry(content, index, full));
+		await this.app.vault.process(file, (content) => {
+			// A percentage from before v0.6 stays in the note, as the data format promises.
+			const old = parseProgressLog(content).entries[index]?.progress;
+			return replaceProgressEntry(content, index, old === undefined ? full : { ...full, progress: old });
+		});
 		await this.syncFromLog(path);
 	}
 

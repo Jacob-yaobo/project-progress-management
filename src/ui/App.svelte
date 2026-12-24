@@ -1,6 +1,22 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { ProgressEntry } from '../data/progressLog';
+	import {
+		addIdea,
+		ideaRef,
+		isProblem,
+		joinDetails,
+		newIdeaId,
+		problemKey,
+		problemNote,
+		problemsOf,
+		setIdea,
+		setOutcome,
+		splitDetails,
+		type Idea,
+		type Outcome,
+		type Problem,
+	} from '../data/problems';
 	import { taskColors } from './timeline/colors';
 	import type { TaskRecord, TaskStatus } from '../data/types';
 	import type { TaskActions, TaskFormValues } from './actions';
@@ -34,9 +50,14 @@
 	import TimelineGrid from './TimelineGrid.svelte';
 	import SelectedPanel from './SelectedPanel.svelte';
 	import ProjectPanel from './ProjectPanel.svelte';
-	import { projectOverview } from './timeline/overview';
+	import ProjectHome from './ProjectHome.svelte';
+	import ProblemPage from './ProblemPage.svelte';
+	import IdeaForm from './forms/IdeaForm.svelte';
+	import OutcomeForm from './forms/OutcomeForm.svelte';
+	import { projectMap } from './timeline/projectMap';
+	import { projectOverview, projectRootOf } from './timeline/overview';
 	import { projectMarkdown } from './timeline/projectExport';
-	import { clampSide, DEFAULT_DISPLAY, SIDE_MAX, SIDE_MIN, type DisplayPrefs, type ViewState } from './viewState';
+	import { clampSide, DEFAULT_DISPLAY, SIDE_MAX, SIDE_MIN, type DisplayPrefs, type MapDensity, type ViewState } from './viewState';
 	import type { FilterSwitch } from './timeline/tree';
 
 	interface Props {
@@ -77,8 +98,10 @@
 	let sideWidth = $state<number | undefined>(initialView.sideWidth);
 	// svelte-ignore state_referenced_locally
 	let feedCollapsed = $state(initialView.feedCollapsed ?? false);
+	// svelte-ignore state_referenced_locally
+	let mapDensity = $state<MapDensity>(initialView.mapDensity ?? 'points');
 	function storeView() {
-		saveView({ filters: { ...filters }, sideWidth, feedCollapsed });
+		saveView({ filters: { ...filters }, sideWidth, feedCollapsed, mapDensity });
 	}
 	function setFilter(key: FilterSwitch, on: boolean) {
 		filters = { ...filters, [key]: on };
@@ -148,7 +171,10 @@
 
 	type Dialog =
 		| { kind: 'new'; parent?: string }
-		| { kind: 'record'; path: string; status?: TaskStatus }
+		| { kind: 'record'; path: string; status?: TaskStatus; idea?: string }
+		| { kind: 'newIdea' }
+		| { kind: 'editIdea' | 'settleIdea' | 'deleteIdea'; line: number }
+		| { kind: 'settleProblem' }
 		| { kind: 'edit'; path: string }
 		| { kind: 'deleteTask'; path: string }
 		| { kind: 'editEntry'; path: string; index: number }
@@ -229,6 +255,81 @@
 	/** The whole project of the task chosen on the timeline, for the panel beside it. */
 	const overview = $derived(detailPath && todayDate ? projectOverview(records, detailPath, todayDate) : undefined);
 	const colors = $derived(taskColors(records, dark));
+
+	/** The project whose home page is open in place of the timeline. */
+	let homePath = $state<string | undefined>(undefined);
+	/** The problem whose page is open, over the home page or the timeline. */
+	let problemOpen = $state<string | undefined>(undefined);
+	const problems = $derived(problemsOf(records));
+	const problem = $derived(problemOpen ? problems.find((p) => p.key === problemOpen) : undefined);
+	const inSameProject = (a: string, b: string) => projectRootOf(records, a) === projectRootOf(records, b);
+	const projectProblems = $derived(problem ? problems.filter((p) => inSameProject(p.record.task.path, problem.record.task.path)) : []);
+	function openProblem(key: string) {
+		problemOpen = key;
+		filterOpen = false;
+		app?.parentElement?.scrollTo?.({ top: 0 });
+	}
+
+	/** Ideas an entry of this task can be an attempt for: those being tried in its project, and the one it already has. */
+	function ideaChoices(path: string, current?: string) {
+		return problems
+			.filter((p) => inSameProject(p.record.task.path, path))
+			.flatMap((p) => p.ideas.filter((i) => i.state === '在试' || i.key === current).map((i) => ({ key: i.key, label: i.text, group: p.title })));
+	}
+	const ideaKeyOf = (entry: ProgressEntry): string | undefined => {
+		const id = splitDetails(entry).ideaId;
+		return id ? problems.flatMap((p) => p.ideas).find((i) => i.id === id)?.key : undefined;
+	};
+
+	/** Adds the link to the idea an entry is an attempt for; an idea written by hand gets its id first. */
+	async function withIdea(entry: ProgressEntry, key: string | undefined): Promise<ProgressEntry> {
+		const owner = key ? problems.find((p) => p.ideas.some((i) => i.key === key)) : undefined;
+		const idea = owner?.ideas.find((i) => i.key === key);
+		if (!owner || !idea) return entry;
+		const id = idea.id ?? newIdeaId();
+		if (!idea.id) await actions.editProgress(owner.record.task.path, owner.index, setIdea(owner.entry, idea.line, { ...idea, id }));
+		return { ...entry, details: joinDetails({ ref: ideaRef(owner.record.task.path, id, idea.text), plain: entry.details }) };
+	}
+
+	/** Saves an entry again after an edit in the form. A link to an idea that is gone stays as it was. */
+	async function saveEntry(path: string, index: number, old: ProgressEntry, entry: ProgressEntry, key: string | undefined) {
+		let next = await withIdea(entry, key);
+		if (!key && splitDetails(old).ideaId && !ideaKeyOf(old) && !isProblem(entry)) {
+			const line = old.details?.split('\n').find((l) => /^[-*+]\s+属于/.test(l));
+			next = { ...entry, details: joinDetails({ ref: line, plain: entry.details }) };
+		}
+		await actions.editProgress(path, index, next);
+		if (problemOpen === problemKey(path, old)) problemOpen = isProblem(next) ? problemKey(path, next) : undefined;
+	}
+
+	/** Writes a changed problem entry. */
+	const saveProblem = (p: Problem, entry: ProgressEntry) => run(() => actions.editProgress(p.record.task.path, p.index, entry));
+
+	async function settleProblem(p: Problem, outcome: Omit<Outcome, 'line'>, next: string) {
+		await run(async () => {
+			const path = p.record.task.path;
+			await actions.editProgress(path, p.index, setOutcome(p.entry, outcome));
+			if (!next) return;
+			const entry: ProgressEntry = { date: outcome.date ?? todayDate, note: problemNote(next) };
+			await actions.recordProgress(path, entry);
+			problemOpen = problemKey(path, entry);
+		});
+	}
+	const newIdea = (): Omit<Idea, 'line'> => ({ id: newIdeaId(), text: '', state: '在试', date: todayDate });
+
+	const home = $derived(homePath && todayDate ? projectMap(records, homePath, todayDate) : undefined);
+	let app = $state<HTMLElement | undefined>(undefined);
+	function openHome(path: string) {
+		homePath = path;
+		filterOpen = false;
+		app?.parentElement?.scrollTo?.({ top: 0 });
+	}
+	/** Back to the timeline, with one of the project's tasks shown there when given. */
+	function closeHome(path?: string) {
+		problemOpen = undefined;
+		homePath = undefined;
+		if (path) openDetail(path);
+	}
 
 	/** Parent, grandparent, … of a task, top-level first. */
 	function ancestorsOf(r: TaskRecord): TaskRecord[] {
@@ -369,11 +470,15 @@
 
 	/** Closes every task that has branches, leaving only top-level projects. */
 	export function collapseAll() {
+		homePath = undefined;
+		problemOpen = undefined;
 		setCollapsed(parentPaths(records));
 	}
 
 	/** Opens every level. */
 	export function expandAll() {
+		homePath = undefined;
+		problemOpen = undefined;
 		setCollapsed(new Set());
 	}
 
@@ -390,8 +495,44 @@
 
 <svelte:window onclick={onWindowClick} />
 
-<div class="pp-app" class:is-compact={compact} class:is-short={short} bind:clientWidth={width}>
+<div class="pp-app" class:is-compact={compact} class:is-short={short} bind:clientWidth={width} bind:this={app}>
 	{#key lang}
+	{#if problem}
+		<ProblemPage
+			{problem}
+			problems={projectProblems}
+			today={todayDate}
+			color={colors.get(problem.record.task.path)}
+			onBack={() => (problemOpen = undefined)}
+			onProblem={openProblem}
+			onEdit={() => (dialog = { kind: 'editEntry', path: problem.record.task.path, index: problem.index })}
+			onSettle={() => (dialog = { kind: 'settleProblem' })}
+			onReopen={() => quick(() => actions.editProgress(problem.record.task.path, problem.index, setOutcome(problem.entry, null)))}
+			onAddIdea={() => (dialog = { kind: 'newIdea' })}
+			onEditIdea={(i) => (dialog = { kind: 'editIdea', line: i.line })}
+			onSettleIdea={(i) => (dialog = { kind: 'settleIdea', line: i.line })}
+			onTry={(i) => (dialog = { kind: 'record', path: problem.record.task.path, idea: i.key })}
+			onEditEntry={(path, index) => (dialog = { kind: 'editEntry', path, index })}
+			{renderMarkdown}
+		/>
+	{:else if home}
+		<ProjectHome
+			map={home}
+			projects={roots}
+			today={todayDate}
+			{dark}
+			density={mapDensity}
+			onDensity={(d) => {
+				mapDensity = d;
+				storeView();
+			}}
+			onProject={openHome}
+			onBack={() => closeHome()}
+			onShow={(path) => closeHome(path)}
+			onProblem={openProblem}
+			{renderMarkdown}
+		/>
+	{:else}
 	<header class="pp-topbar">
 		<div class="pp-brand">
 			<span class="pp-logo"><Icon name="layers" size={15} /></span>
@@ -518,6 +659,8 @@
 			onReorder={reorder}
 			onAddBranch={(path) => (dialog = { kind: 'new', parent: path })}
 			showPriority={display.showPriority}
+			onHome={openHome}
+			onProblem={openProblem}
 		/>
 
 		<SelectedPanel
@@ -573,10 +716,13 @@
 				onCheckEntry={(path, index, checked) => quick(() => actions.checkProgress(path, index, checked))}
 				onColor={(color) => quick(() => actions.setColor(overview.root.task.path, color))}
 				{renderMarkdown}
+				onHome={() => openHome(overview.root.task.path)}
+				onProblem={openProblem}
 				exportMarkdown={() => projectMarkdown(records, overview.root, [], todayDate)}
 			/>
 		{/if}
 		</div>
+	{/if}
 	{/if}
 
 	{#if dialog?.kind === 'new'}
@@ -593,7 +739,8 @@
 		</Modal>
 	{:else if dialog?.kind === 'record'}
 		{@const current = byPath.get(dialog.path)}
-		{@const choices = overview?.rows ?? []}
+		{@const ideaOfDialog = dialog.idea}
+		{@const choices = (ideaOfDialog ? undefined : overview?.rows) ?? []}
 		{#if current}
 			<Modal title={t('dialogRecord')} onClose={() => (dialog = undefined)}>
 				{#if choices.length > 1}
@@ -601,7 +748,7 @@
 						<span>{t('recordFor')}</span>
 						<select
 							value={current.task.path}
-							onchange={(e) => (dialog = { kind: 'record', path: e.currentTarget.value })}
+							onchange={(e) => (dialog = { kind: 'record', path: e.currentTarget.value, idea: ideaOfDialog })}
 						>
 							{#each choices as row (row.record.task.path)}
 								<option value={row.record.task.path}>{'\u3000'.repeat(row.depth)}{row.record.task.title}</option>
@@ -615,7 +762,10 @@
 						submitLabel={t('logProgress')}
 						autofocus
 						allowTodo
-						onSubmit={(entry) => run(() => actions.recordProgress(current.task.path, entry))}
+						allowProblem
+						ideas={ideaChoices(current.task.path, dialog.idea)}
+						idea={dialog.idea}
+						onSubmit={(entry, idea) => run(async () => actions.recordProgress(current.task.path, await withIdea(entry, idea)))}
 						onCancel={() => (dialog = undefined)}
 					/>
 				{/key}
@@ -670,11 +820,57 @@
 					submitLabel={t('save')}
 					autofocus
 					allowTodo
-					onSubmit={(e) => run(() => actions.editProgress(path, index, e))}
+					allowProblem
+					ideas={ideaChoices(path, ideaKeyOf(entry))}
+					idea={ideaKeyOf(entry)}
+					onSubmit={(e, idea) => run(() => saveEntry(path, index, entry, e, idea))}
 					onCancel={() => (dialog = undefined)}
 				/>
 			</Modal>
 		{/if}
+	{:else if dialog?.kind === 'newIdea' && problem}
+		<Modal title={t('ideaAdd')} onClose={() => (dialog = undefined)}>
+			<IdeaForm
+				mode="new"
+				initial={newIdea()}
+				today={todayDate}
+				onSubmit={(idea) => saveProblem(problem, addIdea(problem.entry, idea))}
+				onCancel={() => (dialog = undefined)}
+			/>
+		</Modal>
+	{:else if (dialog?.kind === 'editIdea' || dialog?.kind === 'settleIdea') && problem}
+		{@const { kind, line } = dialog}
+		{@const idea = problem.ideas.find((i) => i.line === line)}
+		{#if idea}
+			<Modal title={kind === 'editIdea' ? t('ideaEdit') : t('ideaSettle')} onClose={() => (dialog = undefined)}>
+				<IdeaForm
+					mode={kind === 'editIdea' ? 'edit' : 'settle'}
+					initial={idea}
+					today={todayDate}
+					onSubmit={(next) => saveProblem(problem, setIdea(problem.entry, line, next))}
+					onCancel={() => (dialog = undefined)}
+					onDelete={kind === 'editIdea' ? () => (dialog = { kind: 'deleteIdea', line }) : undefined}
+				/>
+			</Modal>
+		{/if}
+	{:else if dialog?.kind === 'deleteIdea' && problem}
+		{@const { line } = dialog}
+		<ConfirmDialog
+			title={t('ideaDelete')}
+			message={t('ideaDeleteMsg', { text: problem.ideas.find((i) => i.line === line)?.text ?? '' })}
+			confirmLabel={t('delete')}
+			onConfirm={() => saveProblem(problem, setIdea(problem.entry, line, null))}
+			onCancel={() => (dialog = undefined)}
+		/>
+	{:else if dialog?.kind === 'settleProblem' && problem}
+		<Modal title={t('problemSettle')} onClose={() => (dialog = undefined)}>
+			<OutcomeForm
+				problem={problem.title}
+				today={todayDate}
+				onSubmit={(outcome, next) => settleProblem(problem, outcome, next)}
+				onCancel={() => (dialog = undefined)}
+			/>
+		</Modal>
 	{:else if dialog?.kind === 'deleteEntry'}
 		{@const { path, index } = dialog}
 		<ConfirmDialog

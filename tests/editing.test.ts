@@ -5,7 +5,7 @@ import type { ProgressEntry } from '../src/data/progressLog';
 import type { TaskRecord } from '../src/data/types';
 import type { TaskActions, TaskFormValues } from '../src/ui/actions';
 import App from '../src/ui/App.svelte';
-import { latestEntry } from '../src/data/progressLog';
+import { insertProgressEntry, latestEntry, parseProgressLog, replaceProgressEntry } from '../src/data/progressLog';
 import { taskSpans } from '../src/ui/timeline/scale';
 import { buildRows, descendantsOf, parentOptions } from '../src/ui/timeline/tree';
 import { fireResize } from './setup';
@@ -533,5 +533,126 @@ describe('P5: priority, order, finish date, periods', () => {
 		await submit(form);
 		expect(actions.recordProgress).toHaveBeenCalledWith('T/父.md', expect.objectContaining({ date: '2026-12-12', end: '2026-12-20' }));
 		destroy();
+	});
+});
+
+describe('problems and ideas', () => {
+	/** An App on notes kept in memory, written the way the plugin writes them. */
+	async function openVault() {
+		const notes = new Map([['T/A.md', ''], ['T/B.md', '']]);
+		const task = (path: string, o = {}) => ({ path, title: path.slice(2, 3), project: '', status: '进行中' as const, start: '2026-12-01', ...o });
+		const load = async (): Promise<TaskRecord[]> => [
+			{ task: task('T/A.md'), description: '', log: parseProgressLog(notes.get('T/A.md')!).entries },
+			{ task: task('T/B.md', { parent: 'T/A.md' }), description: '', log: parseProgressLog(notes.get('T/B.md')!).entries },
+		];
+		const actions = {
+			recordProgress: async (path: string, e: ProgressEntry) => void notes.set(path, insertProgressEntry(notes.get(path)!, e)),
+			editProgress: async (path: string, i: number, e: ProgressEntry) => void notes.set(path, replaceProgressEntry(notes.get(path)!, i, e)),
+		} as unknown as TaskActions;
+		const target = document.createElement('div');
+		document.body.appendChild(target);
+		const app = mount(App, { target, props: { load, subscribe: () => () => {}, openNote: () => {}, today: () => '2026-12-12', actions } });
+		const settle = async () => {
+			await new Promise((resolve) => setTimeout(resolve));
+			flushSync();
+		};
+		await settle();
+		const click = (selector: string, text = '') => {
+			const el = [...target.querySelectorAll<HTMLElement>(selector)].find((e) => e.textContent?.includes(text));
+			if (!el) throw new Error(`No ${selector} with "${text}"`);
+			el.click();
+			flushSync();
+		};
+		const type = (index: number, value: string) => {
+			const box = target.querySelectorAll<HTMLTextAreaElement>('.pp-modal textarea')[index]!;
+			box.value = value;
+			box.dispatchEvent(new Event('input', { bubbles: true }));
+			flushSync();
+		};
+		const save = async () => {
+			click('.pp-modal button[type="submit"]');
+			await settle();
+		};
+		return { target, notes, click, type, save, settle, destroy: () => void unmount(app) };
+	}
+
+	it('goes from a problem through an idea and an attempt to its end', async () => {
+		const v = await openVault();
+		v.click('.pp-row[data-row="T/A.md"] .pp-label');
+		v.click('.pp-ov-record');
+		v.click('.pp-kind button', '问题');
+		v.type(0, '边界不准');
+		await v.save();
+		expect(v.notes.get('T/A.md')).toContain('- 2026-12-12 · 进行中 · 问题：边界不准\n');
+
+		v.click('.pp-ask-dot');
+		v.click('.pp-topbar button', '提出 idea');
+		await v.save();
+		expect(v.target.querySelector('.pp-form-error')?.textContent).toBe('请写下这个 idea。');
+		v.type(0, '用 CT');
+		await v.save();
+		expect(v.notes.get('T/A.md')).toMatch(/\t- idea：用 CT · 在试 · 2026-12-12 \^idea-[a-z0-9]{6}\n/);
+
+		v.click('.pp-idea-actions button', '记一次尝试');
+		v.type(0, '重画 5 例');
+		await v.save();
+		expect(v.notes.get('T/A.md')).toMatch(/重画 5 例\n\t- 属于：\[\[A#\^idea-[a-z0-9]{6}\|用 CT\]\]\n/);
+		expect(v.target.querySelector('.pp-idea-tries')?.textContent).toContain('重画 5 例');
+
+		// Editing the attempt keeps it with its idea.
+		v.click('.pp-idea-tries button');
+		expect(v.target.querySelectorAll<HTMLTextAreaElement>('.pp-modal textarea')[1]!.value).toBe('');
+		v.type(0, '重画 6 例');
+		await v.save();
+		expect(v.target.querySelector('.pp-idea-tries')?.textContent).toContain('重画 6 例');
+
+		v.click('.pp-idea-actions button', '收束');
+		await v.save();
+		expect(v.target.querySelector('.pp-form-error')?.textContent).toContain('原因');
+		v.type(0, '对得上');
+		await v.save();
+		expect(v.notes.get('T/A.md')).toContain('用 CT · 采用 · 2026-12-12 · 对得上 ^idea-');
+
+		// Renaming the problem keeps its page open and its ideas in place.
+		v.click('.pp-topbar button', '修改问题');
+		expect(v.target.querySelector('.pp-kind')).toBeNull();
+		v.type(0, '边界怎么定');
+		await v.save();
+		expect(v.target.querySelector('.pp-home-title')?.textContent).toBe('边界怎么定');
+		expect(v.target.querySelectorAll('.pp-idea')).toHaveLength(1);
+
+		// Replacing the question logs the new one and opens it.
+		v.click('.pp-topbar button', '收束问题');
+		v.click('.pp-kind button', '换掉');
+		v.type(0, '先不分病灶');
+		v.type(1, '按区域行不行');
+		await v.save();
+		expect(v.target.querySelector('.pp-home-title')?.textContent).toBe('按区域行不行');
+		expect(v.notes.get('T/A.md')).toContain('\t- 结论：换掉 · 2026-12-12 · 先不分病灶');
+		expect(v.target.querySelectorAll('.pp-ask')).toHaveLength(2);
+		v.destroy();
+	});
+
+	it('gives an idea written by hand an id when an attempt is logged on another task', async () => {
+		const v = await openVault();
+		v.notes.set('T/A.md', '## 进度记录\n\n- 2026-12-10 · 问题：q\n\t- idea：手写\n');
+		v.notes.set('T/B.md', '## 进度记录\n\n- 2026-12-11 · old\n');
+		v.click('.pp-row[data-row="T/B.md"] .pp-label');
+		v.click('.pp-ov-record');
+		v.click('.pp-modal button[type="button"]', '取消');
+		// Any write re-reads the notes.
+		v.click('.pp-ov-record');
+		v.type(0, 'x');
+		await v.save();
+		v.click('.pp-ov-record');
+		const select = v.target.querySelector<HTMLSelectElement>('.pp-idea-pick select')!;
+		select.value = select.querySelectorAll('option')[1]!.value;
+		select.dispatchEvent(new Event('change', { bubbles: true }));
+		v.type(0, '试了');
+		await v.save();
+		const id = /手写 · 在试 · 2026-12-10 \^(idea-\w+)/.exec(v.notes.get('T/A.md')!)?.[1];
+		expect(id).toBeTruthy();
+		expect(v.notes.get('T/B.md')).toContain(`试了\n\t- 属于：[[A#^${id}|手写]]`);
+		v.destroy();
 	});
 });
