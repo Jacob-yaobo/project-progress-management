@@ -4,6 +4,7 @@
  * that starts on the day it began; every log entry is a leaf on that day.
  * Pure functions, so they can be unit tested.
  */
+import { detailLines, isProblem, problemKey, problemsOf, type Problem } from '../../data/problems';
 import type { ProgressEntry } from '../../data/progressLog';
 import type { TaskRecord, TaskStatus } from '../../data/types';
 import { isDate, toDay } from './dates';
@@ -23,6 +24,8 @@ export interface MapLeaf {
 	lines: string[];
 	/** The title says little by itself ("讨论"), so the first detail line should stay visible. */
 	generic: boolean;
+	/** For a problem: its ideas and how it ended. */
+	problem?: Problem;
 }
 
 export interface MapColumn {
@@ -63,28 +66,21 @@ export interface ProjectMap {
 	/** Main lines, and how many have each status. */
 	lineCount: number;
 	statuses: Partial<Record<TaskStatus, number>>;
+	/** Newest first. */
+	problems: Problem[];
 }
 
-const PROBLEM_RE = /^(问题|问题发现|发现问题|problem|issue|question)\s*([：:].*)?$/i;
 /** Titles that need their first detail line to mean anything. */
-const GENERIC_RE = /^(问题|问题发现|发现问题|讨论|会议|更新|进展|problem|issue|question|discussion|meeting|update)$/i;
-
-/** Detail lines as plain text. */
-export function detailLines(details: string | undefined): string[] {
-	return (details ?? '')
-		.split('\n')
-		.map((l) => l.trim().replace(/^(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/, '').replace(/^#+\s+/, '').replace(/[；;]$/, ''))
-		.filter(Boolean);
-}
+const GENERIC_RE = /^(讨论|会议|更新|进展|discussion|meeting|update)$/i;
 
 const lastDay = (e: ProgressEntry) => (isDate(e.end) && e.end > e.date ? e.end : e.date);
 
-function leavesOf(record: TaskRecord, today: string): MapLeaf[] {
+function leavesOf(record: TaskRecord, today: string, problems: ReadonlyMap<string, Problem>): MapLeaf[] {
 	const { task } = record;
 	const leaves: MapLeaf[] = orderedLog(record.log)
 		.logged.filter(({ entry }) => isDate(entry.date))
 		.map(({ entry, index }) => {
-			const problem = PROBLEM_RE.test(entry.note.trim());
+			const problem = isProblem(entry) ? problems.get(problemKey(task.path, entry)) : undefined;
 			const kind = entryKind(entry);
 			return {
 				// Something logged ahead of time belongs to the present, not to a row above it.
@@ -92,8 +88,9 @@ function leavesOf(record: TaskRecord, today: string): MapLeaf[] {
 				kind: problem ? 'problem' : kind === 'todo' ? 'log' : kind,
 				entry,
 				index,
-				lines: detailLines(entry.details),
-				generic: GENERIC_RE.test(entry.note.trim()),
+				lines: problem ? detailLines(problem.notes).filter((l) => l !== problem.title) : detailLines(entry.details),
+				generic: !problem && GENERIC_RE.test(entry.note.trim()),
+				problem,
 			};
 		});
 	const { done } = task;
@@ -112,12 +109,22 @@ export function projectMap(records: TaskRecord[], rootPath: string, today: strin
 	for (const r of records) if (r.task.parent) children.set(r.task.parent, [...(children.get(r.task.parent) ?? []), r]);
 	for (const list of children.values()) list.sort(compareTasks);
 
+	const inProject: TaskRecord[] = [];
+	const collect = (r: TaskRecord) => {
+		if (inProject.includes(r)) return;
+		inProject.push(r);
+		(children.get(r.task.path) ?? []).forEach(collect);
+	};
+	collect(root);
+	const problems = problemsOf(inProject);
+	const problemByKey = new Map(problems.map((p) => [p.key, p]));
+
 	const columns: MapColumn[] = [];
 	const seen = new Set<string>();
 	const add = (record: TaskRecord, depth: number, parent: number, line: number) => {
 		if (seen.has(record.task.path)) return;
 		seen.add(record.task.path);
-		const leaves = leavesOf(record, today);
+		const leaves = leavesOf(record, today, problemByKey);
 		const activity = activityOf(record);
 		const above = columns[parent];
 		const days = leaves.map((l) => l.day);
@@ -161,5 +168,6 @@ export function projectMap(records: TaskRecord[], rootPath: string, today: strin
 		last: columns.map((c) => c.last).filter(isDate).sort().pop(),
 		lineCount: lines.length,
 		statuses,
+		problems,
 	};
 }

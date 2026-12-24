@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Icon from './Icon.svelte';
+	import { isProblem, problemKey } from '../data/problems';
 	import type { ProgressEntry } from '../data/progressLog';
 	import { PRIORITIES, type TaskRecord, type TaskStatus } from '../data/types';
 	import { PALETTE } from './timeline/colors';
@@ -38,6 +39,8 @@
 		exportMarkdown?: () => string;
 		/** Opens the project's home page. */
 		onHome?: () => void;
+		/** Opens a problem's page. */
+		onProblem?: (key: string) => void;
 	}
 	let {
 		overview,
@@ -59,6 +62,7 @@
 		renderMarkdown,
 		exportMarkdown,
 		onHome,
+		onProblem,
 	}: Props = $props();
 
 	/** How many entries an opened row shows before "all n". */
@@ -262,6 +266,7 @@
 						{:else}
 							<span class="pp-entry-note">{entry.note}</span>
 						{/if}
+						{#if onProblem && isProblem(entry)}<button class="pp-link pp-small pp-ask-link" onclick={() => onProblem(problemKey(path, entry))}>{t('kindProblem')} →</button>{/if}
 						{#if kind === 'blocked' || kind === 'paused' || kind === 'done'}<span class="pp-ov-chip-s is-{kind}">{statusLabel(entry.status ?? '')}</span>{/if}
 						{#if shownDetails && entry.details}
 							<div class="pp-entry-details markdown-rendered" use:markdown={{ text: entry.details, path }}></div>

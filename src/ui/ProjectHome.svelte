@@ -3,6 +3,7 @@
 	import type { TaskRecord, TaskStatus } from '../data/types';
 	import { statusLabel, t, weekdayName } from '../i18n';
 	import Icon from './Icon.svelte';
+	import ProblemMarks from './ProblemMarks.svelte';
 	import { forTheme, PALETTE } from './timeline/colors';
 	import { isDate, shortDate, toDay, weekday } from './timeline/dates';
 	import type { MapColumn, MapLeaf, ProjectMap } from './timeline/projectMap';
@@ -20,10 +21,12 @@
 		onBack: () => void;
 		/** Goes back to the timeline with this task open. */
 		onShow: (path: string) => void;
+		/** Opens a problem's page. */
+		onProblem: (key: string) => void;
 		/** Renders Markdown into `el`; returns a clean-up function. Without it, details show as plain text. */
 		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
 	}
-	let { map, projects, today, dark = false, density, onDensity, onProject, onBack, onShow, renderMarkdown }: Props = $props();
+	let { map, projects, today, dark = false, density, onDensity, onProject, onBack, onShow, onProblem, renderMarkdown }: Props = $props();
 
 	/** Lines of detail a leaf shows before it is opened. */
 	const POINTS = 3;
@@ -71,9 +74,12 @@
 		onDensity(d);
 	}
 	const leafKey = (c: MapColumn, l: MapLeaf) => `${c.record.task.path}\n${l.index}\n${l.day}`;
-	const canOpen = (l: MapLeaf) => l.lines.length > 0;
+	/** A problem opens its own page; any other leaf with details unfolds. */
+	const canOpen = (l: MapLeaf) => !l.problem && l.lines.length > 0 && density !== 'all';
+	const openProblems = $derived(map.problems.filter((p) => !p.outcome));
 
 	function leafTitle(l: MapLeaf): string {
+		if (l.problem) return l.problem.title;
 		return l.entry?.note || (l.kind === 'done' ? t('homeDone') : statusLabel(l.entry?.status ?? ''));
 	}
 
@@ -182,14 +188,15 @@
 	{@const open = !!opened[key]}
 	{@const range = l.entry?.end && l.entry.end > l.entry.date ? `${shortDate(l.entry.date)} – ${shortDate(l.entry.end)}` : ''}
 	{@const shown = density === 'all' ? l.lines : density === 'points' ? l.lines.slice(0, POINTS) : l.generic ? l.lines.slice(0, 1) : []}
-	{@const more = density === 'points' && (l.lines.length > POINTS || l.lines.some((s) => s.length > 60))}
+	{@const more = canOpen(l) && density === 'points' && (l.lines.length > POINTS || l.lines.some((s) => s.length > 60))}
 	<div class="pp-leaf is-{l.kind}" data-kind={l.kind}>
 		<svelte:element
-			this={canOpen(l) && density !== 'all' ? 'button' : 'div'}
+			this={canOpen(l) || l.problem ? 'button' : 'div'}
 			class="pp-leaf-main"
-			role={canOpen(l) && density !== 'all' ? undefined : 'group'}
-			aria-expanded={canOpen(l) && density !== 'all' ? open : undefined}
-			onclick={canOpen(l) && density !== 'all' ? () => (opened[key] = !open) : undefined}
+			role={canOpen(l) || l.problem ? undefined : 'group'}
+			aria-expanded={canOpen(l) ? open : undefined}
+			aria-label={l.problem ? t('problemOpenPage', { title: l.problem.title }) : undefined}
+			onclick={l.problem ? () => onProblem(l.problem!.key) : canOpen(l) ? () => (opened[key] = !open) : undefined}
 		>
 			<span class="pp-leaf-title">{#if l.kind === 'problem'}<span class="pp-leaf-ask" aria-hidden="true">?</span>{/if}{leafTitle(l)}</span>
 			{#if range}<span class="pp-leaf-note">{range}</span>{/if}
@@ -197,6 +204,7 @@
 				{#each shown as line, i (i)}<span class="pp-leaf-line" class:is-full={density === 'all'}>{line}</span>{/each}
 				{#if more}<span class="pp-leaf-note">{t('homeMore')}</span>{/if}
 			{/if}
+			{#if l.problem}<ProblemMarks problem={l.problem} />{/if}
 		</svelte:element>
 		{#if open && density !== 'all' && l.entry?.details}
 			<div class="pp-leaf-details markdown-rendered" use:markdown={{ text: l.entry.details, path: c.record.task.path }}></div>
@@ -228,6 +236,13 @@
 			{map.last ? t('homeLast', { date: shortDate(map.last) }) : t('homeNoLog')}{isDate(root.due) ? ` · ${t('homeDue', { date: shortDate(root.due) })}` : ''}
 		</p>
 		{#if map.root.description}<p class="pp-description">{map.root.description}</p>{/if}
+		{#if openProblems.length}
+			<div class="pp-asks" role="group" aria-label={t('problems')}>
+				{#each openProblems as p (p.key + p.index)}
+					<button class="pp-ask" onclick={() => onProblem(p.key)}><span class="pp-ask-title"><i aria-hidden="true">?</i>{p.title}</span><ProblemMarks problem={p} /></button>
+				{/each}
+			</div>
+		{/if}
 	</div>
 
 	<div class="pp-map-scroll">

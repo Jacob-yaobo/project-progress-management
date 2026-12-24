@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { parseProgressLog } from '../src/data/progressLog';
+import { detailLines } from '../src/data/problems';
 import type { Task, TaskRecord } from '../src/data/types';
-import { detailLines, projectMap } from '../src/ui/timeline/projectMap';
+import { projectMap } from '../src/ui/timeline/projectMap';
 
 const rec = (path: string, o: Partial<Task> = {}, log = ''): TaskRecord => ({
 	task: { path, title: path, project: '', status: '进行中', start: '2026-12-10', ...o },
@@ -50,8 +51,9 @@ describe('projectMap', () => {
 		const [found, named, talk, plain] = map([
 			rec('P', {}, '- 2026-12-21 · 进行中 · 问题发现\n\t- 难度很大；\n- 2026-12-20 · 进行中 · 问题：边界不准\n- 2026-12-19 · 进行中 · 讨论\n- 2026-12-18 · 进行中 · 问题都解决了'),
 		]).columns[0]!.leaves;
-		expect([found!.kind, found!.generic, found!.lines]).toEqual(['problem', true, ['难度很大']]);
-		expect([named!.kind, named!.generic]).toEqual(['problem', false]);
+		// "问题发现" says nothing by itself, so its first detail line is the title.
+		expect([found!.kind, found!.problem?.title, found!.lines]).toEqual(['problem', '难度很大', []]);
+		expect([named!.kind, named!.problem?.title]).toEqual(['problem', '边界不准']);
 		expect([talk!.kind, talk!.generic]).toEqual(['log', true]);
 		expect([plain!.kind, plain!.generic]).toEqual(['log', false]);
 	});
@@ -74,6 +76,6 @@ describe('projectMap', () => {
 	});
 
 	it('reads details as plain lines', () => {
-		expect(detailLines('- a\n\t- [ ] b\n### c\n\n1. d')).toEqual(['a', 'b', 'c', 'd']);
+		expect(detailLines('- a\n\t- [ ] b\n### c\n\n1. d；\n- see [[note#^idea-1|that]] ^x-1')).toEqual(['a', 'b', 'c', 'd', 'see that']);
 	});
 });
