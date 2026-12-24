@@ -365,3 +365,58 @@ describe('a task that has work of its own and branches', () => {
 		destroy();
 	});
 });
+
+describe('project home', () => {
+	const T = 'Projects/tasks/';
+	const task = (name: string, o: Partial<TaskRecord['task']> = {}, log: TaskRecord['log'] = []): TaskRecord => ({
+		task: { path: `${T}${name}.md`, title: name, project: '', status: '进行中', start: '2026-12-01', ...o },
+		description: '',
+		log,
+	});
+	const records = [
+		task('课题'),
+		task('主线', { parent: `${T}课题.md` }, [
+			{ date: '2026-12-10', status: '进行中', note: '讨论', details: '- 第一点\n- 第二点' },
+			{ date: '2026-12-09', note: '写方法', checked: false },
+		]),
+		task('另一个'),
+	];
+
+	it('opens from the timeline, unfolds a leaf and goes back to the task', async () => {
+		const target = document.createElement('div');
+		document.body.appendChild(target);
+		const saved: unknown[] = [];
+		const app = mount(App, {
+			target,
+			props: { load: async () => records, subscribe: () => () => {}, openNote: () => {}, today: () => '2026-12-12', actions: {} as never, saveView: (v: unknown) => saved.push(v) },
+		});
+		await new Promise((resolve) => setTimeout(resolve));
+		flushSync();
+		// Only top-level tasks have a home page.
+		expect(target.querySelectorAll('.pp-row-home')).toHaveLength(2);
+		target.querySelector<HTMLButtonElement>(`[data-row="${T}课题.md"] .pp-row-home`)!.click();
+		flushSync();
+		expect(target.querySelector('.pp-home-title')?.textContent).toBe('课题');
+		expect(target.querySelector('.pp-grid')).toBeNull();
+		expect(target.querySelector('.pp-map-next')?.textContent).toContain('写方法');
+		expect(target.querySelectorAll('.pp-leaf-line')).toHaveLength(2);
+
+		target.querySelectorAll<HTMLButtonElement>('.pp-home-density button')[0]!.click();
+		flushSync();
+		expect([...target.querySelectorAll('.pp-leaf-line')].map((e) => e.textContent)).toEqual(['第一点']);
+		expect(saved[saved.length - 1]).toMatchObject({ mapDensity: 'titles' });
+
+		target.querySelector<HTMLButtonElement>('button.pp-leaf-main')!.click();
+		flushSync();
+		expect(target.querySelector('.pp-leaf-details')?.textContent).toContain('第二点');
+
+		target.querySelector<HTMLButtonElement>('.pp-map-name')!.click();
+		flushSync();
+		expect(target.querySelector('.pp-home')).toBeNull();
+		expect(target.querySelector('.pp-ov')).not.toBeNull();
+		target.querySelector<HTMLButtonElement>('.pp-ov-home')!.click();
+		flushSync();
+		expect(target.querySelector('.pp-home')).not.toBeNull();
+		void unmount(app);
+	});
+});

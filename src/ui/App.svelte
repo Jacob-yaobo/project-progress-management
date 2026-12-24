@@ -34,9 +34,11 @@
 	import TimelineGrid from './TimelineGrid.svelte';
 	import SelectedPanel from './SelectedPanel.svelte';
 	import ProjectPanel from './ProjectPanel.svelte';
+	import ProjectHome from './ProjectHome.svelte';
+	import { projectMap } from './timeline/projectMap';
 	import { projectOverview } from './timeline/overview';
 	import { projectMarkdown } from './timeline/projectExport';
-	import { clampSide, DEFAULT_DISPLAY, SIDE_MAX, SIDE_MIN, type DisplayPrefs, type ViewState } from './viewState';
+	import { clampSide, DEFAULT_DISPLAY, SIDE_MAX, SIDE_MIN, type DisplayPrefs, type MapDensity, type ViewState } from './viewState';
 	import type { FilterSwitch } from './timeline/tree';
 
 	interface Props {
@@ -77,8 +79,10 @@
 	let sideWidth = $state<number | undefined>(initialView.sideWidth);
 	// svelte-ignore state_referenced_locally
 	let feedCollapsed = $state(initialView.feedCollapsed ?? false);
+	// svelte-ignore state_referenced_locally
+	let mapDensity = $state<MapDensity>(initialView.mapDensity ?? 'points');
 	function storeView() {
-		saveView({ filters: { ...filters }, sideWidth, feedCollapsed });
+		saveView({ filters: { ...filters }, sideWidth, feedCollapsed, mapDensity });
 	}
 	function setFilter(key: FilterSwitch, on: boolean) {
 		filters = { ...filters, [key]: on };
@@ -230,6 +234,21 @@
 	const overview = $derived(detailPath && todayDate ? projectOverview(records, detailPath, todayDate) : undefined);
 	const colors = $derived(taskColors(records, dark));
 
+	/** The project whose home page is open in place of the timeline. */
+	let homePath = $state<string | undefined>(undefined);
+	const home = $derived(homePath && todayDate ? projectMap(records, homePath, todayDate) : undefined);
+	let app = $state<HTMLElement | undefined>(undefined);
+	function openHome(path: string) {
+		homePath = path;
+		filterOpen = false;
+		app?.parentElement?.scrollTo?.({ top: 0 });
+	}
+	/** Back to the timeline, with one of the project's tasks shown there when given. */
+	function closeHome(path?: string) {
+		homePath = undefined;
+		if (path) openDetail(path);
+	}
+
 	/** Parent, grandparent, … of a task, top-level first. */
 	function ancestorsOf(r: TaskRecord): TaskRecord[] {
 		const list: TaskRecord[] = [];
@@ -369,11 +388,13 @@
 
 	/** Closes every task that has branches, leaving only top-level projects. */
 	export function collapseAll() {
+		homePath = undefined;
 		setCollapsed(parentPaths(records));
 	}
 
 	/** Opens every level. */
 	export function expandAll() {
+		homePath = undefined;
 		setCollapsed(new Set());
 	}
 
@@ -390,8 +411,25 @@
 
 <svelte:window onclick={onWindowClick} />
 
-<div class="pp-app" class:is-compact={compact} class:is-short={short} bind:clientWidth={width}>
+<div class="pp-app" class:is-compact={compact} class:is-short={short} bind:clientWidth={width} bind:this={app}>
 	{#key lang}
+	{#if home}
+		<ProjectHome
+			map={home}
+			projects={roots}
+			today={todayDate}
+			{dark}
+			density={mapDensity}
+			onDensity={(d) => {
+				mapDensity = d;
+				storeView();
+			}}
+			onProject={openHome}
+			onBack={() => closeHome()}
+			onShow={(path) => closeHome(path)}
+			{renderMarkdown}
+		/>
+	{:else}
 	<header class="pp-topbar">
 		<div class="pp-brand">
 			<span class="pp-logo"><Icon name="layers" size={15} /></span>
@@ -518,6 +556,7 @@
 			onReorder={reorder}
 			onAddBranch={(path) => (dialog = { kind: 'new', parent: path })}
 			showPriority={display.showPriority}
+			onHome={openHome}
 		/>
 
 		<SelectedPanel
@@ -573,10 +612,12 @@
 				onCheckEntry={(path, index, checked) => quick(() => actions.checkProgress(path, index, checked))}
 				onColor={(color) => quick(() => actions.setColor(overview.root.task.path, color))}
 				{renderMarkdown}
+				onHome={() => openHome(overview.root.task.path)}
 				exportMarkdown={() => projectMarkdown(records, overview.root, [], todayDate)}
 			/>
 		{/if}
 		</div>
+	{/if}
 	{/if}
 
 	{#if dialog?.kind === 'new'}

@@ -41,6 +41,8 @@
 		below?: ReadonlyMap<string, BranchCount>;
 		/** Adds a branch under a task; shown as a + at the end of a row on hover. */
 		onAddBranch?: (path: string) => void;
+		/** Opens a project's home page; shown at the end of a top-level row on hover. */
+		onHome?: (path: string) => void;
 	}
 	let {
 		rows,
@@ -61,6 +63,7 @@
 		colors = new Map<string, string>(),
 		period,
 		onAddBranch,
+		onHome,
 		below = new Map<string, BranchCount>(),
 	}: Props = $props();
 
@@ -377,6 +380,18 @@
 							{/if}
 						</div>
 					</div>
+					{#if onHome && row.depth === 0 && !row.missingParent}
+						<button
+							class="pp-row-add pp-row-home"
+							aria-label={t('homeOpenFor', { title: task.title })}
+							title={t('homeOpen')}
+							onclick={(e) => {
+								e.stopPropagation();
+								onHome(task.path);
+							}}
+							ondblclick={(e) => e.stopPropagation()}><Icon name="sprout" size={14} /></button
+						>
+					{/if}
 					{#if onAddBranch}
 						<button
 							class="pp-row-add"

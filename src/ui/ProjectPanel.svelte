@@ -36,6 +36,8 @@
 		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
 		/** The project and its branches as Markdown, for "复制为 Markdown". */
 		exportMarkdown?: () => string;
+		/** Opens the project's home page. */
+		onHome?: () => void;
 	}
 	let {
 		overview,
@@ -56,6 +58,7 @@
 		onColor = () => {},
 		renderMarkdown,
 		exportMarkdown,
+		onHome,
 	}: Props = $props();
 
 	/** How many entries an opened row shows before "all n". */
@@ -305,6 +308,10 @@
 				: ''}</span
 		>
 	</div>
+
+	{#if onHome}
+		<button class="pp-btn pp-ov-home" onclick={onHome}><Icon name="sprout" size={15} />{t('homeOpen')}</button>
+	{/if}
 
 	{#if root.description}
 		<p class="pp-description">{root.description}</p>

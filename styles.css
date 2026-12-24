@@ -3119,3 +3119,367 @@
 .pp-own-note {
 	margin-left: 10px;
 }
+
+/* ---------- project home: one project as a map, today at the top ---------- */
+.pp-view button.pp-row-home + button.pp-row-add {
+	margin-left: 0;
+}
+
+.pp-view button.pp-ov-home {
+	align-self: flex-start;
+}
+
+.pp-home {
+	--pp-map-date: 92px;
+	--pp-map-trunk: color-mix(in srgb, var(--text-muted) 75%, var(--background-secondary));
+}
+
+.pp-home-title {
+	margin: 0 0 4px;
+	font-size: 24px;
+	font-weight: 650;
+	line-height: 1.25;
+	letter-spacing: -0.01em;
+	color: var(--pp-heading);
+}
+
+.pp-home-sum {
+	margin: 0;
+	font-size: var(--pp-fs-m);
+	line-height: 1.55;
+	color: var(--text-muted);
+}
+
+.pp-home-sum strong {
+	font-weight: 600;
+	color: var(--text-normal);
+}
+
+.pp-home .pp-description {
+	margin: 8px 0 0;
+	max-width: 70ch;
+	white-space: pre-line;
+}
+
+.pp-map-scroll {
+	margin-top: 18px;
+	/* Room for the cards' outline, which overflow would cut. */
+	padding: 2px 2px 16px;
+	overflow-x: auto;
+}
+
+.pp-map {
+	position: relative;
+	display: grid;
+	width: 100%;
+}
+
+.pp-map-lines {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+}
+
+.pp-map-lines path {
+	fill: none;
+	stroke: var(--pp-c, var(--pp-map-trunk));
+	stroke-linecap: round;
+}
+
+.pp-map-lines path.is-planned {
+	stroke: var(--text-faint);
+	stroke-dasharray: 2 9;
+}
+
+.pp-map-lines path.is-cut {
+	stroke: var(--text-faint);
+}
+
+.pp-map-lines path.is-since {
+	opacity: 0.32;
+}
+
+.pp-map-lines path.is-twig.is-problem {
+	stroke: var(--pp-primary);
+}
+
+.pp-map-lines circle {
+	fill: var(--background-primary);
+	stroke: var(--pp-c);
+	stroke-width: 3;
+}
+
+.pp-map-lines circle.is-problem {
+	fill: var(--pp-primary);
+	stroke: var(--pp-primary);
+}
+
+.pp-map-lines circle.is-done {
+	fill: var(--color-green, #2f855a);
+	stroke: var(--color-green, #2f855a);
+}
+
+.pp-map-lines circle.is-blocked {
+	fill: var(--pp-red);
+	stroke: var(--pp-red);
+}
+
+.pp-map-day {
+	padding: 16px 8px 0 0;
+	border-top: 1px solid var(--pp-hairline);
+	font-size: var(--pp-fs-s);
+	line-height: 20px;
+	white-space: nowrap;
+	color: var(--text-muted);
+}
+
+.pp-map-day strong {
+	display: block;
+	font-size: var(--pp-fs-m);
+	font-weight: 600;
+	color: var(--text-normal);
+}
+
+.pp-map-day.is-now strong {
+	font-size: 17px;
+	color: var(--pp-primary);
+}
+
+.pp-map-cell {
+	min-width: 0;
+	min-height: 62px;
+	padding: 14px 14px 26px 32px;
+	border-top: 1px solid var(--pp-hairline);
+}
+
+.pp-map-cell[data-card='0'],
+.pp-map-cell[data-col='0'] {
+	padding-left: 36px;
+	padding-right: 0;
+}
+
+.pp-map-day.is-now,
+.pp-map-cell.is-now {
+	border-top: 0;
+}
+
+.pp-map-gap {
+	grid-column: 1 / -1;
+	height: 30px;
+	border-top: 1px solid var(--pp-hairline);
+	font-size: var(--pp-fs-xs);
+	line-height: 30px;
+	color: var(--text-muted);
+}
+
+.pp-map-tip {
+	padding: 12px 14px;
+	border-radius: var(--pp-radius-l);
+	background: var(--background-primary);
+	box-shadow: 0 0 0 1.5px var(--pp-c);
+}
+
+.pp-map-tip.is-sub {
+	padding: 10px 12px;
+}
+
+.pp-map-tip.is-quiet {
+	box-shadow: 0 0 0 1px var(--pp-hairline);
+}
+
+.pp-view button.pp-map-name {
+	display: block;
+	width: 100%;
+	height: auto;
+	min-height: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	box-shadow: none;
+	font-size: var(--pp-fs-m);
+	font-weight: 600;
+	line-height: 1.35;
+	text-align: left;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	color: var(--text-normal);
+	cursor: pointer;
+}
+
+.pp-view .pp-map-tip.is-quiet button.pp-map-name {
+	color: var(--text-muted);
+}
+
+.pp-view button.pp-map-name:hover {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.pp-map-tip p {
+	margin: 3px 0 0;
+	font-size: var(--pp-fs-s);
+	line-height: 1.5;
+	color: var(--text-muted);
+}
+
+.pp-map-tip p.is-blocked {
+	color: var(--pp-red);
+}
+
+.pp-map-tip p.pp-map-next {
+	margin-top: 8px;
+	padding-top: 8px;
+	border-top: 1px solid var(--pp-hairline);
+	color: var(--text-normal);
+}
+
+.pp-map-next span {
+	display: block;
+	font-size: var(--pp-fs-xs);
+	color: var(--text-muted);
+}
+
+.pp-map-next span.is-late {
+	color: var(--pp-amber);
+}
+
+.pp-leaf {
+	position: relative;
+	margin: 0 0 8px;
+	border-radius: 3px 16px 16px 16px;
+	background: color-mix(in srgb, var(--pp-c) 11%, var(--background-primary));
+	overflow: hidden;
+}
+
+.pp-view .pp-leaf .pp-leaf-main {
+	display: block;
+	width: 100%;
+	height: auto;
+	min-height: 0;
+	box-sizing: border-box;
+	padding: 8px 12px 9px;
+	border: 0;
+	border-radius: inherit;
+	background: none;
+	box-shadow: none;
+	font-size: var(--pp-fs-s);
+	font-weight: 400;
+	line-height: 1.45;
+	text-align: left;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	color: var(--text-muted);
+}
+
+.pp-view .pp-leaf button.pp-leaf-main {
+	cursor: pointer;
+}
+
+.pp-view .pp-leaf button.pp-leaf-main:hover {
+	background: color-mix(in srgb, var(--pp-c) 9%, transparent);
+}
+
+.pp-view .pp-leaf button.pp-leaf-main:focus-visible {
+	outline: 2px solid var(--pp-accent-line);
+	outline-offset: -2px;
+}
+
+.pp-leaf-title {
+	display: block;
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.4;
+	color: var(--text-normal);
+}
+
+.pp-leaf-ask {
+	margin-right: 5px;
+}
+
+.pp-leaf-line {
+	display: -webkit-box;
+	margin-top: 3px;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+.pp-leaf-line.is-full {
+	display: block;
+}
+
+.pp-leaf-note {
+	display: block;
+	margin-top: 3px;
+	font-size: var(--pp-fs-xs);
+}
+
+.pp-leaf-details {
+	padding: 0 12px 10px;
+	font-size: var(--pp-fs-s);
+	line-height: 1.5;
+}
+
+.pp-leaf.is-problem {
+	background: var(--pp-primary);
+}
+
+.pp-view .pp-leaf.is-problem .pp-leaf-main,
+.pp-leaf.is-problem .pp-leaf-title,
+.pp-leaf.is-problem .pp-leaf-details {
+	color: var(--pp-on-primary);
+}
+
+.pp-leaf.is-done {
+	box-shadow: inset 0 0 0 1.5px var(--color-green, #2f855a);
+}
+
+.pp-leaf.is-blocked {
+	box-shadow: inset 0 0 0 1.5px var(--pp-red);
+}
+
+.pp-map.is-titles .pp-map-day {
+	padding-top: 10px;
+}
+
+.pp-map.is-titles .pp-map-cell:not(.is-now) {
+	padding-top: 9px;
+	padding-bottom: 20px;
+}
+
+.pp-map.is-titles .pp-leaf {
+	margin-bottom: 5px;
+}
+
+.pp-view .pp-map.is-titles .pp-leaf .pp-leaf-main {
+	padding: 5px 11px 6px;
+}
+
+.pp-map.is-titles .pp-map-gap {
+	height: 24px;
+	line-height: 24px;
+}
+
+.is-compact .pp-topbar > .pp-segmented.pp-home-density {
+	display: flex;
+	order: 9;
+	width: 100%;
+}
+
+.is-compact .pp-home-density button {
+	flex: 1;
+}
+
+.is-compact .pp-home {
+	--pp-map-date: 72px;
+}
+
+.is-compact .pp-map-day.is-now {
+	white-space: normal;
+}
+
+.is-compact .pp-home-title {
+	font-size: 20px;
+}

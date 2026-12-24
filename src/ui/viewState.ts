@@ -17,7 +17,13 @@ export interface ViewState {
 	sideWidth?: number;
 	/** Whether the activity list under the timeline is folded away. */
 	feedCollapsed?: boolean;
+	/** How much of each entry the project home page shows. */
+	mapDensity?: MapDensity;
 }
+
+/** Titles only, titles with the main points, or everything. */
+export const MAP_DENSITIES = ['titles', 'points', 'all'] as const;
+export type MapDensity = (typeof MAP_DENSITIES)[number];
 
 export const SIDE_MIN = 300;
 export const SIDE_MAX = 640;
@@ -43,5 +49,6 @@ export function parseViewState(raw: unknown): ViewState {
 	}
 	if (typeof r.sideWidth === 'number' && Number.isFinite(r.sideWidth)) state.sideWidth = clampSide(r.sideWidth);
 	if (typeof r.feedCollapsed === 'boolean') state.feedCollapsed = r.feedCollapsed;
+	if ((MAP_DENSITIES as readonly unknown[]).includes(r.mapDensity)) state.mapDensity = r.mapDensity as MapDensity;
 	return state;
 }
