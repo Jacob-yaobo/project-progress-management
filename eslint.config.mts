@@ -16,6 +16,7 @@ export default defineConfig(
 		'vitest.config.ts',
 		'scripts',
 		'test-vault',
+		'trial',
 	]),
 	{
 		languageOptions: {
