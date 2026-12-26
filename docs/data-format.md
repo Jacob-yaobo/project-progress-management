@@ -1,4 +1,4 @@
-# Project Progress 数据格式说明（v0.9）
+# Research Trail 数据格式说明（v0.9）
 
 插件的全部数据都是 vault 里的普通 Markdown 笔记。不开插件也能直接阅读和编辑；插件、手机端和 Claude 都按这份说明读写。
 

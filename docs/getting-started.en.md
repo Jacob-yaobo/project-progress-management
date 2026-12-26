@@ -1,8 +1,8 @@
-# Getting started with Project Progress
+# Getting started with Research Trail
 
 [中文](getting-started.md)
 
-Project Progress is an Obsidian plugin that tracks projects on a timeline. Every task is a Markdown note in your vault: dates and status are properties, and what you did goes in the note's progress log. You can read and edit these notes without the plugin.
+Research Trail is an Obsidian plugin that tracks projects on a timeline. Every task is a Markdown note in your vault: dates and status are properties, and what you did goes in the note's progress log. You can read and edit these notes without the plugin.
 
 ## 1. Install
 
@@ -11,15 +11,23 @@ The plugin is not in the community directory yet. For now you install it with BR
 1. In Obsidian, open **Settings → Community plugins** and turn off restricted mode.
 2. Choose **Browse**, search for **BRAT**, then install and enable it.
 3. Open **Settings → BRAT**, choose **Add beta plugin**, enter `Jacob-yaobo/project-progress-management` and pick the latest version.
-4. Back in **Settings → Community plugins**, check that **Project Progress** is enabled.
+4. Back in **Settings → Community plugins**, check that **Research Trail** is enabled.
 
 BRAT updates the plugin when there is a new version. The steps on a phone are the same.
 
+**Already using Project Progress?** The plugin is now called Research Trail, and Obsidian sees it as a new plugin. Switch in this order:
+
+1. Check for updates in BRAT, so that it installs Research Trail.
+2. Enable Research Trail in **Settings → Community plugins**. The first time it starts, it reads the settings of the old plugin.
+3. Then disable and delete Project Progress, and open the timeline tab again.
+
+Your task notes stay as they are. Hotkeys you set for the old plugin need to be set again.
+
 ## 2. Open it for the first time
 
-Click the timeline icon in the left ribbon, or run **Project Progress: Open project timeline** from the command palette (`Cmd/Ctrl + P`).
+Click the timeline icon in the left ribbon, or run **Research Trail: Open project timeline** from the command palette (`Cmd/Ctrl + P`).
 
-The plugin reads the notes in `Projects/tasks` and its subfolders. To use another folder, change **Tasks folder** in **Settings → Project Progress**.
+The plugin reads the notes in `Projects/tasks` and its subfolders. To use another folder, change **Tasks folder** in **Settings → Research Trail**.
 
 To see it with content first, open the [example vault](../example-vault-en) as a vault and install the plugin there.
 
