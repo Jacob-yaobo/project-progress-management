@@ -25,5 +25,5 @@ data.json
 .DS_Store
 
 # test vault: plugin build output and local UI state
-test-vault/.obsidian/plugins/project-progress/
+test-vault/.obsidian/plugins/research-trail/
 test-vault/.obsidian/workspace*.json

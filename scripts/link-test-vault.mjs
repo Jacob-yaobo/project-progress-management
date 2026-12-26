@@ -4,7 +4,7 @@ import { mkdirSync, symlinkSync, rmSync, existsSync, writeFileSync } from 'node:
 import { resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
-const dest = resolve(root, 'test-vault/.obsidian/plugins/project-progress');
+const dest = resolve(root, 'test-vault/.obsidian/plugins/research-trail');
 mkdirSync(dest, { recursive: true });
 
 for (const file of ['main.js', 'manifest.json', 'styles.css']) {
