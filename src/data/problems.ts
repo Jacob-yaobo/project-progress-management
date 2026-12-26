@@ -1,14 +1,15 @@
 /**
  * Problems and the ideas tried for them, kept inside ordinary progress
  * entries (docs/data-format.md, section 3): a problem is an entry whose note
- * starts with `问题：`, its ideas and its outcome are detail lines, and an
- * attempt is another entry with a `属于：` line that links to the idea.
+ * starts with `问题：` (or `Problem:`), its ideas and its outcome are detail lines, and an
+ * attempt is another entry with a `属于：` (`Attempt for:`) line that links to the idea.
  * Pure functions with no Obsidian dependency, so they can be unit tested.
  */
 import { isOpenTodo, type ProgressEntry } from './progressLog';
 import type { TaskRecord } from './types';
+import { readIdeaWord, writeIdeaWord, type NoteLang } from './words';
 
-/** Stored in Chinese, like the statuses. */
+/** Notes may hold these in English, like the statuses (see words.ts). */
 export const IDEA_STATES = ['在试', '采用', '关闭'] as const;
 export type IdeaState = (typeof IDEA_STATES)[number];
 export const OUTCOMES = ['解决', '换掉'] as const;
@@ -67,22 +68,22 @@ const PREFIX_RE = /^(?:问题|problem|question)\s*[：:]\s*/i;
 const BARE_RE = /^(?:问题|问题发现|发现问题|problem|question|issue)\s*[：:]?$/i;
 const D = '\\d{4}-\\d{2}-\\d{2}';
 const IDEA_RE = new RegExp(
-	`^[-*+]\\s+(?:idea|想法)\\s*[：:]\\s*(.+?)(?:\\s+·\\s+(在试|采用|关闭)(?:\\s+·\\s+(${D})(?:\\s*~\\s*(${D}))?)?(?:\\s+·\\s+(.+?))?)?(?:\\s+\\^([A-Za-z0-9-]+))?\\s*$`,
+	`^[-*+]\\s+(?:idea|想法)\\s*[：:]\\s*(.+?)(?:\\s+·\\s+(在试|采用|关闭|trying|adopted|closed)(?:\\s+·\\s+(${D})(?:\\s*~\\s*(${D}))?)?(?:\\s+·\\s+(.+?))?)?(?:\\s+\\^([A-Za-z0-9-]+))?\\s*$`,
 	'i',
 );
-const OUTCOME_RE = new RegExp(`^[-*+]\\s+结论\\s*[：:]\\s*(解决|换掉)(?:\\s+·\\s+(${D}))?(?:\\s+·\\s+(.+?))?\\s*$`);
-const REF_RE = /^[-*+]\s+属于\s*[：:].*#\^([A-Za-z0-9-]+)/;
+const OUTCOME_RE = new RegExp(`^[-*+]\\s+(?:结论|outcome)\\s*[：:]\\s*(解决|换掉|solved|replaced)(?:\\s+·\\s+(${D}))?(?:\\s+·\\s+(.+?))?\\s*$`, 'i');
+const REF_RE = /^[-*+]\s+(?:属于|attempt for)\s*[：:].*#\^([A-Za-z0-9-]+)/i;
 
 /** Whether an entry records a problem. An open to-do never does. */
 export const isProblem = (entry: ProgressEntry): boolean =>
 	!isOpenTodo(entry) && (PREFIX_RE.test(entry.note.trim()) || BARE_RE.test(entry.note.trim()));
 
 /** One line of text that cannot be mistaken for another field of the line. */
-const oneLine = (text: string) => text.replace(/\s+/g, ' ').replace(/ · /g, '，').replace(/\s\^(?=[A-Za-z0-9-]+$)/, ' ').trim();
+const oneLine = (text: string, lang: NoteLang) => text.replace(/\s+/g, ' ').replace(/ · /g, lang === 'en' ? ', ' : '，').replace(/\s\^(?=[A-Za-z0-9-]+$)/, ' ').trim();
 
-export const problemNote = (text: string): string => {
+export const problemNote = (text: string, lang: NoteLang = 'zh'): string => {
 	const clean = text.replace(/\s+/g, ' ').trim();
-	return PREFIX_RE.test(clean) || BARE_RE.test(clean) ? clean : `问题：${clean}`;
+	return PREFIX_RE.test(clean) || BARE_RE.test(clean) ? clean : `${lang === 'en' ? 'Problem: ' : '问题：'}${clean}`;
 };
 
 /** The note without the `问题：` in front, for the form. */
@@ -120,14 +121,17 @@ export function splitDetails(entry: ProgressEntry): DetailParts {
 	return { plain: text || undefined, kept, ideaId };
 }
 
+/** The line that ties an entry to its idea, as written in the note. */
+export const refLine = (entry: ProgressEntry): string | undefined => entry.details?.split('\n').find((l) => REF_RE.test(l));
+
 export function joinDetails(parts: { plain?: string; kept?: string[]; ref?: string }): string | undefined {
 	return [parts.ref, parts.plain, ...(parts.kept ?? [])].filter((l) => l?.trim()).join('\n') || undefined;
 }
 
 /** The detail line that ties an attempt to its idea: a link to the idea's line, which Obsidian can follow. */
-export function ideaRef(path: string, id: string, text: string): string {
+export function ideaRef(path: string, id: string, text: string, lang: NoteLang = 'zh'): string {
 	const note = (path.split('/').pop() ?? path).replace(/\.md$/, '');
-	return `- 属于：[[${note}#^${id}|${text.replace(/[[\]|]/g, ' ').replace(/\s+/g, ' ').trim()}]]`;
+	return `- ${lang === 'en' ? 'Attempt for: ' : '属于：'}[[${note}#^${id}|${text.replace(/[[\]|]/g, ' ').replace(/\s+/g, ' ').trim()}]]`;
 }
 
 function readIdeas(entry: ProgressEntry): Idea[] {
@@ -135,7 +139,7 @@ function readIdeas(entry: ProgressEntry): Idea[] {
 	(entry.details ?? '').split('\n').forEach((line, i) => {
 		const m = IDEA_RE.exec(line);
 		if (!m?.[1]) return;
-		const idea: Idea = { text: m[1], state: (m[2] as IdeaState | undefined) ?? '在试', date: m[3] ?? entry.date, line: i };
+		const idea: Idea = { text: m[1], state: (readIdeaWord(m[2]) as IdeaState | undefined) ?? '在试', date: m[3] ?? entry.date, line: i };
 		if (m[4] && m[4] >= idea.date) idea.end = m[4];
 		if (m[5]) idea.reason = m[5];
 		if (m[6]) idea.id = m[6];
@@ -148,15 +152,15 @@ function readOutcome(entry: ProgressEntry): Outcome | undefined {
 	const lines = (entry.details ?? '').split('\n');
 	for (const [line, text] of lines.entries()) {
 		const m = OUTCOME_RE.exec(text);
-		if (m) return { result: m[1] as OutcomeResult, date: m[2], text: m[3] ?? '', line };
+		if (m) return { result: readIdeaWord(m[1]) as OutcomeResult, date: m[2], text: m[3] ?? '', line };
 	}
 	return undefined;
 }
 
-function formatIdea(idea: Omit<Idea, 'line'>): string {
+function formatIdea(idea: Omit<Idea, 'line'>, lang: NoteLang): string {
 	const settled = idea.state !== '在试';
-	const fields = [`- idea：${oneLine(idea.text)}`, idea.state, settled && idea.end && idea.end > idea.date ? `${idea.date}~${idea.end}` : idea.date];
-	if (settled && idea.reason?.trim()) fields.push(oneLine(idea.reason));
+	const fields = [`- idea${lang === 'en' ? ': ' : '：'}${oneLine(idea.text, lang)}`, writeIdeaWord(idea.state, lang), settled && idea.end && idea.end > idea.date ? `${idea.date}~${idea.end}` : idea.date];
+	if (settled && idea.reason?.trim()) fields.push(oneLine(idea.reason, lang));
 	return fields.join(' · ') + (idea.id ? ` ^${idea.id}` : '');
 }
 
@@ -171,18 +175,18 @@ const withLines = (entry: ProgressEntry, lines: string[]): ProgressEntry => {
 	return next;
 };
 
-export function addIdea(entry: ProgressEntry, idea: Omit<Idea, 'line'>): ProgressEntry {
+export function addIdea(entry: ProgressEntry, idea: Omit<Idea, 'line'>, lang: NoteLang = 'zh'): ProgressEntry {
 	const lines = linesOf(entry);
 	const outcome = readOutcome(entry);
-	lines.splice(outcome ? outcome.line : lines.length, 0, formatIdea(idea));
+	lines.splice(outcome ? outcome.line : lines.length, 0, formatIdea(idea, lang));
 	return withLines(entry, lines);
 }
 
 /** Rewrites an idea's line, or removes it (with what is nested under it) when `idea` is null. */
-export function setIdea(entry: ProgressEntry, line: number, idea: Omit<Idea, 'line'> | null): ProgressEntry {
+export function setIdea(entry: ProgressEntry, line: number, idea: Omit<Idea, 'line'> | null, lang: NoteLang = 'zh'): ProgressEntry {
 	const lines = linesOf(entry);
 	if (!IDEA_RE.test(lines[line] ?? '')) throw new Error('Idea not found.');
-	if (idea) lines[line] = formatIdea(idea);
+	if (idea) lines[line] = formatIdea(idea, lang);
 	else {
 		let end = line + 1;
 		while (end < lines.length && /^\s/.test(lines[end] ?? '')) end++;
@@ -192,10 +196,10 @@ export function setIdea(entry: ProgressEntry, line: number, idea: Omit<Idea, 'li
 }
 
 /** Writes how the problem ended, or reopens it when `outcome` is null. */
-export function setOutcome(entry: ProgressEntry, outcome: Omit<Outcome, 'line'> | null): ProgressEntry {
+export function setOutcome(entry: ProgressEntry, outcome: Omit<Outcome, 'line'> | null, lang: NoteLang = 'zh'): ProgressEntry {
 	const old = readOutcome(entry);
 	const lines = linesOf(entry).filter((_, i) => i !== old?.line);
-	if (outcome) lines.push([`- 结论：${outcome.result}`, outcome.date, oneLine(outcome.text)].filter(Boolean).join(' · '));
+	if (outcome) lines.push([`- ${lang === 'en' ? 'Outcome: ' : '结论：'}${writeIdeaWord(outcome.result, lang)}`, outcome.date, oneLine(outcome.text, lang)].filter(Boolean).join(' · '));
 	return withLines(entry, lines);
 }
 

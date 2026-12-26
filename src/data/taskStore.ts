@@ -4,6 +4,7 @@ import {
 	extractDescription,
 	insertProgressEntry,
 	latestEntry,
+	logLang,
 	parseProgressLog,
 	removeProgressEntry,
 	replaceDescription,
@@ -12,7 +13,9 @@ import {
 	type ProgressEntry,
 	type ProgressLog,
 } from './progressLog';
-import { parseColor, parsePriority, TASK_STATUSES, type Priority, type Task, type TaskRecord, type TaskStatus } from './types';
+import { parseColor, parsePriority, type Priority, type Task, type TaskRecord, type TaskStatus } from './types';
+import { readStatus, statusLang, writePriority, writeStatus, type NoteLang } from './words';
+import { getLang } from '../i18n';
 
 export interface NewTask {
 	title: string;
@@ -98,7 +101,7 @@ export class TaskStore {
 			tasks.map(async (task) => {
 				const file = this.app.vault.getFileByPath(task.path);
 				const content = file ? await this.app.vault.cachedRead(file) : '';
-				return { task, description: extractDescription(content), log: parseProgressLog(content).entries };
+				return { task, description: extractDescription(content), log: parseProgressLog(content).entries, lang: logLang(content) ?? this.noteLang(task.path) };
 			}),
 		);
 	}
@@ -113,10 +116,8 @@ export class TaskStore {
 		const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
 		if (!fm || fm.type !== 'task') return null;
 
-		const rawStatus = String(fm.status ?? '');
-		const status: TaskStatus = (TASK_STATUSES as readonly string[]).includes(rawStatus)
-			? (rawStatus as TaskStatus)
-			: '未开始';
+		const known = readStatus(fm.status);
+		const status: TaskStatus = known ?? '未开始';
 
 		const order = Number(fm.order);
 		const done = fm.done ? String(fm.done) : undefined;
@@ -131,6 +132,7 @@ export class TaskStore {
 			parent,
 			parentLink: linkText,
 			status,
+			unknownStatus: !known && typeof fm.status === 'string' && fm.status.trim() ? fm.status.trim() : undefined,
 			start: String(fm.start ?? ''),
 			due: fm.due ? String(fm.due) : undefined,
 			priority: parsePriority(fm.priority),
@@ -140,13 +142,20 @@ export class TaskStore {
 		};
 	}
 
+	/** The language to write in: the note's own, else the interface's. */
+	private noteLang(path: string): NoteLang {
+		const file = this.app.vault.getFileByPath(path);
+		return statusLang(file && this.app.metadataCache.getFileCache(file)?.frontmatter?.status) ?? getLang();
+	}
+
 	// ----- writes -----
 
 	/**
 	 * Creates a task note (or a branch when `parent` is set) and returns it.
 	 * The title goes in the `title` property; the note is named after the
 	 * parent's title and its own (see `taskNoteName`), with a sequence number
-	 * when that name is taken.
+	 * when that name is taken. A branch is written in its parent's language, a
+	 * top-level task in the interface's.
 	 */
 	async createTask(input: NewTask): Promise<TFile> {
 		const title = parseTitle(input.title);
@@ -155,6 +164,7 @@ export class TaskStore {
 		await this.ensureFolder(this.folder);
 		const path = this.freePath(this.folder, taskNoteName(title, parentTitle));
 
+		const lang = input.parent ? this.noteLang(input.parent) : getLang();
 		const body = input.description?.trim() ? `${input.description.trim()}\n` : '';
 		const file = await this.app.vault.create(path, `---\ntype: task\n---\n${body}`);
 		await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
@@ -162,11 +172,10 @@ export class TaskStore {
 			fm.title = title;
 			fm.project = input.project;
 			if (input.parent) fm.parent = this.linkTo(input.parent, path);
-			fm.status = input.status ?? '未开始';
+			fm.status = writeStatus(input.done ? '已完成' : (input.status ?? '未开始'), lang);
 			fm.start = input.start ?? today();
 			if (input.due) fm.due = input.due;
-			if (input.priority) fm.priority = input.priority;
-			if (input.done) fm.status = '已完成';
+			if (input.priority) fm.priority = writePriority(input.priority, lang);
 			applyDone(fm, input.done);
 		});
 		return file;
@@ -176,8 +185,13 @@ export class TaskStore {
 	async updateTask(path: string, patch: TaskPatch): Promise<void> {
 		const file = this.requireFile(path);
 		await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+			const lang = statusLang(fm.status) ?? getLang();
+			const setStatus = (status: TaskStatus) => {
+				// The same status in other words (`doing`) stays as the user wrote it.
+				if (readStatus(fm.status) !== status) fm.status = writeStatus(status, lang);
+			};
 			if (patch.project !== undefined) fm.project = patch.project;
-			if (patch.status !== undefined) fm.status = patch.status;
+			if (patch.status !== undefined) setStatus(patch.status);
 			if (patch.start !== undefined) fm.start = patch.start;
 			if (patch.due !== undefined) {
 				if (patch.due) fm.due = patch.due;
@@ -188,8 +202,8 @@ export class TaskStore {
 				else delete fm.parent;
 			}
 			if (patch.priority !== undefined) {
-				if (patch.priority) fm.priority = patch.priority;
-				else delete fm.priority;
+				if (!patch.priority) delete fm.priority;
+				else if (parsePriority(fm.priority) !== patch.priority) fm.priority = writePriority(patch.priority, lang);
 			}
 			if (patch.order !== undefined) fm.order = patch.order;
 			if (patch.color !== undefined) {
@@ -197,7 +211,7 @@ export class TaskStore {
 				if (color) fm.color = color;
 				else delete fm.color;
 			}
-			if (patch.done) fm.status = '已完成';
+			if (patch.done) setStatus('已完成');
 			applyDone(fm, patch.done);
 		});
 	}
@@ -210,7 +224,7 @@ export class TaskStore {
 		const file = this.requireFile(path);
 		const full: ProgressEntry = { ...entry, date: entry.date ?? today() };
 		delete full.progress;
-		await this.app.vault.process(file, (content) => insertProgressEntry(content, full));
+		await this.app.vault.process(file, (content) => insertProgressEntry(content, full, this.noteLang(path)));
 		await this.syncFromLog(path);
 	}
 
@@ -391,7 +405,7 @@ export class TaskStore {
  * given one, the one it had, or today); any other status has none.
  */
 function applyDone(fm: Record<string, unknown>, done: string | undefined): void {
-	if (fm.status === '已完成') {
+	if (readStatus(fm.status) === '已完成') {
 		if (done) fm.done = done;
 		else if (!fm.done) fm.done = today();
 	} else {

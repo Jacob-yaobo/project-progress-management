@@ -3,6 +3,7 @@
 	import { isProblem, joinDetails, problemNote, problemText, splitDetails } from '../../data/problems';
 	import { detailsFromText, detailsToText, type ProgressEntry } from '../../data/progressLog';
 	import { TASK_STATUSES, type TaskStatus } from '../../data/types';
+	import type { NoteLang } from '../../data/words';
 	import { statusLabel, t } from '../../i18n';
 
 	interface Props {
@@ -20,11 +21,13 @@
 		/** Lets the entry be a problem, and start as one. */
 		allowProblem?: boolean;
 		problem?: boolean;
+		/** Language of the note it goes in. */
+		lang?: NoteLang;
 		/** Ideas the entry can be an attempt for, and the one it is for. */
 		ideas?: { key: string; label: string; group: string }[];
 		idea?: string;
 	}
-	let { initial, submitLabel, onSubmit, onCancel, resetAfterSubmit = false, autofocus = false, allowTodo = false, allowProblem = false, problem = false, ideas = [], idea = '' }: Props = $props();
+	let { initial, submitLabel, onSubmit, onCancel, resetAfterSubmit = false, autofocus = false, allowTodo = false, allowProblem = false, problem = false, lang = 'zh', ideas = [], idea = '' }: Props = $props();
 
 	// svelte-ignore state_referenced_locally
 	const was = { ...initial, status: initial.status } satisfies ProgressEntry;
@@ -74,7 +77,7 @@
 		}
 		busy = true;
 		try {
-			const entry: ProgressEntry = { date: values.date, status: values.status, note: kind === 'problem' ? problemNote(values.note) : values.note.trim() };
+			const entry: ProgressEntry = { date: values.date, status: values.status, note: kind === 'problem' ? problemNote(values.note, lang) : values.note.trim() };
 			if (values.end && values.end > values.date) entry.end = values.end;
 			const details = joinDetails({ plain: detailsFromText(detailsText), kept: parts.kept });
 			if (details) entry.details = details;

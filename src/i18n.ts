@@ -3,9 +3,9 @@
  * Obsidian's own language setting (Chinese for zh*, English for everything
  * else); the user can also pick a language in the settings or on the toolbar.
  *
- * Only what the user reads is translated. Values stored in notes (statuses,
- * priorities, the `## 进度记录` heading) stay as defined in docs/data-format.md,
- * so a vault works the same whatever language each person uses.
+ * New notes are written in the interface language, and existing ones stay in
+ * their own (data/words.ts). Both are read whatever the interface language is,
+ * so people with different languages can share a vault.
  */
 import type { Priority, TaskStatus } from './data/types';
 
@@ -129,6 +129,8 @@ const zh = {
 	expandAllTitle: '全部展开所有层级',
 	cmdCollapseAll: '全部折叠分支',
 	cmdExpandAll: '全部展开分支',
+	unknownStatus: '⚠ 状态认不出：{status}',
+	unknownStatusTitle: '笔记里写的 status 是“{status}”，插件不认识，暂按未开始显示。可以写：未开始、进行中、暂停中、受阻、已完成、已取消，或对应的英文。',
 	missingParent: '⚠ 父任务找不到：{name}',
 	missingParentTitle: 'parent: [[{name}]] 指向的笔记不存在或不是任务，暂按顶层任务显示',
 	missingParentDetail: '⚠ 父任务找不到：笔记里写的 parent 是 [[{name}]]，但没有这个任务笔记。可能被改名、删除或不在任务文件夹里。现在按顶层任务显示。',
@@ -457,6 +459,8 @@ const en: Record<Key, string> = {
 	expandAllTitle: 'Expand every level',
 	cmdCollapseAll: 'Collapse all branches',
 	cmdExpandAll: 'Expand all branches',
+	unknownStatus: '⚠ Unknown status: {status}',
+	unknownStatusTitle: 'The note says status is “{status}”, which the plugin does not know; shown as not started. Use not started, in progress, paused, blocked, done or cancelled.',
 	missingParent: '⚠ Parent not found: {name}',
 	missingParentTitle: 'parent: [[{name}]] points to a note that does not exist or is not a task; shown as a top-level task',
 	missingParentDetail: '⚠ Parent not found: the note says parent is [[{name}]], but there is no such task note. It may have been renamed, deleted or moved out of the tasks folder. Shown as a top-level task for now.',

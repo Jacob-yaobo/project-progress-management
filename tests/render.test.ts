@@ -166,6 +166,13 @@ describe('orphan branches and cancelled tasks', () => {
 		destroy();
 	});
 
+	it('says so on the timeline when a status is not known', () => {
+		const odd: TaskRecord = { ...orphan, task: { ...orphan.task, parentLink: undefined, unknownStatus: 'reviewing' } };
+		const { target, destroy } = grid([{ record: odd, depth: 0, childCount: 0 }]);
+		expect(target.querySelector('.pp-warning')?.textContent).toContain('reviewing');
+		destroy();
+	});
+
 	it('draws cancelled tasks differently from done ones and lists both in the legend', () => {
 		const done: TaskRecord = { ...cancelled, task: { ...cancelled.task, path: 'D.md', status: '已完成' } };
 		const { target, destroy } = grid([
