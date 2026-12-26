@@ -377,6 +377,11 @@
 							{#if row.childCount && collapsed.has(task.path) && row.branchCount}
 								<span class="pp-branch-count" title={t('hiddenBranches', { n: row.branchCount })}>({row.branchCount})</span>
 							{/if}
+							{#if task.unknownStatus}
+								<span class="pp-task-meta pp-warning" title={t('unknownStatusTitle', { status: task.unknownStatus })}>
+									{t('unknownStatus', { status: task.unknownStatus })}
+								</span>
+							{/if}
 							{#if row.missingParent}
 								<span class="pp-task-meta pp-warning" title={t('missingParentTitle', { name: row.missingParent })}>
 									{t('missingParent', { name: row.missingParent })}

@@ -9,6 +9,7 @@
 		newIdeaId,
 		problemKey,
 		problemNote,
+		refLine,
 		problemsOf,
 		setIdea,
 		setOutcome,
@@ -281,22 +282,24 @@
 		return id ? problems.flatMap((p) => p.ideas).find((i) => i.id === id)?.key : undefined;
 	};
 
+	/** The language a task's note is written in, for what the plugin adds to it. */
+	const langOf = (path: string) => byPath.get(path)?.lang ?? getLang();
+
 	/** Adds the link to the idea an entry is an attempt for; an idea written by hand gets its id first. */
-	async function withIdea(entry: ProgressEntry, key: string | undefined): Promise<ProgressEntry> {
+	async function withIdea(path: string, entry: ProgressEntry, key: string | undefined): Promise<ProgressEntry> {
 		const owner = key ? problems.find((p) => p.ideas.some((i) => i.key === key)) : undefined;
 		const idea = owner?.ideas.find((i) => i.key === key);
 		if (!owner || !idea) return entry;
 		const id = idea.id ?? newIdeaId();
-		if (!idea.id) await actions.editProgress(owner.record.task.path, owner.index, setIdea(owner.entry, idea.line, { ...idea, id }));
-		return { ...entry, details: joinDetails({ ref: ideaRef(owner.record.task.path, id, idea.text), plain: entry.details }) };
+		if (!idea.id) await actions.editProgress(owner.record.task.path, owner.index, setIdea(owner.entry, idea.line, { ...idea, id }, langOf(owner.record.task.path)));
+		return { ...entry, details: joinDetails({ ref: ideaRef(owner.record.task.path, id, idea.text, langOf(path)), plain: entry.details }) };
 	}
 
 	/** Saves an entry again after an edit in the form. A link to an idea that is gone stays as it was. */
 	async function saveEntry(path: string, index: number, old: ProgressEntry, entry: ProgressEntry, key: string | undefined) {
-		let next = await withIdea(entry, key);
+		let next = await withIdea(path, entry, key);
 		if (!key && splitDetails(old).ideaId && !ideaKeyOf(old) && !isProblem(entry)) {
-			const line = old.details?.split('\n').find((l) => /^[-*+]\s+属于/.test(l));
-			next = { ...entry, details: joinDetails({ ref: line, plain: entry.details }) };
+			next = { ...entry, details: joinDetails({ ref: refLine(old), plain: entry.details }) };
 		}
 		await actions.editProgress(path, index, next);
 		if (problemOpen === problemKey(path, old)) problemOpen = isProblem(next) ? problemKey(path, next) : undefined;
@@ -308,9 +311,9 @@
 	async function settleProblem(p: Problem, outcome: Omit<Outcome, 'line'>, next: string) {
 		await run(async () => {
 			const path = p.record.task.path;
-			await actions.editProgress(path, p.index, setOutcome(p.entry, outcome));
+			await actions.editProgress(path, p.index, setOutcome(p.entry, outcome, langOf(path)));
 			if (!next) return;
-			const entry: ProgressEntry = { date: outcome.date ?? todayDate, note: problemNote(next) };
+			const entry: ProgressEntry = { date: outcome.date ?? todayDate, note: problemNote(next, langOf(path)) };
 			await actions.recordProgress(path, entry);
 			problemOpen = problemKey(path, entry);
 		});
@@ -763,9 +766,10 @@
 						autofocus
 						allowTodo
 						allowProblem
+						lang={langOf(current.task.path)}
 						ideas={ideaChoices(current.task.path, dialog.idea)}
 						idea={dialog.idea}
-						onSubmit={(entry, idea) => run(async () => actions.recordProgress(current.task.path, await withIdea(entry, idea)))}
+						onSubmit={(entry, idea) => run(async () => actions.recordProgress(current.task.path, await withIdea(current.task.path, entry, idea)))}
 						onCancel={() => (dialog = undefined)}
 					/>
 				{/key}
@@ -821,6 +825,7 @@
 					autofocus
 					allowTodo
 					allowProblem
+					lang={langOf(path)}
 					ideas={ideaChoices(path, ideaKeyOf(entry))}
 					idea={ideaKeyOf(entry)}
 					onSubmit={(e, idea) => run(() => saveEntry(path, index, entry, e, idea))}
@@ -834,7 +839,7 @@
 				mode="new"
 				initial={newIdea()}
 				today={todayDate}
-				onSubmit={(idea) => saveProblem(problem, addIdea(problem.entry, idea))}
+				onSubmit={(idea) => saveProblem(problem, addIdea(problem.entry, idea, langOf(problem.record.task.path)))}
 				onCancel={() => (dialog = undefined)}
 			/>
 		</Modal>
@@ -847,7 +852,7 @@
 					mode={kind === 'editIdea' ? 'edit' : 'settle'}
 					initial={idea}
 					today={todayDate}
-					onSubmit={(next) => saveProblem(problem, setIdea(problem.entry, line, next))}
+					onSubmit={(next) => saveProblem(problem, setIdea(problem.entry, line, next, langOf(problem.record.task.path)))}
 					onCancel={() => (dialog = undefined)}
 					onDelete={kind === 'editIdea' ? () => (dialog = { kind: 'deleteIdea', line }) : undefined}
 				/>
