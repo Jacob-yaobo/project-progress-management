@@ -1,0 +1,62 @@
+name: 发内测版 (beta)
+
+# Publishes main as a GitHub pre-release for testers who use BRAT. The beta
+# version is only written into the release files: manifest.json on main keeps
+# the latest stable version, which is what Obsidian offers to everyone else.
+on:
+    workflow_dispatch:
+        inputs:
+            bump:
+                description: 'auto：接着当前内测编号；没有内测版时按新功能升中版本号。只修 bug 选 patch。'
+                type: choice
+                options: [auto, patch, minor, major]
+                default: auto
+
+concurrency: release
+
+jobs:
+    beta:
+        if: github.ref == 'refs/heads/main'
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+        steps:
+            - uses: actions/checkout@v6
+              with:
+                  fetch-depth: 0
+
+            - name: Use Node.js
+              uses: actions/setup-node@v6
+              with:
+                  node-version: 24
+                  cache: 'npm'
+
+            - run: npm ci
+
+            - name: Work out the version
+              id: version
+              env:
+                  BUMP: ${{ inputs.bump }}
+              run: |
+                  version="$(git tag | node scripts/release-version.mjs beta "$BUMP")"
+                  echo "version=$version" >> "$GITHUB_OUTPUT"
+
+            - name: Check and build
+              run: |
+                  npm run lint
+                  npm test
+                  npm run build
+
+            - name: Create pre-release
+              env:
+                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  VERSION: ${{ steps.version.outputs.version }}
+              run: |
+                  node -e "
+                    const fs = require('fs');
+                    const m = JSON.parse(fs.readFileSync('manifest.json', 'utf8'));
+                    m.version = process.env.VERSION;
+                    fs.writeFileSync('manifest.json', JSON.stringify(m, null, '\t'));
+                  "
+                  gh release create "$VERSION" --title="$VERSION" --target="$GITHUB_SHA" \
+                    --prerelease --generate-notes main.js manifest.json styles.css
