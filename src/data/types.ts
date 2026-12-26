@@ -1,8 +1,11 @@
-/** Task status values, as defined in docs/data-format.md. */
+/**
+ * Task status values, as defined in docs/data-format.md. The code always uses
+ * these; notes may hold them in English (see words.ts).
+ */
 export const TASK_STATUSES = ['未开始', '进行中', '暂停中', '受阻', '已完成', '已取消'] as const;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 
-/** Priority values, highest first. Stored in Chinese like the statuses. */
+/** Priority values, highest first. Notes may hold them in English, like the statuses. */
 export const PRIORITIES = ['高', '中', '低'] as const;
 export type Priority = (typeof PRIORITIES)[number];
 
@@ -24,6 +27,8 @@ export interface Task {
 	/** The `parent` link text as written, even when it points to no note. */
 	parentLink?: string;
 	status: TaskStatus;
+	/** The `status` property as written, when it is no status the plugin knows. Shown as not started. */
+	unknownStatus?: string;
 	start: string;
 	due?: string;
 	priority?: Priority;
@@ -50,6 +55,8 @@ export interface TaskRecord {
 	description: string;
 	/** Newest first. */
 	log: import('./progressLog').ProgressEntry[];
+	/** Language its log is written in, Chinese when left out. */
+	lang?: import('./words').NoteLang;
 }
 
 /** Statuses that count as finished: hidden by "hide completed". */

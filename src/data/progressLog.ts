@@ -3,9 +3,10 @@
  * Pure functions with no Obsidian dependency, so they can be unit tested.
  * The format is specified in docs/data-format.md, section 3.
  */
-import { TASK_STATUSES, type TaskStatus } from './types';
+import type { TaskStatus } from './types';
+import { readLogStatus, writeStatus, type NoteLang } from './words';
 
-export const PROGRESS_HEADING = '## 进度记录';
+export const PROGRESS_HEADINGS: Record<NoteLang, string> = { zh: '## 进度记录', en: '## Progress log' };
 const CANONICAL_SEPARATOR = ' · ';
 
 export interface ProgressEntry {
@@ -51,13 +52,9 @@ const RANGE_RE = /^(\d{4}-\d{2}-\d{2})\s*(?:~|→|–|至)\s*(\d{4}-\d{2}-\d{2})
 const PERCENT_RE = /^(\d{1,3})\s*%$/;
 /** A line indented under an entry belongs to that entry's details. */
 const INDENTED_RE = /^[ \t]+\S/;
-const HEADING_RE = /^##\s+进度记录\s*$/;
+const HEADING_RE = /^##\s+(?:进度记录|(progress log))\s*$/i;
 /** A heading of level 1 or 2 ends the progress section. */
 const SECTION_END_RE = /^#{1,2}\s/;
-
-function isStatus(value: string): value is TaskStatus {
-	return (TASK_STATUSES as readonly string[]).includes(value);
-}
 
 /** Parses one list line such as `- 2026-12-08 · 进行中 · 62% · 说明`. Returns null if it is not an entry. */
 export function parseEntryLine(line: string): ProgressEntry | null {
@@ -77,8 +74,10 @@ export function parseEntryLine(line: string): ProgressEntry | null {
 	if (item[1] !== undefined) entry.checked = item[1] !== ' ';
 	if (range?.[2] && range[2] > date) entry.end = range[2];
 	// Status and percentage are optional and come before the note, in that order.
-	if (fields[0] !== undefined && isStatus(fields[0])) {
-		entry.status = fields.shift() as TaskStatus;
+	const status = fields[0] !== undefined ? readLogStatus(fields[0]) : undefined;
+	if (status) {
+		entry.status = status;
+		fields.shift();
 	}
 	const percent = fields[0] !== undefined ? PERCENT_RE.exec(fields[0]) : null;
 	if (percent?.[1] !== undefined) {
@@ -99,6 +98,12 @@ function findSection(lines: string[]): { heading: number; end: number } | null {
 	let end = heading + 1;
 	while (end < lines.length && !SECTION_END_RE.test(lines[end] ?? '')) end++;
 	return { heading, end };
+}
+
+/** The language the progress section is written in, going by its heading; undefined when there is none. */
+export function logLang(note: string): NoteLang | undefined {
+	const heading = splitFrontmatter(note)[1].split(/\r?\n/).map((l) => HEADING_RE.exec(l)).find(Boolean);
+	return heading ? (heading[1] ? 'en' : 'zh') : undefined;
 }
 
 /** Splits off YAML frontmatter so it is never touched. */
@@ -165,9 +170,9 @@ export function parseProgressLog(note: string): ProgressLog {
 	return log;
 }
 
-export function formatEntry(entry: ProgressEntry): string {
+export function formatEntry(entry: ProgressEntry, lang: NoteLang = 'zh'): string {
 	const fields = [entry.end && entry.end > entry.date ? `${entry.date}~${entry.end}` : entry.date];
-	if (entry.status) fields.push(entry.status);
+	if (entry.status) fields.push(writeStatus(entry.status, lang));
 	if (entry.progress !== undefined) fields.push(`${Math.round(entry.progress)}%`);
 	if (entry.note.trim()) fields.push(entry.note.trim().replace(/\r?\n/g, ' '));
 	const box = entry.checked === undefined ? '' : entry.checked ? '[x] ' : '[ ] ';
@@ -175,12 +180,12 @@ export function formatEntry(entry: ProgressEntry): string {
 }
 
 /** The entry line followed by its details, each indented one level with a tab. Blank detail lines are dropped. */
-export function formatEntryLines(entry: ProgressEntry): string[] {
+export function formatEntryLines(entry: ProgressEntry, lang: NoteLang = 'zh'): string[] {
 	const details = (entry.details ?? '')
 		.split(/\r?\n/)
 		.filter((l) => l.trim() !== '')
 		.map((l) => `\t${l.replace(/\s+$/, '')}`);
-	return [formatEntry(entry), ...details];
+	return [formatEntry(entry, lang), ...details];
 }
 
 const LIST_ITEM_RE = /^(?:[-*+]|\d+[.)])\s/;
@@ -210,19 +215,20 @@ export function detailsToText(details: string | undefined): string {
 
 /**
  * Returns the note with a new entry at the top of the progress section.
- * Creates the section at the end of the note if it does not exist.
+ * Creates the section at the end of the note if it does not exist, in `lang`;
+ * an existing section keeps its own language.
  */
-export function insertProgressEntry(note: string, entry: ProgressEntry): string {
+export function insertProgressEntry(note: string, entry: ProgressEntry, lang: NoteLang = 'zh'): string {
 	const [frontmatter, body] = splitFrontmatter(note);
 	const eol = body.includes('\r\n') ? '\r\n' : '\n';
 	const lines = body.split(/\r?\n/);
-	const entryLines = formatEntryLines(entry);
+	const entryLines = formatEntryLines(entry, logLang(note) ?? lang);
 	const section = findSection(lines);
 
 	if (!section) {
 		const trimmed = body.replace(/\s+$/, '');
 		const prefix = trimmed ? `${trimmed}${eol}${eol}` : '';
-		return `${frontmatter}${prefix}${PROGRESS_HEADING}${eol}${eol}${entryLines.join(eol)}${eol}`;
+		return `${frontmatter}${prefix}${PROGRESS_HEADINGS[lang]}${eol}${eol}${entryLines.join(eol)}${eol}`;
 	}
 
 	// Insert after the heading and any blank lines that follow it.
@@ -263,7 +269,7 @@ function editEntryLines(note: string, index: number, replacement: string[] | nul
  * details included. Other lines, including unparsed ones, are kept.
  */
 export function replaceProgressEntry(note: string, index: number, entry: ProgressEntry): string {
-	return editEntryLines(note, index, formatEntryLines(entry), true);
+	return editEntryLines(note, index, formatEntryLines(entry, logLang(note)), true);
 }
 
 /**
@@ -279,7 +285,7 @@ export function setEntryChecked(note: string, index: number, checked: boolean, d
 		next.date = date;
 		if (next.end && next.end <= date) delete next.end;
 	}
-	return editEntryLines(note, index, [formatEntry(next)], false);
+	return editEntryLines(note, index, [formatEntry(next, logLang(note))], false);
 }
 
 /** Removes the entry at `index` (0 = newest, as returned by parseProgressLog) and its details. */

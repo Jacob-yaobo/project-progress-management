@@ -2146,7 +2146,13 @@
 }
 
 .pp-grid.is-compact .pp-task-title {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
 	font-size: var(--font-ui-small);
+	line-height: 1.25;
+	white-space: normal;
+	overflow-wrap: anywhere;
 }
 
 .is-compact .pp-recent {
@@ -4029,4 +4035,17 @@
 
 .is-compact .pp-topbar > .pp-home-back {
 	order: -9;
+}
+
+/* Hidden row buttons would leave no room for the name on a phone. The home page also opens from the panel. */
+.pp-view .pp-grid.is-compact button.pp-row-home,
+.pp-view .pp-grid.is-compact .pp-row:not(.is-selected) button.pp-row-add {
+	display: none;
+}
+
+/* On a phone only the sign fits beside the name; the panel says the rest. */
+.pp-view .pp-grid.is-compact .pp-title-line > .pp-warning {
+	flex: none;
+	width: 1.2em;
+	text-overflow: clip;
 }

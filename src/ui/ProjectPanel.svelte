@@ -295,6 +295,9 @@
 			{:else if task.project && task.project !== task.title}
 				<p class="pp-crumbs">{t('project')} · {task.project}</p>
 			{/if}
+			{#each overview.rows.filter((r) => r.record.task.unknownStatus) as { record: r } (r.task.path)}
+				<p class="pp-sub pp-warning">{r.task.title}{t('colon')}{t('unknownStatusTitle', { status: r.task.unknownStatus ?? '' })}</p>
+			{/each}
 			<h2 class="pp-detail-title">
 				<button class="pp-ov-title" class:is-selected={selectedPath === task.path} onclick={() => onSelect(task.path)}
 					><span class="pp-color-mark is-root" aria-hidden="true"></span>{task.title}</button
