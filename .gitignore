@@ -27,3 +27,8 @@ data.json
 # test vault: plugin build output and local UI state
 test-vault/.obsidian/plugins/research-trail/
 test-vault/.obsidian/workspace*.json
+
+# example vaults: what Obsidian writes when they are opened locally. The whole
+# folder is zipped into the release.
+example-vault/.obsidian/
+example-vault-en/.obsidian/

@@ -1,11 +1,11 @@
 /*
  * Research Trail styles.
  * Surfaces, text and borders come from Obsidian's theme variables, so the
- * view follows the user's theme and dark mode. MedUni Wien colours are used
- * only as accents (--pp-primary, --pp-highlight), with a dark-mode variant.
+ * view follows the user's theme and dark mode. A navy palette is used
+ * only for accents (--pp-primary, --pp-highlight), with a dark-mode variant.
  */
 .pp-view {
-	/* MedUni Wien navy: the one accent (primary buttons, selection, today). */
+	/* Navy: the one accent (primary buttons, selection, today). */
 	--pp-primary: #111d4e;
 	--pp-accent-line: #2f4da3;
 	--pp-accent-soft: rgba(17, 29, 78, 0.06);
@@ -427,19 +427,6 @@
 .pp-view button.pp-icon-btn:hover {
 	background: var(--background-modifier-hover);
 	color: var(--text-normal);
-}
-
-.pp-view button.pp-btn-inverse {
-	align-self: flex-start;
-	min-height: 40px;
-	padding: 0 18px;
-	border: 0;
-	border-radius: var(--pp-radius-m);
-	background: var(--pp-on-primary);
-	box-shadow: none;
-	color: var(--pp-primary);
-	font-weight: 600;
-	cursor: pointer;
 }
 
 /* Obsidian styles every button with a background and shadow; button.pp-link
@@ -1237,8 +1224,7 @@
 }
 
 .pp-recent ul,
-.pp-log,
-.pp-branches {
+.pp-log {
 	list-style: none;
 	margin: 0;
 	padding: 0;
@@ -1476,51 +1462,6 @@
 
 .pp-todo-check {
 	align-self: flex-start;
-}
-
-.pp-view button.pp-branch-card {
-	display: flex;
-	flex-direction: column;
-	align-items: stretch;
-	gap: 6px;
-	width: 100%;
-	height: auto;
-	padding: 10px 12px;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: var(--pp-radius-m);
-	background: var(--background-primary);
-	box-shadow: none;
-	text-align: left;
-	white-space: normal;
-}
-
-.pp-branch-top {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-}
-
-.pp-branch-name {
-	flex: 1;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	font-weight: 600;
-}
-
-.pp-branch-track {
-	display: block;
-	height: 4px;
-	overflow: hidden;
-	border-radius: 999px;
-	background: color-mix(in srgb, var(--pp-c, var(--pp-primary)) 22%, transparent);
-}
-
-.pp-branch-note {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
 }
 
 .pp-recent .pp-color-mark {
@@ -1800,41 +1741,9 @@
 	gap: 20px;
 }
 
-.pp-progress-num {
-	font-weight: 600;
-	letter-spacing: -0.02em;
-	font-size: 40px;
-	line-height: 1;
-	color: var(--pp-heading);
-}
-
-.pp-progress-track {
-	flex: 1;
-	height: 8px;
-	margin-bottom: 10px;
-	overflow: hidden;
-	border-radius: 99px;
-	background: var(--background-modifier-hover);
-}
-
-.pp-progress-fill {
-	height: 100%;
-	border-radius: 99px;
-	background: var(--pp-c, var(--pp-primary));
-}
-
 .pp-detail .pp-progress {
 	align-items: center;
 	gap: 12px;
-}
-
-.pp-detail .pp-progress-track {
-	margin-bottom: 0;
-	background: color-mix(in srgb, var(--pp-c, var(--pp-primary)) 22%, transparent);
-}
-
-.pp-detail .pp-progress-num {
-	font-size: 22px;
 }
 
 .pp-description {
@@ -1844,12 +1753,6 @@
 	background: var(--background-secondary);
 	line-height: 1.6;
 	white-space: pre-wrap;
-}
-
-.pp-actions {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 10px;
 }
 
 .pp-view button.pp-copy-md {
@@ -1871,12 +1774,6 @@
 
 .pp-detail-md pre {
 	max-height: 320px;
-}
-
-.pp-branches {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
 }
 
 .pp-view button.pp-btn-primary {
@@ -2024,21 +1921,6 @@
 	resize: vertical;
 	min-height: 60px;
 	font-family: inherit;
-}
-
-.pp-range {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-}
-
-.pp-range input[type='range'] {
-	flex: 1;
-	accent-color: var(--pp-primary);
-}
-
-.pp-range input[type='number'] {
-	width: 72px;
 }
 
 .pp-form-error {
@@ -2196,7 +2078,6 @@
 /* Touch screens: larger targets, and 16px inputs so iOS does not zoom in. */
 @media (pointer: coarse) {
 	.pp-view .pp-btn,
-	.pp-view .pp-btn-inverse,
 	.pp-segmented button {
 		min-height: 44px;
 	}
@@ -2344,10 +2225,6 @@
 	flex: 0 0 auto;
 	width: 14px;
 	color: var(--pp-c, var(--text-muted));
-}
-
-.pp-log .has-details .pp-entry-meta {
-	padding-left: 17px;
 }
 
 .pp-entry-details {
