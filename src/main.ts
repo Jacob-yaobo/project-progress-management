@@ -2,6 +2,7 @@ import * as obsidian from 'obsidian';
 import { Plugin } from 'obsidian';
 import { langFromCode, resolveLanguage, setLanguage, t, type LanguagePref } from './i18n';
 import { DEFAULT_SETTINGS, ProjectProgressSettingTab, type ProjectProgressSettings } from './settings';
+import { readOldSettings } from './data/oldPlugin';
 import { TaskStore } from './data/taskStore';
 import { TimelineView, VIEW_TYPE_TIMELINE } from './views/TimelineView';
 import { clampSide, type DisplayPrefs } from './ui/viewState';
@@ -76,7 +77,7 @@ export default class ProjectProgressPlugin extends Plugin {
 			this.settings.titlesBackfilled = true;
 			await this.saveData(this.settings);
 		} catch (error) {
-			console.error('Project Progress: could not fill in task titles', error);
+			console.error('Research Trail: could not fill in task titles', error);
 		}
 	}
 
@@ -115,7 +116,10 @@ export default class ProjectProgressPlugin extends Plugin {
 	}
 
 	async loadSettings() {
-		this.settings = Object.assign({}, DEFAULT_SETTINGS, (await this.loadData()) as Partial<ProjectProgressSettings>);
+		const saved = (await this.loadData()) as Partial<ProjectProgressSettings> | null;
+		const old = saved ? null : await readOldSettings(this.app);
+		this.settings = Object.assign({}, DEFAULT_SETTINGS, saved ?? old);
+		if (old) await this.saveData(this.settings);
 	}
 
 	/** The parts of the settings that change how the timeline looks. */

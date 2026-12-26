@@ -1,12 +1,13 @@
 import { Component, debounce, ItemView, MarkdownRenderer, Notice, TFile, type WorkspaceLeaf } from 'obsidian';
 import { mount, unmount } from 'svelte';
 import App from '../ui/App.svelte';
+import { readStored } from '../data/oldPlugin';
 import { today, type TaskStore } from '../data/taskStore';
 import type { TaskActions, TaskFormValues } from '../ui/actions';
 import { t, type Key } from '../i18n';
 import { DEFAULT_DISPLAY, parseViewState, type DisplayPrefs, type ViewState } from '../ui/viewState';
 
-export const VIEW_TYPE_TIMELINE = 'project-progress-timeline';
+export const VIEW_TYPE_TIMELINE = 'research-trail-timeline';
 
 /** Obsidian view that hosts the Svelte app. */
 export class TimelineView extends ItemView {
@@ -92,12 +93,12 @@ export class TimelineView extends ItemView {
 
 	/** Collapsed branches are remembered per vault on this device. */
 	private get collapsedKey(): string {
-		return `project-progress:${this.app.vault.getName()}:collapsed`;
+		return `research-trail:${this.app.vault.getName()}:collapsed`;
 	}
 
 	private loadCollapsed(): string[] {
 		try {
-			const value: unknown = JSON.parse(window.localStorage.getItem(this.collapsedKey) ?? '[]');
+			const value: unknown = JSON.parse(readStored(this.collapsedKey) ?? '[]');
 			return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
 		} catch {
 			return [];
@@ -110,12 +111,12 @@ export class TimelineView extends ItemView {
 
 	/** Filters, panel width and the activity drawer, remembered per vault on this device. */
 	private get viewKey(): string {
-		return `project-progress:${this.app.vault.getName()}:view`;
+		return `research-trail:${this.app.vault.getName()}:view`;
 	}
 
 	private loadViewState(): ViewState {
 		try {
-			return parseViewState(JSON.parse(window.localStorage.getItem(this.viewKey) ?? 'null'));
+			return parseViewState(JSON.parse(readStored(this.viewKey) ?? 'null'));
 		} catch {
 			return parseViewState(null);
 		}
