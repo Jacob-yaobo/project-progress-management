@@ -16,7 +16,7 @@
 
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
-	import { finishPlan, joinPlan, PLAN_STATUSES, planStatus, splitPlan, type PlanStatus } from '../../data/plans';
+	import { finishPlan, joinPlan, loggedLine, PLAN_STATUSES, planStatus, splitPlan, type PlanStatus } from '../../data/plans';
 	import { isProblem, joinDetails, problemNote, problemText, refLine, splitDetails } from '../../data/problems';
 	import { detailsFromText, detailsToText, isOpenTodo } from '../../data/progressLog';
 	import { TASK_STATUSES, type TaskStatus } from '../../data/types';
@@ -129,7 +129,10 @@
 		}
 		if (kind === 'plan') {
 			const reason = itemStatus === '受阻' ? why : undefined;
-			return set({ date: due, status: itemStatus, note, checked: false }, joinPlan({ reason, rest: joinDetails({ ref, plain }) }, lang));
+			// An older line keeps the day it was logged for until it gets a planned date.
+			const logged = was === 'plan' && !due ? old?.logged : undefined;
+			const rest = [old && !logged ? loggedLine(old, lang) : undefined, joinDetails({ ref, plain })].filter(Boolean).join('\n');
+			return set({ date: due, status: itemStatus, note, checked: false, ...(logged && { logged }) }, joinPlan({ reason, rest }, lang));
 		}
 		if (was === 'plan') return finishPlan(set({ ...old!, note, details: undefined }, joinPlan({ reason: plan.reason, rest: plain }, lang)), date, lang);
 		const entry: ProgressEntry = { date, note };

@@ -1,11 +1,10 @@
 <script lang="ts">
 	import Icon from './Icon.svelte';
 	import type { TaskRecord } from '../data/types';
-	import { t } from '../i18n';
+	import { statusLabel, t } from '../i18n';
 	import {
 		allItems,
 		byBranch,
-		changeLabel,
 		groupLine,
 		numericDate,
 		periodLabel,
@@ -21,6 +20,7 @@
 
 	interface Props {
 		records: TaskRecord[];
+		today: string;
 		/** Recent list, or one day or week; chosen here, kept by the app for the timeline band. */
 		mode: PeriodMode;
 		/** Steps back from the current day or week: 0 = now, -1 = the one before. */
@@ -37,10 +37,10 @@
 		collapsed?: boolean;
 		onCollapse?: () => void;
 	}
-	let { records, mode, offset, period, onMode, onOffset, parentTitle, onOpen, colors = new Map<string, string>(), collapsed = false, onCollapse }: Props = $props();
+	let { records, today, mode, offset, period, onMode, onOffset, parentTitle, onOpen, colors = new Map<string, string>(), collapsed = false, onCollapse }: Props = $props();
 
-	const recent = $derived(summarizeItems(records, allItems(records).slice(0, 6)));
-	const summary = $derived(period ? summarize(records, period) : undefined);
+	const recent = $derived(summarizeItems(records, allItems(records, today).slice(0, 6)));
+	const summary = $derived(period ? summarize(records, period, today) : undefined);
 	const isWeek = $derived(mode === 'week');
 
 	/** Markdown shown after copying; cleared when the period changes. */
@@ -88,12 +88,12 @@
 					<div class="pp-period-branch" style:--pp-c={colors.get(branch.record.task.path)}>
 						<button class="pp-link pp-period-name" title={branch.name || g.root.task.title} onclick={() => onOpen(branch.record.task.path)}>{branch.name || t('planWhole')}</button>
 						<ul class="pp-period-list">
-							{#each branch.items as { entry, change }, i (i)}
-								{@const chip = changeLabel(change)}
+							{#each branch.items as { entry, finishes }, i (i)}
 								<li>
 									{#if showDate}<span class="pp-muted pp-period-date">{numericDate(entry.date)} <span class="pp-period-wd">{weekdayOf(entry.date)}</span></span>{/if}
 									<span class="pp-period-text">{entry.note}</span>
-									{#if chip}<span class="pp-change is-{change.kind}">{chip}</span>{/if}
+									{#if finishes}<span class="pp-change is-finish">{t('changeDone')}</span>{/if}
+									<span class="pp-change is-done">{statusLabel('已完成')}</span>
 								</li>
 							{/each}
 						</ul>

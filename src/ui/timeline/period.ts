@@ -1,11 +1,12 @@
 /**
  * "What happened this day / this week": progress entries grouped by
- * top-level task, for the recent-updates panel. Pure functions, so they can
- * be unit tested. Plan items are not progress and are left out.
+ * top-level task, for the recent-updates panel. Only what is done: plan items
+ * and problems are left out. Pure functions, so they can be unit tested.
  */
+import { isProblem } from '../../data/problems';
 import { isOpenTodo, type ProgressEntry } from '../../data/progressLog';
 import type { TaskRecord } from '../../data/types';
-import { statusLabel, t, weekdayName } from '../../i18n';
+import { t, weekdayName } from '../../i18n';
 import { addDays, fromDay, shortDate, toDay, weekday } from './dates';
 import { compareTasks } from './tree';
 
@@ -33,17 +34,11 @@ export function periodOf(mode: PeriodMode, offset: number, today: string, weekSt
 	return { start: fromDay(first), end: fromDay(first + 6) };
 }
 
-/** What one entry changed, compared with the entry before it in the same note. */
-export type Change =
-	| { kind: 'done' }
-	| { kind: 'blocked' }
-	| { kind: 'paused' }
-	| { kind: 'none' };
-
 export interface PeriodItem {
 	record: TaskRecord;
 	entry: ProgressEntry;
-	change: Change;
+	/** It is the one that finished its task. */
+	finishes: boolean;
 }
 
 export interface PeriodGroup {
@@ -54,10 +49,6 @@ export interface PeriodGroup {
 	tasks: number;
 	/** Tasks marked done. */
 	done: number;
-	/** Entries that marked a task blocked. */
-	blocked: number;
-	/** Entries that paused a task. */
-	paused: number;
 }
 
 export interface PeriodSummary {
@@ -65,13 +56,6 @@ export interface PeriodSummary {
 	groups: PeriodGroup[];
 	tasks: number;
 	done: number;
-}
-
-function changeOf(entry: ProgressEntry, previous: ProgressEntry | undefined): Change {
-	if (entry.status === '已完成' && previous?.status !== '已完成') return { kind: 'done' };
-	if (entry.status === '受阻') return { kind: 'blocked' };
-	if (entry.status === '暂停中' && previous?.status !== '暂停中') return { kind: 'paused' };
-	return { kind: 'none' };
 }
 
 /** The top-level task above `record` (itself if it has no parent); stops on loops and missing parents. */
@@ -87,19 +71,24 @@ export function rootOf(record: TaskRecord, byPath: ReadonlyMap<string, TaskRecor
 	return cur;
 }
 
-/** Every entry that is not a plan item, newest first, with what it changed. */
-export function allItems(records: TaskRecord[]): PeriodItem[] {
+/** Whether an entry is something that was done by `today`. */
+export const isAchieved = (entry: ProgressEntry, today: string): boolean =>
+	!isOpenTodo(entry) && !isProblem(entry) && entry.status !== '已取消' && (!!entry.checked || entry.date <= today);
+
+/** Every entry that is done, newest first. */
+export function allItems(records: TaskRecord[], today: string): PeriodItem[] {
 	const items: PeriodItem[] = [];
 	for (const record of records) {
-		// The log is newest first; compare each entry with the next older one.
-		const log = record.log.filter((e) => !isOpenTodo(e)).sort((a, b) => b.date.localeCompare(a.date));
-		const own = log.map((entry, i): PeriodItem => ({ record, entry, change: changeOf(entry, log[i + 1]) }));
-		// A task marked done without an entry that says so: its finish date does.
+		const own = record.log
+			.filter((e) => isAchieved(e, today))
+			.sort((a, b) => b.date.localeCompare(a.date))
+			.map((entry): PeriodItem => ({ record, entry, finishes: false }));
+		// The entry of its finish date finished the task; without one, the newest that says so.
 		const { status, done } = record.task;
-		if (status === '已完成' && done && !log.some((e) => e.status === '已完成')) {
-			const last = own.find((it) => it.entry.date === done && it.change.kind === 'none');
-			if (last) last.change = { kind: 'done' };
-			else own.push({ record, entry: { date: done, note: t('markedDone') }, change: { kind: 'done' } });
+		if (status === '已完成') {
+			const last = own.find((it) => (it.entry.end ?? it.entry.date) === done) ?? own.find((it) => it.entry.status === '已完成');
+			if (last) last.finishes = true;
+			else if (done) own.push({ record, entry: { date: done, note: t('markedDone') }, finishes: true });
 		}
 		items.push(...own);
 	}
@@ -107,8 +96,8 @@ export function allItems(records: TaskRecord[]): PeriodItem[] {
 }
 
 /** Entries dated inside `period`, grouped by top-level task, busiest group first. */
-export function summarize(records: TaskRecord[], period: Period): PeriodSummary {
-	return summarizeItems(records, allItems(records).filter((it) => it.entry.date >= period.start && it.entry.date <= period.end));
+export function summarize(records: TaskRecord[], period: Period, today: string): PeriodSummary {
+	return summarizeItems(records, allItems(records, today).filter((it) => it.entry.date >= period.start && it.entry.date <= period.end));
 }
 
 /** The same for a list of entries, newest first, e.g. the latest few. */
@@ -119,16 +108,14 @@ export function summarizeItems(records: TaskRecord[], inside: PeriodItem[]): Per
 		const root = rootOf(item.record, byPath);
 		let g = groups.get(root.task.path);
 		if (!g) {
-			g = { root, items: [], tasks: 0, done: 0, blocked: 0, paused: 0 };
+			g = { root, items: [], tasks: 0, done: 0 };
 			groups.set(root.task.path, g);
 		}
 		g.items.push(item);
 	}
 	for (const g of groups.values()) {
 		g.tasks = new Set(g.items.map((it) => it.record.task.path)).size;
-		g.done = g.items.filter((it) => it.change.kind === 'done').length;
-		g.blocked = g.items.filter((it) => it.change.kind === 'blocked').length;
-		g.paused = g.items.filter((it) => it.change.kind === 'paused').length;
+		g.done = g.items.filter((it) => it.finishes).length;
 	}
 	// Map keeps first-seen order (newest entry first), so ties stay in that order.
 	const list = [...groups.values()].sort((a, b) => b.items.length - a.items.length);
@@ -136,7 +123,7 @@ export function summarizeItems(records: TaskRecord[], inside: PeriodItem[]): Per
 		entries: inside.length,
 		groups: list,
 		tasks: new Set(inside.map((it) => it.record.task.path)).size,
-		done: inside.filter((it) => it.change.kind === 'done').length,
+		done: inside.filter((it) => it.finishes).length,
 	};
 }
 
@@ -169,26 +156,10 @@ export function periodLabel(period: Period): string {
 	return `${shortDate(period.start)} – ${shortDate(period.end)}`;
 }
 
-/** The chip beside an entry: `✓ 完成`, `受阻` or `暂停中`; none for a plain log entry. */
-export function changeLabel(change: Change): string {
-	switch (change.kind) {
-		case 'done':
-			return t('changeDone');
-		case 'blocked':
-			return statusLabel('受阻');
-		case 'paused':
-			return statusLabel('暂停中');
-		default:
-			return '';
-	}
-}
-
-/** `3 条记录 · 2 个任务有进展 · 完成 1 个 · 1 个受阻` */
+/** `3 条记录 · 2 个任务有进展 · 完成 1 个` */
 export function groupLine(g: PeriodGroup): string {
 	const parts = [t('groupSummary', { entries: g.items.length, tasks: g.tasks })];
 	if (g.done) parts.push(t('groupDone', { n: g.done }));
-	if (g.blocked) parts.push(t('groupBlocked', { n: g.blocked }));
-	if (g.paused) parts.push(t('groupPaused', { n: g.paused }));
 	return parts.join(' · ');
 }
 
@@ -215,13 +186,12 @@ export function periodMarkdown(
 	const lines = [`## ${title}`, '', summaryLine(summary)];
 	for (const g of summary.groups) {
 		lines.push('', `### ${g.root.task.title}`);
-		for (const { record, entry, change } of g.items) {
+		for (const { record, entry, finishes } of g.items) {
 			const when = oneDay ? '' : `${numericDate(entry.date)} ${weekdayOf(entry.date)} `;
 			const parent = parentTitle(record);
 			const name = `${parent ? `${parent} / ` : ''}${record.task.title}`;
 			const note = entry.note ? `${t('colon')}${entry.note}` : '';
-			const chip = changeLabel(change);
-			lines.push(`- ${when}${name}${note}${chip ? t('mdChange', { c: chip }) : ''}`);
+			lines.push(`- ${when}${name}${note}${finishes ? t('mdChange', { c: t('changeDone') }) : ''}`);
 		}
 	}
 	return lines.join('\n') + '\n';

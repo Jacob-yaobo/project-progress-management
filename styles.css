@@ -997,19 +997,6 @@
 	pointer-events: auto;
 }
 
-/* The day a task got blocked or done. */
-.pp-dot.is-blocked {
-	background: var(--pp-red);
-}
-
-.pp-dot.is-paused {
-	background: var(--text-muted);
-}
-
-.pp-dot.is-done {
-	background: var(--color-green, #2f855a);
-}
-
 /* A plan item (`- [ ]`): not something that happened yet. */
 .pp-dot.is-todo {
 	background: var(--background-primary);
@@ -1182,18 +1169,6 @@
 	box-sizing: border-box;
 	border-radius: 50%;
 	background: var(--pp-primary);
-}
-
-.pp-legend-dot.is-blocked {
-	background: var(--pp-red);
-}
-
-.pp-legend-dot.is-paused {
-	background: var(--text-muted);
-}
-
-.pp-legend-dot.is-done {
-	background: var(--color-green, #2f855a);
 }
 
 .pp-legend-dot.is-todo {
@@ -1683,17 +1658,14 @@
 }
 
 .pp-change.is-done {
-	color: var(--pp-check);
+	background: color-mix(in srgb, var(--color-green, #2f855a) 14%, transparent);
+	color: var(--color-green, #2f855a);
 }
 
-.pp-change.is-blocked {
-	background: rgba(233, 49, 71, 0.14);
-	color: var(--text-error);
-}
-
-.pp-change.is-paused {
-	background: var(--background-modifier-hover);
-	color: var(--text-muted);
+/* The entry that finished its branch says so next to that. */
+.pp-change.is-finish {
+	background: none;
+	color: var(--color-green, #2f855a);
 }
 
 /* The picked day or week, across every row of the timeline. */
@@ -2608,18 +2580,6 @@
 	background: var(--pp-c, var(--pp-primary));
 }
 
-.pp-mark.is-blocked {
-	background: var(--pp-red);
-}
-
-.pp-mark.is-paused {
-	background: var(--text-muted);
-}
-
-.pp-mark.is-done {
-	background: var(--color-green, #2f855a);
-}
-
 .pp-mark.is-todo {
 	background: transparent;
 	border: 1.5px dashed var(--pp-c, var(--pp-primary));
@@ -2787,16 +2747,6 @@
 	border-radius: 6px;
 	font-size: 11px;
 	line-height: 1.6;
-}
-
-.pp-ov-chip-s.is-blocked {
-	background: color-mix(in srgb, var(--pp-red) 14%, transparent);
-	color: var(--pp-red);
-}
-
-.pp-ov-chip-s.is-paused {
-	background: var(--background-modifier-hover);
-	color: var(--text-muted);
 }
 
 .pp-ov-chip-s.is-done {
@@ -2976,11 +2926,6 @@
 .pp-map-lines circle.is-done {
 	fill: var(--color-green, #2f855a);
 	stroke: var(--color-green, #2f855a);
-}
-
-.pp-map-lines circle.is-blocked {
-	fill: var(--pp-red);
-	stroke: var(--pp-red);
 }
 
 .pp-map-day {
@@ -3191,10 +3136,6 @@
 
 .pp-leaf.is-done {
 	box-shadow: inset 0 0 0 1.5px var(--color-green, #2f855a);
-}
-
-.pp-leaf.is-blocked {
-	box-shadow: inset 0 0 0 1.5px var(--pp-red);
 }
 
 .pp-map.is-titles .pp-map-day {

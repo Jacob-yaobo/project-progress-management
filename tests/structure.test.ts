@@ -75,16 +75,14 @@ describe('a task beside its branches', () => {
 describe('entries', () => {
 	it('tells what each entry is', () => {
 		expect(entryKind({ date: '2026-12-01', note: '', checked: false })).toBe('todo');
-		expect(entryKind({ date: '2026-12-01', note: '', status: '受阻' })).toBe('blocked');
-		expect(entryKind({ date: '2026-12-01', note: '', status: '暂停中' })).toBe('paused');
-		expect(entryKind({ date: '2026-12-01', note: '', status: '已完成', checked: true })).toBe('done');
-		expect(entryKind({ date: '2026-12-01', note: '', status: '进行中' })).toBe('log');
+		expect(entryKind({ date: '2026-12-01', note: '', status: '已完成', checked: true })).toBe('log');
+		expect(entryKind({ date: '2026-12-01', note: '' })).toBe('log');
 	});
 
 	it('finds the first and last logged day, open to-dos left out', () => {
 		const r = rec('A', { status: '受阻' }, [
 			{ date: '2026-12-30', note: 'plan', checked: false },
-			{ date: '2026-12-15', note: 'wait', status: '受阻' },
+			{ date: '', note: 'wait', status: '受阻', checked: false, logged: { date: '2026-12-15' } },
 			{ date: '2026-12-05', end: '2026-12-09', note: 'work' },
 			{ date: '2026-12-03', note: 'old wait', status: '受阻' },
 		]);

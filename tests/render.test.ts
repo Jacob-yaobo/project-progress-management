@@ -57,6 +57,7 @@ describe('lists with duplicate progress entries', () => {
 	it('SelectedPanel shows every recent update', () => {
 		const { target, destroy } = render(SelectedPanel, {
 			records: [record],
+			today: '2026-12-12',
 			mode: 'recent' as const,
 			offset: 0,
 			period: undefined,
@@ -72,6 +73,7 @@ describe('lists with duplicate progress entries', () => {
 	it('SelectedPanel groups a week by project and keeps duplicates', () => {
 		const { target, destroy } = render(SelectedPanel, {
 			records: [record],
+			today: '2026-12-12',
 			mode: 'week' as const,
 			offset: 0,
 			period: { start: '2026-12-07', end: '2026-12-13' },

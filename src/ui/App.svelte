@@ -910,6 +910,7 @@
 
 		<SelectedPanel
 			{records}
+			today={todayDate}
 			mode={periodMode}
 			offset={periodOffset}
 			{period}

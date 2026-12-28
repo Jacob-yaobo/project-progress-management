@@ -29,6 +29,12 @@ export interface ProgressEntry {
 	 */
 	checked?: boolean;
 	/**
+	 * Set on a plan item read from a line without a box, as unfinished work
+	 * was logged before 0.23.0: the day (or days) it was logged for, which is
+	 * no planned date. It is written back as that same line.
+	 */
+	logged?: { date: string; end?: string };
+	/**
 	 * Lines indented under the entry, with one level of indentation removed,
 	 * joined with \n. Markdown, usually a list. Only the entry line counts for
 	 * status, progress and the timeline.
@@ -179,11 +185,12 @@ export function parseProgressLog(note: string): ProgressLog {
 
 export function formatEntry(entry: ProgressEntry, lang: NoteLang = 'zh'): string {
 	const fields: string[] = [];
-	if (entry.date) fields.push(entry.end && entry.end > entry.date ? `${entry.date}~${entry.end}` : entry.date);
+	const { date, end } = entry.logged ?? entry;
+	if (date) fields.push(end && end > date ? `${date}~${end}` : date);
 	if (entry.status) fields.push(writeStatus(entry.status, lang));
 	if (entry.progress !== undefined) fields.push(`${Math.round(entry.progress)}%`);
 	if (entry.note.trim()) fields.push(entry.note.trim().replace(/\r?\n/g, ' '));
-	const box = entry.checked === undefined ? '' : entry.checked ? '[x] ' : '[ ] ';
+	const box = entry.checked === undefined || entry.logged ? '' : entry.checked ? '[x] ' : '[ ] ';
 	return `- ${box}${fields.join(CANONICAL_SEPARATOR)}`;
 }
 

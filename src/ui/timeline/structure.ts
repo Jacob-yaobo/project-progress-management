@@ -51,16 +51,13 @@ export function branchCounts(records: TaskRecord[]): Map<string, BranchCount> {
 	return out;
 }
 
-/** What a log entry is, for its marker: an open to-do, the day a task got blocked, paused or done, or a plain log entry. */
-export type EntryKind = 'todo' | 'blocked' | 'paused' | 'done' | 'log';
+/** What a log entry is, for its marker: a plan item or progress. All progress looks the same. */
+export type EntryKind = 'todo' | 'log';
 
-export function entryKind(entry: ProgressEntry): EntryKind {
-	if (isOpenTodo(entry)) return 'todo';
-	if (entry.status === '受阻') return 'blocked';
-	if (entry.status === '暂停中') return 'paused';
-	if (entry.status === '已完成') return 'done';
-	return 'log';
-}
+export const entryKind = (entry: ProgressEntry): EntryKind => (isOpenTodo(entry) ? 'todo' : 'log');
+
+/** Whether something was logged at the time: progress, or unfinished work written before 0.23.0. */
+const wasLogged = (entry: ProgressEntry): boolean => !isOpenTodo(entry) || !!entry.logged;
 
 /**
  * A task with branches and no log of its own (open to-dos aside) only groups
@@ -68,17 +65,17 @@ export function entryKind(entry: ProgressEntry): EntryKind {
  * its branches. The same goes for one without a start date.
  */
 export const isGroupOnly = (record: TaskRecord, count: BranchCount | undefined) =>
-	!!count && (!isDate(record.task.start) || !record.log.some((e) => !isOpenTodo(e)));
+	!!count && (!isDate(record.task.start) || !record.log.some(wasLogged));
 
 /** Everything below is done but the task itself is still open: worth asking whether it is done too. */
 export const readyToFinish = (status: TaskStatus, count: BranchCount | undefined) =>
 	!!count && count.total > 0 && count.done === count.total && status !== '已完成' && status !== '已取消';
 
 /** Last day an entry covers. */
-const lastDay = (e: ProgressEntry) => (e.end && e.end > e.date ? e.end : e.date);
+const lastDay = (e: { date: string; end?: string }) => (e.end && e.end > e.date ? e.end : e.date);
 
 export interface Activity {
-	/** Day of the first entry that is not an open to-do. */
+	/** Day of the first entry that is not an open to-do. Work logged before 0.23.0 counts, finished or not. */
 	first?: string;
 	/** Last day covered by an entry that is not an open to-do. */
 	last?: string;
@@ -91,12 +88,13 @@ export interface Activity {
 export function activityOf(record: TaskRecord): Activity {
 	const out: Activity = {};
 	for (const e of record.log) {
-		if (isOpenTodo(e) || !isDate(e.date)) continue;
-		if (!out.first || e.date < out.first) out.first = e.date;
-		const l = lastDay(e);
+		const { date, end } = e.logged ?? e;
+		if (!wasLogged(e) || !isDate(date)) continue;
+		if (!out.first || date < out.first) out.first = date;
+		const l = lastDay({ date, end });
 		if (isDate(l) && (!out.last || l > out.last)) out.last = l;
-		if (record.task.status === '受阻' && e.status === '受阻' && (!out.blockedSince || e.date > out.blockedSince)) out.blockedSince = e.date;
-		if (record.task.status === '暂停中' && e.status === '暂停中' && (!out.pausedSince || e.date > out.pausedSince)) out.pausedSince = e.date;
+		if (record.task.status === '受阻' && e.status === '受阻' && (!out.blockedSince || date > out.blockedSince)) out.blockedSince = date;
+		if (record.task.status === '暂停中' && e.status === '暂停中' && (!out.pausedSince || date > out.pausedSince)) out.pausedSince = date;
 	}
 	return out;
 }
