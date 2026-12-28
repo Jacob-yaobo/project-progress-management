@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { ProgressEntry } from '../src/data/progressLog';
 import type { Task, TaskRecord } from '../src/data/types';
 import { setLanguage } from '../src/i18n';
-import { allItems, changeLabel, periodLabel, periodMarkdown, periodOf, summarize, summaryLine } from '../src/ui/timeline/period';
+import { allItems, byBranch, changeLabel, periodLabel, periodMarkdown, periodOf, summarize, summaryLine } from '../src/ui/timeline/period';
 
 afterEach(() => setLanguage('zh'));
 
@@ -107,5 +107,22 @@ describe('labels and Markdown', () => {
 		expect(periodMarkdown(s, period, true, parentTitle)).toContain('- B: 返修已提交 (✓ Done)');
 		expect(changeLabel({ kind: 'blocked' })).toBe('Blocked');
 		expect(changeLabel({ kind: 'paused' })).toBe('Paused');
+	});
+});
+
+describe('first day of the week and branches (0.23.0)', () => {
+	it('starts a week on the chosen day', () => {
+		// 2026-12-10 is a Thursday.
+		expect(periodOf('week', 0, '2026-12-10', 6)).toEqual({ start: '2026-12-06', end: '2026-12-12' });
+		expect(periodOf('week', 0, '2026-12-10', 4)).toEqual({ start: '2026-12-04', end: '2026-12-10' });
+		expect(periodOf('week', -1, '2026-12-10', 3)).toEqual({ start: '2026-12-03', end: '2026-12-09' });
+	});
+
+	it('lists a project first, then its branches, and counts a task marked done without an entry', () => {
+		const make = (path: string, log: ProgressEntry[], extra = {}): TaskRecord => ({ task: { path, title: path, project: '', status: '进行中', start: '2026-12-01', ...extra }, description: '', log });
+		const all = [make('B', [{ date: '2026-12-10', note: 'b' }], { parent: 'A', status: '已完成', done: '2026-12-10' }), make('A', [{ date: '2026-12-08', note: 'a' }])];
+		const [group] = summarize(all, { start: '2026-12-07', end: '2026-12-13' }).groups;
+		expect(byBranch(all, group!).map((b) => [b.name, b.items.map((i) => i.entry.note)])).toEqual([['', ['a']], ['B', ['b']]]);
+		expect(group!.done).toBe(1);
 	});
 });

@@ -1,20 +1,21 @@
 <script lang="ts">
-	import { entryKind } from './timeline/structure';
 	import Icon from './Icon.svelte';
 	import type { TaskRecord } from '../data/types';
 	import { t } from '../i18n';
 	import {
 		allItems,
+		byBranch,
 		changeLabel,
 		groupLine,
 		numericDate,
 		periodLabel,
 		periodMarkdown,
 		summarize,
+		summarizeItems,
 		summaryLine,
 		weekdayOf,
 		type Period,
-		type PeriodItem,
+		type PeriodGroup,
 		type PeriodMode,
 	} from './timeline/period';
 
@@ -38,7 +39,7 @@
 	}
 	let { records, mode, offset, period, onMode, onOffset, parentTitle, onOpen, colors = new Map<string, string>(), collapsed = false, onCollapse }: Props = $props();
 
-	const recent = $derived(allItems(records).slice(0, 6));
+	const recent = $derived(summarizeItems(records, allItems(records).slice(0, 6)));
 	const summary = $derived(period ? summarize(records, period) : undefined);
 	const isWeek = $derived(mode === 'week');
 
@@ -74,28 +75,33 @@
 	];
 </script>
 
-{#snippet item({ record, entry, change }: PeriodItem, showDate: boolean)}
-	{@const parent = parentTitle(record)}
-	{@const chip = changeLabel(change)}
-	<li style:--pp-c={colors.get(record.task.path)} class:no-date={!showDate}>
-		{#if showDate}
-			<span class="pp-muted pp-period-date">{numericDate(entry.date)} <span class="pp-period-wd">{weekdayOf(entry.date)}</span></span>
-		{/if}
-		<span class="pp-period-text">
-			<span class="pp-mark is-{entryKind(entry)}" aria-hidden="true"></span>
-			{#if parent}<span class="pp-muted">{parent} / </span>{/if}
-			<span
-				class="pp-link"
-				role="button"
-				tabindex="0"
-				onclick={() => onOpen(record.task.path)}
-				onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onOpen(record.task.path))}>{record.task.title}</span
-			>{entry.note ? `${t('colon')}${entry.note}` : ''}
-		</span>
-		{#if chip}
-			<span class="pp-change is-{change.kind}">{chip}</span>
-		{/if}
-	</li>
+{#snippet groups(list: PeriodGroup[], showDate: boolean)}
+	<div class="pp-period-groups">
+		{#each list as g (g.root.task.path)}
+			<div class="pp-period-group" style:--pp-c={colors.get(g.root.task.path)}>
+				<div class="pp-period-group-head">
+					<span class="pp-color-mark is-root" aria-hidden="true"></span>
+					<button class="pp-link pp-period-root" onclick={() => onOpen(g.root.task.path)}>{g.root.task.title}</button>
+					<span class="pp-muted">{groupLine(g)}</span>
+				</div>
+				{#each byBranch(records, g) as branch (branch.record.task.path)}
+					<div class="pp-period-branch" style:--pp-c={colors.get(branch.record.task.path)}>
+						<button class="pp-link pp-period-name" title={branch.name || g.root.task.title} onclick={() => onOpen(branch.record.task.path)}>{branch.name || t('planWhole')}</button>
+						<ul class="pp-period-list">
+							{#each branch.items as { entry, change }, i (i)}
+								{@const chip = changeLabel(change)}
+								<li>
+									{#if showDate}<span class="pp-muted pp-period-date">{numericDate(entry.date)} <span class="pp-period-wd">{weekdayOf(entry.date)}</span></span>{/if}
+									<span class="pp-period-text">{entry.note}</span>
+									{#if chip}<span class="pp-change is-{change.kind}">{chip}</span>{/if}
+								</li>
+							{/each}
+						</ul>
+					</div>
+				{/each}
+			</div>
+		{/each}
+	</div>
 {/snippet}
 
 <div class="pp-panels">
@@ -143,14 +149,10 @@
 		{#if collapsed}
 			<!-- folded: header only -->
 		{:else if !period}
-			{#if recent.length === 0}
+			{#if recent.entries === 0}
 				<p class="pp-muted">{t('noEntries')}</p>
 			{:else}
-				<ul class="pp-period-list">
-					{#each recent as it, i (i)}
-						{@render item(it, true)}
-					{/each}
-				</ul>
+				{@render groups(recent.groups, true)}
 			{/if}
 		{:else if summary}
 			{#if summary.entries === 0}
@@ -173,21 +175,7 @@
 						<pre>{copiedText}</pre>
 					</div>
 				{/if}
-				<div class="pp-period-groups">
-					{#each summary.groups as g (g.root.task.path)}
-						<div class="pp-period-group" style:--pp-c={colors.get(g.root.task.path)}>
-							<div class="pp-period-group-head">
-								<button class="pp-link pp-period-root" onclick={() => onOpen(g.root.task.path)}>{g.root.task.title}</button>
-								<span class="pp-muted">{groupLine(g)}</span>
-							</div>
-							<ul class="pp-period-list">
-								{#each g.items as it, i (i)}
-									{@render item(it, isWeek)}
-								{/each}
-							</ul>
-						</div>
-					{/each}
-				</div>
+				{@render groups(summary.groups, isWeek)}
 			{/if}
 		{/if}
 	</section>

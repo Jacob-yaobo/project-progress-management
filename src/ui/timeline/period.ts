@@ -1,13 +1,13 @@
 /**
  * "What happened this day / this week": progress entries grouped by
  * top-level task, for the recent-updates panel. Pure functions, so they can
- * be unit tested. Weeks start on Monday. Open to-dos are not progress and
- * are left out.
+ * be unit tested. Plan items are not progress and are left out.
  */
 import { isOpenTodo, type ProgressEntry } from '../../data/progressLog';
 import type { TaskRecord } from '../../data/types';
 import { statusLabel, t, weekdayName } from '../../i18n';
 import { addDays, fromDay, shortDate, toDay, weekday } from './dates';
+import { compareTasks } from './tree';
 
 export type PeriodMode = 'recent' | 'day' | 'week';
 
@@ -20,16 +20,17 @@ export interface Period {
 
 /**
  * The day or week `offset` steps from the one holding `today`
- * (-1 = the day or week before). Undefined for the recent list.
+ * (-1 = the day or week before). Undefined for the recent list. Weeks start
+ * on `weekStart`, 0 = Monday … 6 = Sunday.
  */
-export function periodOf(mode: PeriodMode, offset: number, today: string): Period | undefined {
+export function periodOf(mode: PeriodMode, offset: number, today: string, weekStart = 0): Period | undefined {
 	if (mode === 'recent' || !today) return undefined;
 	if (mode === 'day') {
 		const day = addDays(today, offset);
 		return { start: day, end: day };
 	}
-	const monday = toDay(today) - weekday(toDay(today)) + offset * 7;
-	return { start: fromDay(monday), end: fromDay(monday + 6) };
+	const first = toDay(today) - ((weekday(toDay(today)) - weekStart + 7) % 7) + offset * 7;
+	return { start: fromDay(first), end: fromDay(first + 6) };
 }
 
 /** What one entry changed, compared with the entry before it in the same note. */
@@ -51,7 +52,7 @@ export interface PeriodGroup {
 	items: PeriodItem[];
 	/** Tasks with at least one entry in the period. */
 	tasks: number;
-	/** Entries that marked a task done. */
+	/** Tasks marked done. */
 	done: number;
 	/** Entries that marked a task blocked. */
 	blocked: number;
@@ -86,21 +87,33 @@ export function rootOf(record: TaskRecord, byPath: ReadonlyMap<string, TaskRecor
 	return cur;
 }
 
-/** Every entry that is not an open to-do, newest first, with what it changed. */
+/** Every entry that is not a plan item, newest first, with what it changed. */
 export function allItems(records: TaskRecord[]): PeriodItem[] {
 	const items: PeriodItem[] = [];
 	for (const record of records) {
 		// The log is newest first; compare each entry with the next older one.
 		const log = record.log.filter((e) => !isOpenTodo(e)).sort((a, b) => b.date.localeCompare(a.date));
-		log.forEach((entry, i) => items.push({ record, entry, change: changeOf(entry, log[i + 1]) }));
+		const own = log.map((entry, i): PeriodItem => ({ record, entry, change: changeOf(entry, log[i + 1]) }));
+		// A task marked done without an entry that says so: its finish date does.
+		const { status, done } = record.task;
+		if (status === '已完成' && done && !log.some((e) => e.status === '已完成')) {
+			const last = own.find((it) => it.entry.date === done && it.change.kind === 'none');
+			if (last) last.change = { kind: 'done' };
+			else own.push({ record, entry: { date: done, note: t('markedDone') }, change: { kind: 'done' } });
+		}
+		items.push(...own);
 	}
 	return items.sort((a, b) => b.entry.date.localeCompare(a.entry.date));
 }
 
 /** Entries dated inside `period`, grouped by top-level task, busiest group first. */
 export function summarize(records: TaskRecord[], period: Period): PeriodSummary {
+	return summarizeItems(records, allItems(records).filter((it) => it.entry.date >= period.start && it.entry.date <= period.end));
+}
+
+/** The same for a list of entries, newest first, e.g. the latest few. */
+export function summarizeItems(records: TaskRecord[], inside: PeriodItem[]): PeriodSummary {
 	const byPath = new Map(records.map((r) => [r.task.path, r]));
-	const inside = allItems(records).filter((it) => it.entry.date >= period.start && it.entry.date <= period.end);
 	const groups = new Map<string, PeriodGroup>();
 	for (const item of inside) {
 		const root = rootOf(item.record, byPath);
@@ -125,6 +138,19 @@ export function summarize(records: TaskRecord[], period: Period): PeriodSummary 
 		tasks: new Set(inside.map((it) => it.record.task.path)).size,
 		done: inside.filter((it) => it.change.kind === 'done').length,
 	};
+}
+
+/** A project's entries by task: the project's own first, then its branches in timeline order. */
+export function byBranch(records: TaskRecord[], group: PeriodGroup): { record: TaskRecord; name: string; items: PeriodItem[] }[] {
+	const out: { record: TaskRecord; name: string; items: PeriodItem[] }[] = [];
+	const visit = (record: TaskRecord, name: string, seen: ReadonlySet<string>) => {
+		const items = group.items.filter((it) => it.record.task.path === record.task.path);
+		if (items.length) out.push({ record, name, items });
+		const kids = records.filter((r) => r.task.parent === record.task.path && !seen.has(r.task.path)).sort(compareTasks);
+		for (const kid of kids) visit(kid, name ? `${name} / ${kid.task.title}` : kid.task.title, new Set([...seen, kid.task.path]));
+	};
+	visit(group.root, '', new Set([group.root.task.path]));
+	return out;
 }
 
 /** `12/10`: month and day as numbers. */

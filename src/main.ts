@@ -124,7 +124,7 @@ export default class ProjectProgressPlugin extends Plugin {
 
 	/** The parts of the settings that change how the timeline looks. */
 	display(): DisplayPrefs {
-		return { showPriority: this.settings.showPriority, sideWidth: clampSide(this.settings.sideWidth) };
+		return { showPriority: this.settings.showPriority, sideWidth: clampSide(this.settings.sideWidth), weekStart: this.settings.weekStart };
 	}
 
 	/** Saves a display setting and shows it in open timelines right away. */

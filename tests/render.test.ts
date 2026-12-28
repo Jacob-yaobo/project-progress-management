@@ -6,7 +6,7 @@ import SelectedPanel from '../src/ui/SelectedPanel.svelte';
 import ProjectPanel from '../src/ui/ProjectPanel.svelte';
 import { projectOverview } from '../src/ui/timeline/overview';
 import TimelineGrid from '../src/ui/TimelineGrid.svelte';
-import ProgressForm from '../src/ui/forms/ProgressForm.svelte';
+import EntryForm from '../src/ui/forms/EntryForm.svelte';
 import App from '../src/ui/App.svelte';
 import { setLanguage } from '../src/i18n';
 import { taskSpans } from '../src/ui/timeline/scale';
@@ -29,7 +29,10 @@ const detailCallbacks = {
 	onAddBranch: () => {},
 	onDelete: () => {},
 	onEditEntry: () => {},
-	onDeleteEntry: () => {},
+	onFinish: () => {},
+	onTaskDone: () => {},
+	onPlan: () => {},
+	today: '2026-12-12',
 };
 const overviewOf = (records: TaskRecord[], path: string) => projectOverview(records, path, '2026-12-12')!;
 
@@ -47,7 +50,7 @@ describe('lists with duplicate progress entries', () => {
 			overview: overviewOf([record], record.task.path),
 			...detailCallbacks,
 		});
-		expect(target.querySelectorAll('.pp-ov-log li, .pp-ov-todos li')).toHaveLength(4);
+		expect(target.querySelectorAll('.pp-ov-log li')).toHaveLength(4);
 		destroy();
 	});
 
@@ -295,10 +298,12 @@ describe('details under a progress entry (0.12.0)', () => {
 describe('details field in the progress form (0.12.0)', () => {
 	it('fills in existing details and saves the edited text as sub-items', async () => {
 		const saved: unknown[] = [];
-		const { target, destroy } = render(ProgressForm, {
-			initial: { date: '2026-12-15', status: '进行中' as const, note: '完成数据清洗', details: '- 剔除了 12 例\n\t- 原因' },
-			submitLabel: '保存',
-			onSubmit: (entry: unknown) => {
+		const { target, destroy } = render(EntryForm, {
+			path: 'A.md',
+			today: '2026-12-20',
+			entry: { date: '2026-12-15', status: '进行中' as const, note: '完成数据清洗', details: '- 剔除了 12 例\n\t- 原因' },
+			onCancel: () => {},
+			onSubmit: ({ entry }: { entry: unknown }) => {
 				saved.push(entry);
 				return Promise.resolve();
 			},
@@ -325,14 +330,14 @@ describe('a task that has work of its own and branches', () => {
 		log: [],
 	});
 
-	async function app(records: TaskRecord[]) {
+	async function app(records: TaskRecord[], actions: object = {}) {
 		setLanguage('zh');
 		const view = render(App, {
 			load: () => Promise.resolve(records),
 			subscribe: () => () => {},
 			openNote: () => {},
 			today: () => '2026-12-12',
-			actions: {} as never,
+			actions: actions as never,
 		});
 		await new Promise((resolve) => setTimeout(resolve, 0));
 		flushSync();
@@ -360,15 +365,16 @@ describe('a task that has work of its own and branches', () => {
 		destroy();
 	});
 
-	it('offers to finish it once its branches are done, through the log form', async () => {
-		const { target, destroy } = await app([own, kid('O.md', '已完成')]);
+	it('offers to finish it once its branches are done', async () => {
+		const set: unknown[] = [];
+		const { target, destroy } = await app([own, kid('O.md', '已完成')], { setStatus: (...args: unknown[]) => (set.push(args), Promise.resolve()) });
 		expect(target.querySelector('[data-row="O.md"] .pp-ready')?.textContent).toBe('可标完成');
 		expect(target.querySelector('[data-row="O.md"] .pp-status')?.classList.contains('is-active')).toBe(true);
 		target.querySelector<HTMLElement>('[data-row="O.md"] .pp-label')!.click();
 		flushSync();
 		target.querySelector<HTMLButtonElement>('.pp-ov-finish')!.click();
-		flushSync();
-		expect(target.querySelector<HTMLSelectElement>('.pp-progress-form select')?.value).toBe('已完成');
+		await new Promise((resolve) => setTimeout(resolve));
+		expect(set).toEqual([['O.md', '已完成', '2026-12-12']]);
 		destroy();
 	});
 });
@@ -425,6 +431,9 @@ describe('project home', () => {
 		flushSync();
 		expect(target.querySelector('.pp-home')).toBeNull();
 		expect(target.querySelector('.pp-ov')).not.toBeNull();
+		// A branch is shown by itself; the home page opens from its project.
+		target.querySelector<HTMLButtonElement>('.pp-ov-back')!.click();
+		flushSync();
 		target.querySelector<HTMLButtonElement>('.pp-ov-home')!.click();
 		flushSync();
 		expect(target.querySelector('.pp-home')).not.toBeNull();

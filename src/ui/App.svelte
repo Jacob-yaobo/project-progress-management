@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import type { ProgressEntry } from '../data/progressLog';
+	import { isOpenTodo, type ProgressEntry } from '../data/progressLog';
 	import {
 		addIdea,
 		ideaRef,
@@ -9,6 +9,7 @@
 		newIdeaId,
 		problemKey,
 		problemNote,
+		problemText,
 		refLine,
 		problemsOf,
 		setIdea,
@@ -18,14 +19,15 @@
 		type Outcome,
 		type Problem,
 	} from '../data/problems';
+	import { finishPlan, sameEntry, withPlanStatus, type PlanStatus } from '../data/plans';
 	import { taskColors } from './timeline/colors';
-	import type { TaskRecord, TaskStatus } from '../data/types';
+	import { FINISHED_STATUSES, type TaskRecord, type TaskStatus } from '../data/types';
 	import type { TaskActions, TaskFormValues } from './actions';
 	import ConfirmDialog from './forms/ConfirmDialog.svelte';
 	import Modal from './forms/Modal.svelte';
-	import ProgressForm from './forms/ProgressForm.svelte';
+	import EntryForm, { type EntryKind, type EntryResult } from './forms/EntryForm.svelte';
 	import TaskForm from './forms/TaskForm.svelte';
-	import { getLang, onLanguageChange, statusLabel, t, type Lang } from '../i18n';
+	import { getLang, onLanguageChange, t, type Lang } from '../i18n';
 	import type { Zoom } from './timeline/scale';
 	import { taskSpans } from './timeline/scale';
 	import { branchCounts } from './timeline/structure';
@@ -52,12 +54,15 @@
 	import SelectedPanel from './SelectedPanel.svelte';
 	import ProjectPanel from './ProjectPanel.svelte';
 	import ProjectHome from './ProjectHome.svelte';
+	import PlanPage, { type PlanGroup } from './PlanPage.svelte';
 	import ProblemPage from './ProblemPage.svelte';
+	import Toast, { type ToastMessage } from './Toast.svelte';
 	import IdeaForm from './forms/IdeaForm.svelte';
 	import OutcomeForm from './forms/OutcomeForm.svelte';
 	import { projectMap } from './timeline/projectMap';
 	import { projectOverview, projectRootOf } from './timeline/overview';
 	import { projectMarkdown } from './timeline/projectExport';
+	import { planItems, type LogItem } from './timeline/plans';
 	import { clampSide, DEFAULT_DISPLAY, SIDE_MAX, SIDE_MIN, type DisplayPrefs, type MapDensity, type ViewState } from './viewState';
 	import type { FilterSwitch } from './timeline/tree';
 
@@ -172,14 +177,13 @@
 
 	type Dialog =
 		| { kind: 'new'; parent?: string }
-		| { kind: 'record'; path: string; status?: TaskStatus; idea?: string }
+		| { kind: 'record'; path: string; as: EntryKind; idea?: string }
 		| { kind: 'newIdea' }
 		| { kind: 'editIdea' | 'settleIdea' | 'deleteIdea'; line: number }
 		| { kind: 'settleProblem' }
 		| { kind: 'edit'; path: string }
 		| { kind: 'deleteTask'; path: string }
-		| { kind: 'editEntry'; path: string; index: number }
-		| { kind: 'deleteEntry'; path: string; index: number };
+		| { kind: 'editEntry'; path: string; entry: ProgressEntry; planned?: PlanStatus };
 	let dialog = $state<Dialog | undefined>(undefined);
 
 	const compact = $derived(width > 0 && width < 600);
@@ -257,6 +261,31 @@
 	const overview = $derived(detailPath && todayDate ? projectOverview(records, detailPath, todayDate) : undefined);
 	const colors = $derived(taskColors(records, dark));
 
+	/** The timeline, or the plan of every project. */
+	let page = $state<'timeline' | 'plan'>('timeline');
+	let planGroup = $state<PlanGroup>('project');
+	/** Task the plan page was opened at; its project's progress shows beside the plan. */
+	let planPath = $state<string | undefined>(undefined);
+	/** Projects that pass the project filter: the plan page has no other filter. */
+	const planRoots = $derived.by(() => {
+		if (project === ALL_PROJECTS) return roots;
+		if (project.startsWith(TASK_FILTER)) return roots.filter((r) => r.task.path === project.slice(TASK_FILTER.length));
+		return roots.filter((r) => r.task.project === filterTag(project));
+	});
+	const planCount = $derived(planItems(planRoots.flatMap((r) => [r, ...records.filter((b) => descendantsOf(records, r.task.path).has(b.task.path))])).length);
+	const planRoot = $derived(planPath && byPath.has(planPath) ? projectRootOf(records, planPath) : undefined);
+	/** Shows the plan page, scrolled to a task when given. */
+	function openPlan(path?: string) {
+		page = 'plan';
+		filterOpen = false;
+		planPath = path ?? detailPath ?? planPath;
+		if (!path) return;
+		planGroup = 'project';
+		// A project the filter hides would not be there to scroll to.
+		if (!planRoots.some((r) => r.task.path === projectRootOf(records, path))) project = ALL_PROJECTS;
+		requestAnimationFrame(() => app?.querySelector(`[data-lane="${CSS.escape(path)}"]`)?.scrollIntoView?.({ block: 'center' }));
+	}
+
 	/** The project whose home page is open in place of the timeline. */
 	let homePath = $state<string | undefined>(undefined);
 	/** The problem whose page is open, over the home page or the timeline. */
@@ -282,6 +311,8 @@
 		return id ? problems.flatMap((p) => p.ideas).find((i) => i.id === id)?.key : undefined;
 	};
 
+	const statusOf = (path: string): TaskStatus => byPath.get(path)?.task.status ?? '未开始';
+
 	/** The language a task's note is written in, for what the plugin adds to it. */
 	const langOf = (path: string) => byPath.get(path)?.lang ?? getLang();
 
@@ -295,15 +326,174 @@
 		return { ...entry, details: joinDetails({ ref: ideaRef(owner.record.task.path, id, idea.text, langOf(path)), plain: entry.details }) };
 	}
 
-	/** Saves an entry again after an edit in the form. A link to an idea that is gone stays as it was. */
-	async function saveEntry(path: string, index: number, old: ProgressEntry, entry: ProgressEntry, key: string | undefined) {
-		let next = await withIdea(path, entry, key);
-		if (!key && splitDetails(old).ideaId && !ideaKeyOf(old) && !isProblem(entry)) {
-			next = { ...entry, details: joinDetails({ ref: refLine(old), plain: entry.details }) };
-		}
-		await actions.editProgress(path, index, next);
-		if (problemOpen === problemKey(path, old)) problemOpen = isProblem(next) ? problemKey(path, next) : undefined;
+	/** Puts the link to its idea in an entry from the form. A link to an idea that is gone stays as it was. */
+	async function linked({ path, kind, entry, idea }: EntryResult, old?: ProgressEntry): Promise<ProgressEntry> {
+		if (kind !== 'progress') return entry;
+		if (!idea && old && splitDetails(old).ideaId && !ideaKeyOf(old)) return { ...entry, details: joinDetails({ ref: refLine(old), plain: entry.details }) };
+		return withIdea(path, entry, idea);
 	}
+
+	// ----- plan items, progress and undo -----
+
+	let toast = $state<ToastMessage | undefined>(undefined);
+	/** The entry just logged, pointed out where it shows. */
+	let fresh = $state<{ path: string; entry: ProgressEntry } | undefined>(undefined);
+	const titleOf = (path: string) => byPath.get(path)?.task.title ?? '';
+	const textOf = (entry: ProgressEntry) => (isProblem(entry) ? problemText(entry.note) : entry.note);
+
+	// Writes run one after another, and each finds its entry in the notes as they
+	// are then: after a write, the positions known here may be out of date.
+	let queue: Promise<unknown> = Promise.resolve();
+	function inTurn<T>(write: () => Promise<T>): Promise<T> {
+		const run = queue.then(write);
+		queue = run.catch(() => {});
+		return run;
+	}
+	async function find(path: string, entry: ProgressEntry): Promise<number> {
+		return (await load()).find((r) => r.task.path === path)?.log.findIndex((e) => sameEntry(e, entry)) ?? -1;
+	}
+
+	/** What the tasks' status was, to put back after an undo. */
+	function statusBefore(paths: string[]): () => Promise<void> {
+		const was = [...new Set(paths)].flatMap((p) => byPath.get(p)?.task ?? []).map(({ path, status, done }) => ({ path, status, done }));
+		return async () => {
+			for (const { path, status, done } of was) await actions.setStatus(path, status, done);
+		};
+	}
+
+	function undoing(write: () => Promise<boolean>) {
+		return {
+			label: t('undo'),
+			run: () => {
+				toast = undefined;
+				void quick(() =>
+					inTurn(async () => {
+						if (await write()) fresh = undefined;
+						else toast = { text: t('undoFailed') };
+					}),
+				);
+			},
+		};
+	}
+
+	/** Moves an entry and offers to undo it; `what` says what happened. */
+	async function move(from: string, old: ProgressEntry, to: string, entry: ProgressEntry, reopen: boolean, what: 'toastFinished' | 'toastReturned' | 'toastSaved') {
+		const restore = statusBefore([from, to]);
+		const text = t(what, { text: textOf(entry), title: titleOf(to) });
+		const index = await find(from, old);
+		if (index < 0) throw new Error('Entry not found.');
+		await actions.moveEntry(from, index, to, entry, reopen);
+		const undo = undoing(async () => {
+			const at = await find(to, entry);
+			if (at < 0) return false;
+			await actions.moveEntry(to, at, from, old, false);
+			await restore();
+			return true;
+		});
+		if (what !== 'toastFinished') {
+			fresh = undefined;
+			toast = { text, actions: [undo] };
+			return;
+		}
+		fresh = { path: to, entry };
+		toast = {
+			text,
+			actions: [
+				undo,
+				{ label: t('editNotes'), run: () => ((toast = undefined), (dialog = { kind: 'editEntry', path: to, entry })) },
+				...(page === 'plan' ? [{ label: t('seeOnTimeline'), run: () => ((toast = undefined), (page = 'timeline'), openDetail(to)) }] : []),
+			],
+		};
+	}
+
+	/** A click on the circle in front of a plan item. */
+	function finishItem({ record, entry }: LogItem) {
+		const { path } = record.task;
+		if (page === 'plan') planPath = path;
+		void quick(() => inTurn(() => move(path, entry, path, finishPlan(entry, todayDate, langOf(path)), false, 'toastFinished')));
+	}
+
+	function setItemStatus({ record, entry }: LogItem, status: PlanStatus) {
+		void quick(() =>
+			inTurn(async () => {
+				const index = await find(record.task.path, entry);
+				if (index >= 0) await actions.editProgress(record.task.path, index, withPlanStatus(entry, status, langOf(record.task.path)));
+			}),
+		);
+	}
+
+	function finishTask(path: string) {
+		const restore = statusBefore([path]);
+		const title = titleOf(path);
+		void quick(() =>
+			inTurn(async () => {
+				await actions.setStatus(path, '已完成', todayDate);
+				toast = { text: t('toastTaskDone', { title }), actions: [undoing(async () => (await restore(), true))] };
+			}),
+		);
+	}
+
+	async function addEntry(result: EntryResult) {
+		const { path, kind } = result;
+		await run(() =>
+			inTurn(async () => {
+				const entry = await linked(result);
+				await actions.recordProgress(path, entry);
+				fresh = kind === 'plan' ? undefined : { path, entry };
+				toast = { text: t(kind === 'plan' ? 'toastPlanned' : kind === 'progress' ? 'toastLogged' : 'toastProblem', { title: titleOf(path) }) };
+			}),
+		);
+	}
+
+	async function saveEntry(from: string, old: ProgressEntry, result: EntryResult) {
+		await run(() =>
+			inTurn(async () => {
+				const { path, kind } = result;
+				const entry = await linked(result, old);
+				const wasPlan = isOpenTodo(old);
+				const what = wasPlan && kind !== 'plan' ? 'toastFinished' : !wasPlan && kind === 'plan' ? 'toastReturned' : 'toastSaved';
+				if (what !== 'toastSaved' || path !== from) await move(from, old, path, entry, what === 'toastReturned', what);
+				else {
+					const index = await find(from, old);
+					if (index < 0) throw new Error('Entry not found.');
+					await actions.editProgress(from, index, entry);
+					toast = { text: t('toastSaved', { text: textOf(entry) }) };
+				}
+				if (problemOpen === problemKey(from, old)) problemOpen = isProblem(entry) ? problemKey(path, entry) : undefined;
+			}),
+		);
+	}
+
+	async function deleteEntry(path: string, entry: ProgressEntry) {
+		await run(() =>
+			inTurn(async () => {
+				const restore = statusBefore([path]);
+				const index = await find(path, entry);
+				if (index < 0) throw new Error('Entry not found.');
+				await actions.deleteProgress(path, index);
+				if (problemOpen === problemKey(path, entry)) problemOpen = undefined;
+				toast = {
+					text: t('toastDeleted', { text: textOf(entry) }),
+					actions: [
+						undoing(async () => {
+							await actions.recordProgress(path, entry);
+							await restore();
+							return true;
+						}),
+					],
+				};
+			}),
+		);
+	}
+
+	/** Tasks an entry can go in: every open one, and the one it is in. */
+	const entryTasks = (current: string) =>
+		roots
+			.flatMap((r) => projectOverview(records, r.task.path, todayDate)?.rows ?? [])
+			.filter(({ record: { task } }) => task.path === current || !FINISHED_STATUSES.includes(task.status))
+			.map(({ record: { task }, depth }) => ({ path: task.path, label: '\u3000'.repeat(depth) + task.title }));
+
+	const editItem = (item: LogItem, planned?: PlanStatus) => (dialog = { kind: 'editEntry', path: item.record.task.path, entry: item.entry, planned });
 
 	/** Writes a changed problem entry. */
 	const saveProblem = (p: Problem, entry: ProgressEntry) => run(() => actions.editProgress(p.record.task.path, p.index, entry));
@@ -331,6 +521,7 @@
 	function closeHome(path?: string) {
 		problemOpen = undefined;
 		homePath = undefined;
+		page = 'timeline';
 		if (path) openDetail(path);
 	}
 
@@ -350,7 +541,7 @@
 	// Recent updates, or one day or week of them; the timeline marks the same days.
 	let periodMode = $state<PeriodMode>('recent');
 	let periodOffset = $state(0);
-	const period = $derived(periodOf(periodMode, periodOffset, todayDate));
+	const period = $derived(periodOf(periodMode, periodOffset, todayDate, display.weekStart));
 	function setPeriodMode(mode: PeriodMode) {
 		periodMode = mode;
 		periodOffset = 0;
@@ -376,6 +567,12 @@
 			// the view already showed what went wrong
 		}
 		void refresh();
+	}
+
+	/** "记录" on the plan page: a plan item for the project shown there. */
+	function recordOnPlan() {
+		const path = planRoot && planRoots.some((r) => r.task.path === planRoot) ? planPath! : (planRoots[0] ?? roots[0])?.task.path;
+		if (path) dialog = { kind: 'record', path, as: 'plan' };
 	}
 
 	function newTaskValues(parent?: string): TaskFormValues {
@@ -450,13 +647,6 @@
 		void refresh();
 	}
 
-	function entryLabel(entry: ProgressEntry | undefined): string {
-		if (!entry) return '';
-		return [entry.end ? `${entry.date} → ${entry.end}` : entry.date, entry.status ? statusLabel(entry.status) : '', entry.note]
-			.filter(Boolean)
-			.join(' · ');
-	}
-
 	/** Applies and remembers a new collapsed set; does nothing if it is the same. */
 	function setCollapsed(next: Set<string>) {
 		if (next.size === collapsed.size && [...next].every((p) => collapsed.has(p))) return;
@@ -473,6 +663,7 @@
 
 	/** Closes every task that has branches, leaving only top-level projects. */
 	export function collapseAll() {
+		page = 'timeline';
 		homePath = undefined;
 		problemOpen = undefined;
 		setCollapsed(parentPaths(records));
@@ -480,6 +671,7 @@
 
 	/** Opens every level. */
 	export function expandAll() {
+		page = 'timeline';
 		homePath = undefined;
 		problemOpen = undefined;
 		setCollapsed(new Set());
@@ -498,7 +690,7 @@
 
 <svelte:window onclick={onWindowClick} />
 
-<div class="pp-app" class:is-compact={compact} class:is-short={short} bind:clientWidth={width} bind:this={app}>
+<div class="pp-app" class:is-compact={compact} class:is-short={short} class:is-narrow={sheet} bind:clientWidth={width} bind:this={app}>
 	{#key lang}
 	{#if problem}
 		<ProblemPage
@@ -508,14 +700,17 @@
 			color={colors.get(problem.record.task.path)}
 			onBack={() => (problemOpen = undefined)}
 			onProblem={openProblem}
-			onEdit={() => (dialog = { kind: 'editEntry', path: problem.record.task.path, index: problem.index })}
+			onEdit={() => (dialog = { kind: 'editEntry', path: problem.record.task.path, entry: problem.entry })}
 			onSettle={() => (dialog = { kind: 'settleProblem' })}
 			onReopen={() => quick(() => actions.editProgress(problem.record.task.path, problem.index, setOutcome(problem.entry, null)))}
 			onAddIdea={() => (dialog = { kind: 'newIdea' })}
 			onEditIdea={(i) => (dialog = { kind: 'editIdea', line: i.line })}
 			onSettleIdea={(i) => (dialog = { kind: 'settleIdea', line: i.line })}
-			onTry={(i) => (dialog = { kind: 'record', path: problem.record.task.path, idea: i.key })}
-			onEditEntry={(path, index) => (dialog = { kind: 'editEntry', path, index })}
+			onTry={(i) => (dialog = { kind: 'record', path: problem.record.task.path, as: 'progress', idea: i.key })}
+			onEditEntry={(path, index) => {
+				const entry = byPath.get(path)?.log[index];
+				if (entry) dialog = { kind: 'editEntry', path, entry };
+			}}
 			{renderMarkdown}
 		/>
 	{:else if home}
@@ -541,6 +736,10 @@
 			<span class="pp-logo"><Icon name="layers" size={15} /></span>
 			<h1 class="pp-title">{t('title')}</h1>
 		</div>
+		<div class="pp-segmented pp-tabs" role="group" aria-label={t('viewSwitch')}>
+			<button class:is-active={page === 'timeline'} aria-pressed={page === 'timeline'} onclick={() => (page = 'timeline')}>{t('tabTimeline')}</button>
+			<button class:is-active={page === 'plan'} aria-pressed={page === 'plan'} onclick={() => openPlan()}>{t('tabPlan')}{#if planCount}<span class="pp-count">{planCount}</span>{/if}</button>
+		</div>
 		<select class="pp-project-pick" aria-label={t('project')} bind:value={project} onchange={onFilterChange}>
 			<option value={ALL_PROJECTS}>{t('allProjects')}</option>
 			{#if roots.length}
@@ -558,6 +757,15 @@
 				</optgroup>
 			{/if}
 		</select>
+		{#if page === 'plan'}
+		<div class="pp-segmented" role="group" aria-label={t('planGroup')}>
+			{#each [['project', t('planByProject')], ['date', t('planByDate')]] as [value, label] (value)}
+				<button class:is-active={planGroup === value} aria-pressed={planGroup === value} onclick={() => (planGroup = value as PlanGroup)}>{label}</button>
+			{/each}
+		</div>
+		<span class="pp-spacer"></span>
+		{#if records.length && !compact}<button class="pp-btn pp-btn-primary pp-plan-record" onclick={recordOnPlan}><Icon name="pencil-line" size={15} />{t('record')}</button>{/if}
+		{:else}
 		<div class="pp-segmented" role="group" aria-label={t('zoom')}>
 			{#each [['day', t('zoomDay')], ['week', t('zoomWeek')], ['month', t('zoomMonth')]] as [value, label] (value)}
 				<button class:is-active={zoom === value} onclick={() => setZoom(value as Zoom)}>{label}</button>
@@ -621,9 +829,10 @@
 			<span class="pp-visually-hidden">{expandedSome ? t('collapseAll') : t('expandAll')}</span>
 		</button>
 		<button class="pp-btn pp-btn-primary" onclick={() => (dialog = { kind: 'new' })}><Icon name="plus" size={15} /><span class="pp-btn-label">{t('newTask')}</span></button>
+		{/if}
 	</header>
 
-	{#if activeFilters.length}
+	{#if activeFilters.length && page === 'timeline'}
 		<div class="pp-chips">
 			{#each activeFilters as key (key)}
 				<span class="pp-chip">
@@ -639,6 +848,37 @@
 			<p>{t('emptyTitle')}</p>
 			<p>{t('emptyBefore')} <code>type: task</code>{t('emptyAfter')}</p>
 		</div>
+	{:else if page === 'plan'}
+		<PlanPage
+			{records}
+			roots={planRoots}
+			group={planGroup}
+			selected={planRoot}
+			today={todayDate}
+			{colors}
+			{fresh}
+			onSelect={(path) => (planPath = path)}
+			onFinish={finishItem}
+			onEdit={editItem}
+			onStatus={setItemStatus}
+			onAdd={async (path, note, date) => {
+				await inTurn(() => actions.recordProgress(path, { date, note, status: '未开始', checked: false }));
+				await refresh();
+			}}
+			onAddBranch={async (path, title) => {
+				await actions.createTask({ ...newTaskValues(path), title });
+				await refresh();
+			}}
+			onTaskDone={finishTask}
+			onAim={async (path, aim, by) => {
+				await actions.setAim(path, aim, by);
+				await refresh();
+			}}
+			{renderMarkdown}
+		/>
+		{#if compact}
+			<div class="pp-plan-bar"><button class="pp-btn pp-btn-primary" onclick={recordOnPlan}><Icon name="pencil-line" size={16} />{t('record')}</button></div>
+		{/if}
 	{:else}
 		<div class="pp-main" class:has-side={overview && !sheet} class:is-resizing={!!resizing} style:--pp-side-width="{shownSide}px">
 		<div class="pp-main-col">
@@ -664,6 +904,8 @@
 			showPriority={display.showPriority}
 			onHome={openHome}
 			onProblem={openProblem}
+			onPlan={openPlan}
+			{fresh}
 		/>
 
 		<SelectedPanel
@@ -710,18 +952,24 @@
 				onClose={closeDetail}
 				onSelect={(path) => openDetail(path)}
 				{openNote}
-				onRecord={(path, status) => (dialog = { kind: 'record', path, status })}
+				today={todayDate}
+				{fresh}
+				onRecord={(path) => (dialog = { kind: 'record', path, as: 'progress' })}
 				onEdit={(path) => (dialog = { kind: 'edit', path })}
 				onAddBranch={(path) => (dialog = { kind: 'new', parent: path })}
 				onDelete={(path) => (dialog = { kind: 'deleteTask', path })}
-				onEditEntry={(path, index) => (dialog = { kind: 'editEntry', path, index })}
-				onDeleteEntry={(path, index) => (dialog = { kind: 'deleteEntry', path, index })}
-				onCheckEntry={(path, index, checked) => quick(() => actions.checkProgress(path, index, checked))}
+				onEditEntry={editItem}
+				onFinish={finishItem}
+				onTaskDone={finishTask}
+				onPlan={openPlan}
 				onColor={(color) => quick(() => actions.setColor(overview.root.task.path, color))}
 				{renderMarkdown}
 				onHome={() => openHome(overview.root.task.path)}
 				onProblem={openProblem}
-				exportMarkdown={() => projectMarkdown(records, overview.root, [], todayDate)}
+				exportMarkdown={(path) => {
+					const record = byPath.get(path) ?? overview.root;
+					return projectMarkdown(records, record, ancestorsOf(record), todayDate);
+				}}
 			/>
 		{/if}
 		</div>
@@ -741,40 +989,22 @@
 			/>
 		</Modal>
 	{:else if dialog?.kind === 'record'}
-		{@const current = byPath.get(dialog.path)}
-		{@const ideaOfDialog = dialog.idea}
-		{@const choices = (ideaOfDialog ? undefined : overview?.rows) ?? []}
-		{#if current}
-			<Modal title={t('dialogRecord')} onClose={() => (dialog = undefined)}>
-				{#if choices.length > 1}
-					<label class="pp-field pp-record-target">
-						<span>{t('recordFor')}</span>
-						<select
-							value={current.task.path}
-							onchange={(e) => (dialog = { kind: 'record', path: e.currentTarget.value, idea: ideaOfDialog })}
-						>
-							{#each choices as row (row.record.task.path)}
-								<option value={row.record.task.path}>{'\u3000'.repeat(row.depth)}{row.record.task.title}</option>
-							{/each}
-						</select>
-					</label>
-				{/if}
-				{#key current.task.path}
-					<ProgressForm
-						initial={{ date: todayDate, status: dialog.status ?? (current.task.status === '未开始' ? '进行中' : current.task.status), note: '' }}
-						submitLabel={t('logProgress')}
-						autofocus
-						allowTodo
-						allowProblem
-						lang={langOf(current.task.path)}
-						ideas={ideaChoices(current.task.path, dialog.idea)}
-						idea={dialog.idea}
-						onSubmit={(entry, idea) => run(async () => actions.recordProgress(current.task.path, await withIdea(current.task.path, entry, idea)))}
-						onCancel={() => (dialog = undefined)}
-					/>
-				{/key}
-			</Modal>
-		{/if}
+		{@const { path, as, idea } = dialog}
+		<Modal title={t('record')} onClose={() => (dialog = undefined)}>
+			<EntryForm
+				kind={as}
+				kindFixed={!!idea}
+				{path}
+				tasks={idea ? [] : entryTasks(path)}
+				today={todayDate}
+				{statusOf}
+				{langOf}
+				ideasOf={(p) => ideaChoices(p, idea)}
+				{idea}
+				onSubmit={addEntry}
+				onCancel={() => (dialog = undefined)}
+			/>
+		</Modal>
 	{:else if dialog?.kind === 'edit'}
 		{@const path = dialog.path}
 		{@const target = byPath.get(path)}
@@ -807,32 +1037,23 @@
 			onCancel={() => (dialog = undefined)}
 		/>
 	{:else if dialog?.kind === 'editEntry'}
-		{@const { path, index } = dialog}
-		{@const target = byPath.get(path)}
-		{@const entry = target?.log[index]}
-		{#if target && entry}
-			<Modal title={t('dialogEditEntry')} onClose={() => (dialog = undefined)}>
-				<ProgressForm
-					initial={{
-						date: entry.date,
-						end: entry.end,
-						status: entry.status ?? target.task.status,
-						note: entry.note,
-						checked: entry.checked,
-						details: entry.details,
-					}}
-					submitLabel={t('save')}
-					autofocus
-					allowTodo
-					allowProblem
-					lang={langOf(path)}
-					ideas={ideaChoices(path, ideaKeyOf(entry))}
-					idea={ideaKeyOf(entry)}
-					onSubmit={(e, idea) => run(() => saveEntry(path, index, entry, e, idea))}
-					onCancel={() => (dialog = undefined)}
-				/>
-			</Modal>
-		{/if}
+		{@const { path, entry, planned } = dialog}
+		<Modal title={isOpenTodo(entry) ? t('editPlan') : isProblem(entry) ? t('problemEdit') : t('editProgress')} onClose={() => (dialog = undefined)}>
+			<EntryForm
+				{entry}
+				{path}
+				{planned}
+				tasks={isProblem(entry) ? [] : entryTasks(path)}
+				today={todayDate}
+				{statusOf}
+				{langOf}
+				ideasOf={(p) => ideaChoices(p, ideaKeyOf(entry))}
+				idea={ideaKeyOf(entry)}
+				onSubmit={(result) => saveEntry(path, entry, result)}
+				onCancel={() => (dialog = undefined)}
+				onDelete={() => deleteEntry(path, entry)}
+			/>
+		</Modal>
 	{:else if dialog?.kind === 'newIdea' && problem}
 		<Modal title={t('ideaAdd')} onClose={() => (dialog = undefined)}>
 			<IdeaForm
@@ -876,15 +1097,8 @@
 				onCancel={() => (dialog = undefined)}
 			/>
 		</Modal>
-	{:else if dialog?.kind === 'deleteEntry'}
-		{@const { path, index } = dialog}
-		<ConfirmDialog
-			title={t('dialogDeleteEntry')}
-			message={`${t('deleteEntry')}\n${entryLabel(byPath.get(path)?.log[index])}`}
-			confirmLabel={t('delete')}
-			onConfirm={() => run(() => actions.deleteProgress(path, index))}
-			onCancel={() => (dialog = undefined)}
-		/>
 	{/if}
+
+	{#if toast && !dialog}<Toast message={toast} onClose={() => (toast = undefined)} />{/if}
 	{/key}
 </div>

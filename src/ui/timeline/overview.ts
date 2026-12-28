@@ -2,7 +2,7 @@
  * What the project panel beside the timeline shows: a whole project at a
  * glance. Pure functions, so they can be unit tested.
  */
-import { isOpenTodo, type ProgressEntry } from '../../data/progressLog';
+import { isOpenTodo } from '../../data/progressLog';
 import { FINISHED_STATUSES, TASK_STATUSES, type TaskRecord, type TaskStatus } from '../../data/types';
 import { isDate, toDay } from './dates';
 import { activityOf, isGroupOnly, type BranchCount } from './structure';
@@ -34,13 +34,6 @@ export interface OverviewRow {
 	flags: Flag[];
 }
 
-export interface Todo {
-	record: TaskRecord;
-	entry: ProgressEntry;
-	/** Position in the task's log, for ticking it. */
-	index: number;
-}
-
 export interface Overview {
 	root: TaskRecord;
 	/** The project and its branches in timeline order, each after its parent. */
@@ -51,8 +44,6 @@ export interface Overview {
 	counts: Record<TaskStatus, number>;
 	/** Branches (and the project) carrying each flag, in row order. */
 	attention: Record<Flag, OverviewRow[]>;
-	/** Open to-dos of the whole project, earliest first. */
-	todos: Todo[];
 }
 
 const isFinished = (status: TaskStatus) => FINISHED_STATUSES.includes(status);
@@ -126,11 +117,7 @@ export function projectOverview(records: TaskRecord[], path: string, today: stri
 	const attention: Record<Flag, OverviewRow[]> = { blocked: [], overdue: [], dueSoon: [], stale: [] };
 	for (const row of rows) for (const f of row.flags) attention[f].push(row);
 
-	const todos: Todo[] = [];
-	for (const row of rows) row.record.log.forEach((entry, index) => isOpenTodo(entry) && todos.push({ record: row.record, entry, index }));
-	todos.sort((a, b) => a.entry.date.localeCompare(b.entry.date));
-
-	return { root, rows, below: countOf(all), counts, attention, todos };
+	return { root, rows, below: countOf(all), counts, attention };
 }
 
 /** Done and counted tasks; cancelled ones are left out. */

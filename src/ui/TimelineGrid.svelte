@@ -7,7 +7,9 @@
 	import type { Row } from './timeline/tree';
 	import { PRIORITIES } from '../data/types';
 	import { isProblem, problemKey } from '../data/problems';
-	import { isOpenTodo, type ProgressEntry } from '../data/progressLog';
+	import { sameEntry } from '../data/plans';
+	import { isOpenTodo, latestEntry, type ProgressEntry } from '../data/progressLog';
+	import { isBlockedPlan, isLate } from './timeline/plans';
 	import { priorityLabel, statusLabel, t } from '../i18n';
 
 	interface Props {
@@ -46,6 +48,10 @@
 		onHome?: (path: string) => void;
 		/** Opens a problem's page, from its mark on the bar. */
 		onProblem?: (key: string) => void;
+		/** Opens the plan page at a task; without it, rows do not show how much is planned. */
+		onPlan?: (path: string) => void;
+		/** The entry just logged, to point it out. */
+		fresh?: { path: string; entry: ProgressEntry };
 	}
 	let {
 		rows,
@@ -68,6 +74,8 @@
 		onAddBranch,
 		onHome,
 		onProblem,
+		onPlan,
+		fresh,
 		below = new Map<string, BranchCount>(),
 	}: Props = $props();
 
@@ -94,15 +102,21 @@
 		const at = (d: string) => Math.min(width, Math.max(0, scale.x(d) + scale.dayWidth / 2 - left));
 		const open = task.status === '进行中' || task.status === '受阻' || task.status === '暂停中';
 		const active = open && act.first && act.last ? { from: at(act.first), to: Math.max(at(act.last), at(act.first) + 4) } : undefined;
-		const blocked = task.status === '受阻' ? at(act.blockedSince ?? task.start) : undefined;
+		const blocked = task.status === '受阻' ? at(act.blockedSince ?? act.last ?? task.start) : undefined;
 		const paused = task.status === '暂停中' ? at(act.pausedSince ?? act.last ?? task.start) : undefined;
 		const lastX = act.last ? scale.x(act.last) + scale.dayWidth / 2 : undefined;
 		const idle = task.status === '进行中' && lastX !== undefined && act.last! < today ? { from: lastX + 6, to: todayCenter } : undefined;
 		return { active, blocked, paused, idle };
 	}
 
-	/** The note beside a bar comes from the latest entry that is not an open to-do. */
-	const lastNote = (log: ProgressEntry[]) => log.find((e) => !isOpenTodo(e))?.note ?? '';
+	/** The note beside a bar comes from the latest entry that is not a plan item. */
+	const lastNote = (log: ProgressEntry[]) => latestEntry(log)?.note ?? '';
+
+	/** Marks a plan item that is late or blocked; an entry just logged stands out too. */
+	function dotState(entry: ProgressEntry, path: string): string {
+		if (isOpenTodo(entry)) return isBlockedPlan(entry) ? 'is-stuck' : isLate(entry, today) ? 'is-late' : '';
+		return fresh?.path === path && sameEntry(fresh.entry, entry) ? 'is-fresh' : '';
+	}
 
 	const LABEL_WIDTH = $derived(compact ? 132 : short ? 240 : 300);
 	/** Grip (wide screens) and the priority mark come first, so the tree indents after them. */
@@ -222,7 +236,7 @@
 			if (task.project) parts.push(task.project);
 			if (row.childCount) parts.push(t('branches', { n: row.childCount }));
 		}
-		const last = log.find((e) => !isOpenTodo(e));
+		const last = latestEntry(log);
 		if (last) parts.push(t('updatedOn', { date: shortDate(last.date) }));
 		return parts.join(' · ');
 	}
@@ -253,14 +267,14 @@
 	<span><i class="pp-legend-dot is-blocked"></i>{t('legendEntryBlocked')}</span>
 	<span><i class="pp-legend-dot is-paused"></i>{t('legendEntryPaused')}</span>
 	<span><i class="pp-legend-dot is-done"></i>{t('legendEntryDone')}</span>
-	<span><i class="pp-legend-dot is-todo"></i>{t('legendTodo')}</span>
 	<span><i class="pp-legend-seg"></i>{t('legendPeriod')}</span>
 	<span><i class="pp-legend-today"></i>{t('today')}</span>
 	<span class="pp-legend-hint">{tapOpens ? t('hintTap') : t('hintClick')}</span>
 </div>
 {/snippet}
 
-<div class="pp-card pp-grid" class:is-compact={compact} style:--pp-label-width="{LABEL_WIDTH}px" bind:this={scroller}>
+<div class="pp-card pp-grid-card">
+<div class="pp-grid" class:is-compact={compact} style:--pp-label-width="{LABEL_WIDTH}px" bind:this={scroller}>
 	<div class="pp-grid-inner" style:width="{LABEL_WIDTH + scale.width}px">
 		<div class="pp-row pp-row-head">
 			<div class="pp-label pp-label-head">
@@ -302,6 +316,7 @@
 			{@const task = row.record.task}
 			{@const log = row.record.log}
 			{@const span = spans.get(task.path)}
+			{@const plans = log.filter(isOpenTodo).length}
 			<div
 				class="pp-row"
 				class:is-selected={task.path === selectedPath}
@@ -389,6 +404,18 @@
 							{/if}
 						</div>
 					</div>
+					{#if onPlan && plans && !compact}
+						<button
+							class="pp-row-plan"
+							aria-label={t('planChipFor', { title: task.title, n: plans })}
+							title={t('planOpen')}
+							onclick={(e) => {
+								e.stopPropagation();
+								onPlan(task.path);
+							}}
+							ondblclick={(e) => e.stopPropagation()}>{t('planChip', { n: plans })}</button
+						>
+					{/if}
 					{#if onHome && row.depth === 0 && !row.missingParent}
 						<button
 							class="pp-row-add pp-row-home"
@@ -475,7 +502,7 @@
 									onclick={() => onProblem(problemKey(task.path, entry))}>?</button
 								>
 							{:else if entry.date >= span[0] && entry.date <= span[1]}
-								<span class="pp-dot is-{entryKind(entry)}" style:left="{scale.x(entry.date) + scale.dayWidth / 2 - 5}px" title="{entry.date}{entry.end ? ` → ${entry.end}` : ''} {isOpenTodo(entry) ? '☐ ' : ''}{entry.note}"></span>
+								<span class="pp-dot is-{entryKind(entry)} {dotState(entry, task.path)}" style:left="{scale.x(entry.date) + scale.dayWidth / 2 - 5}px" title="{entry.date}{entry.end ? ` → ${entry.end}` : ''} {isOpenTodo(entry) ? `${t('planDot')} ` : ''}{entry.note}"></span>
 							{/if}
 						{/each}
 						{#if !compact}
@@ -492,4 +519,11 @@
 		{/each}
 	</div>
 </div>
-
+<div class="pp-legend-strip">
+	<span><i class="pp-legend-dot"></i>{t('legendDone')}</span>
+	<span><i class="pp-legend-dot is-todo"></i>{t('legendPlan')}</span>
+	<span><i class="pp-legend-dot is-todo is-late"></i>{t('legendPlanLate')}</span>
+	<span><i class="pp-legend-dot is-todo is-stuck"></i>{t('legendPlanBlocked')}</span>
+	<span><i class="pp-legend-ask">?</i>{t('kindProblem')}</span>
+</div>
+</div>

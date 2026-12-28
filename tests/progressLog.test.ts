@@ -11,7 +11,6 @@ import {
 	removeProgressEntry,
 	replaceDescription,
 	replaceProgressEntry,
-	setEntryChecked,
 } from '../src/data/progressLog';
 
 const NOTE = `---
@@ -167,23 +166,6 @@ describe('to-do boxes (0.9.0)', () => {
 		expect(latestEntry(entries)?.date).toBe('2026-12-10');
 		expect(formatEntry(entries[0]!)).toBe('- [ ] 2026-12-16 · 进行中 · 60% · 接入 PET');
 		expect(formatEntry(entries[2]!)).toBe('- 2026-12-02 · 进行中 · 10% · 打包');
-
-		const ticked = setEntryChecked(note, 0, true);
-		expect(ticked.split('\n')[2]).toBe('- [x] 2026-12-16 · 进行中 · 60% · 接入 PET');
-		const boxed = setEntryChecked(note, 2, false);
-		expect(boxed.split('\n')[4]).toBe('- [ ] 2026-12-02 · 进行中 · 10% · 打包');
-	});
-});
-
-
-describe('ticking a to-do (0.17.0)', () => {
-	it('moves a ticked to-do to the day it was done', () => {
-		const note = ['## 进度记录', '', '- [ ] 2026-12-25 · 写方法部分', '- [ ] 2026-12-01~2026-12-05 · 补实验', '- 2026-12-02 · 打包'].join('\n');
-		expect(setEntryChecked(note, 0, true, '2026-12-21').split('\n')[2]).toBe('- [x] 2026-12-21 · 写方法部分');
-		// a planned period that already ended becomes the day it was ticked
-		expect(setEntryChecked(note, 1, true, '2026-12-21').split('\n')[3]).toBe('- [x] 2026-12-21 · 补实验');
-		// unticking and plain entries keep their date
-		expect(setEntryChecked(note, 2, false, '2026-12-21').split('\n')[4]).toBe('- [ ] 2026-12-02 · 打包');
 	});
 });
 
@@ -234,11 +216,6 @@ describe('details under an entry (0.12.0)', () => {
 		expect(removed).not.toContain('剔除了');
 		expect(parseProgressLog(removed).entries.map((e) => e.note)).toEqual(['和临床开会', '影像 ID 对齐']);
 		expect(removed).toContain('    - 不是进度记录');
-	});
-
-	it('keeps details as they are when an entry is ticked', () => {
-		const ticked = setEntryChecked(note, 1, true);
-		expect(ticked.split('\n').slice(7, 9)).toEqual(['- [x] 2026-12-18 · 进行中 · 60% · 和临床开会', '    ![[会议.png]]']);
 	});
 
 	it('turns form text into sub-items and back', () => {
