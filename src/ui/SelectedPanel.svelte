@@ -21,6 +21,7 @@
 
 	interface Props {
 		records: TaskRecord[];
+		today: string;
 		/** Recent list, or one day or week; chosen here, kept by the app for the timeline band. */
 		mode: PeriodMode;
 		/** Steps back from the current day or week: 0 = now, -1 = the one before. */
@@ -37,10 +38,10 @@
 		collapsed?: boolean;
 		onCollapse?: () => void;
 	}
-	let { records, mode, offset, period, onMode, onOffset, parentTitle, onOpen, colors = new Map<string, string>(), collapsed = false, onCollapse }: Props = $props();
+	let { records, today, mode, offset, period, onMode, onOffset, parentTitle, onOpen, colors = new Map<string, string>(), collapsed = false, onCollapse }: Props = $props();
 
-	const recent = $derived(summarizeItems(records, allItems(records).slice(0, 6)));
-	const summary = $derived(period ? summarize(records, period) : undefined);
+	const recent = $derived(summarizeItems(records, allItems(records, today).slice(0, 6)));
+	const summary = $derived(period ? summarize(records, period, today) : undefined);
 	const isWeek = $derived(mode === 'week');
 
 	/** Markdown shown after copying; cleared when the period changes. */

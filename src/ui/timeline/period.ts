@@ -87,12 +87,20 @@ export function rootOf(record: TaskRecord, byPath: ReadonlyMap<string, TaskRecor
 	return cur;
 }
 
-/** Every entry that is not a plan item, newest first, with what it changed. */
-export function allItems(records: TaskRecord[]): PeriodItem[] {
+/**
+ * Something still to be done on `today`: a plan item, or a line without a box
+ * that says so itself, as plans were often written before 0.23.0 (not
+ * started, or dated after today). A ticked line is done whatever it says.
+ */
+export const isAhead = (entry: ProgressEntry, today: string): boolean =>
+	isOpenTodo(entry) || (!entry.checked && (entry.status === '未开始' || entry.date > today));
+
+/** Every entry that is done, newest first, with what it changed. */
+export function allItems(records: TaskRecord[], today: string): PeriodItem[] {
 	const items: PeriodItem[] = [];
 	for (const record of records) {
 		// The log is newest first; compare each entry with the next older one.
-		const log = record.log.filter((e) => !isOpenTodo(e)).sort((a, b) => b.date.localeCompare(a.date));
+		const log = record.log.filter((e) => !isAhead(e, today)).sort((a, b) => b.date.localeCompare(a.date));
 		const own = log.map((entry, i): PeriodItem => ({ record, entry, change: changeOf(entry, log[i + 1]) }));
 		// A task marked done without an entry that says so: its finish date does.
 		const { status, done } = record.task;
@@ -107,8 +115,8 @@ export function allItems(records: TaskRecord[]): PeriodItem[] {
 }
 
 /** Entries dated inside `period`, grouped by top-level task, busiest group first. */
-export function summarize(records: TaskRecord[], period: Period): PeriodSummary {
-	return summarizeItems(records, allItems(records).filter((it) => it.entry.date >= period.start && it.entry.date <= period.end));
+export function summarize(records: TaskRecord[], period: Period, today: string): PeriodSummary {
+	return summarizeItems(records, allItems(records, today).filter((it) => it.entry.date >= period.start && it.entry.date <= period.end));
 }
 
 /** The same for a list of entries, newest first, e.g. the latest few. */
