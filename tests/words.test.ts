@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { addIdea, ideaRef, isProblem, problemNote, problemsOf, refLine, setIdea, setOutcome, splitDetails } from '../src/data/problems';
-import { formatEntryLines, insertProgressEntry, logLang, parseEntryLine, parseProgressLog, replaceProgressEntry, setEntryChecked } from '../src/data/progressLog';
+import { formatEntryLines, insertProgressEntry, logLang, parseEntryLine, parseProgressLog, replaceProgressEntry } from '../src/data/progressLog';
 import { TaskStore } from '../src/data/taskStore';
 import { TASK_STATUSES } from '../src/data/types';
 import { readStatus, writeStatus } from '../src/data/words';
@@ -93,7 +93,6 @@ describe('an English progress log', () => {
 
 	it('is edited in English', () => {
 		expect(replaceProgressEntry(NOTE, 1, { date: '2026-12-08', status: '进行中', note: 'Go' })).toContain('- 2026-12-08 · in progress · Go\n');
-		expect(setEntryChecked(NOTE, 0, true, '2026-12-10')).toContain('- [x] 2026-12-10 · Next\n');
 		expect(insertProgressEntry(NOTE, { date: '2026-12-10', status: '已完成', note: 'z' })).toContain('- 2026-12-10 · done · z\n');
 	});
 });

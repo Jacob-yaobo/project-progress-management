@@ -143,9 +143,9 @@ describe('progress counted from the log (0.17.0)', () => {
 		expect(vault.notes.get(`${F}/A.md`)!.body).not.toContain('30%');
 	});
 
-	it('keeps the status of a started task when an entry has none', async () => {
+	it('takes a blocked task as going again once progress is made', async () => {
 		const { vault, store } = setup((v) => v.add(`${F}/A.md`, task({ title: 'A', status: '受阻' })));
-		await store.recordProgress(`${F}/A.md`, { date: '2026-12-20', note: '还在等' });
-		expect(vault.fm(`${F}/A.md`)?.status).toBe('受阻');
+		await store.recordProgress(`${F}/A.md`, { date: '2026-12-20', note: '等到了' });
+		expect(vault.fm(`${F}/A.md`)?.status).toBe('进行中');
 	});
 });

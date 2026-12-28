@@ -8,11 +8,11 @@ import {
 	parseProgressLog,
 	removeProgressEntry,
 	replaceDescription,
-	setEntryChecked,
 	replaceProgressEntry,
 	type ProgressEntry,
 	type ProgressLog,
 } from './progressLog';
+import { statusFromLog } from './plans';
 import { parseColor, parsePriority, type Priority, type Task, type TaskRecord, type TaskStatus } from './types';
 import { readStatus, statusLang, writePriority, writeStatus, type NoteLang } from './words';
 import { getLang } from '../i18n';
@@ -38,6 +38,9 @@ export type TaskPatch = Partial<Pick<Task, 'project' | 'status' | 'start' | 'due
 	priority?: Priority | null;
 	/** `#rrggbb`, or null to go back to the automatic colour. */
 	color?: string | null;
+	/** '' clears it. */
+	aim?: string;
+	aimBy?: string;
 };
 
 export interface TaskDetail {
@@ -139,6 +142,8 @@ export class TaskStore {
 			order: fm.order !== undefined && fm.order !== null && Number.isFinite(order) ? order : undefined,
 			done: status === '已完成' ? done : undefined,
 			color: parseColor(fm.color),
+			aim: typeof fm.aim === 'string' || typeof fm.aim === 'number' ? String(fm.aim).trim() || undefined : undefined,
+			aimBy: fm.aim_by ? String(fm.aim_by) : undefined,
 		};
 	}
 
@@ -211,6 +216,11 @@ export class TaskStore {
 				if (color) fm.color = color;
 				else delete fm.color;
 			}
+			for (const [key, value] of [['aim', patch.aim], ['aim_by', patch.aimBy]] as const) {
+				if (value === undefined) continue;
+				if (value.trim()) fm[key] = value.trim();
+				else delete fm[key];
+			}
 			if (patch.done) setStatus('已完成');
 			applyDone(fm, patch.done);
 		});
@@ -218,59 +228,63 @@ export class TaskStore {
 
 	/**
 	 * Adds an entry to the top of the progress log, then updates the
-	 * frontmatter from the latest entry.
+	 * frontmatter from the log.
 	 */
 	async recordProgress(path: string, entry: Omit<ProgressEntry, 'date'> & { date?: string }): Promise<void> {
-		const file = this.requireFile(path);
 		const full: ProgressEntry = { ...entry, date: entry.date ?? today() };
 		delete full.progress;
-		await this.app.vault.process(file, (content) => insertProgressEntry(content, full, this.noteLang(path)));
-		await this.syncFromLog(path);
+		await this.writeLog(path, (content) => insertProgressEntry(content, full, this.noteLang(path)));
 	}
 
-	/** Replaces the entry at `index` (0 = first in the note), then updates the frontmatter from the latest entry. */
+	/** Replaces the entry at `index` (0 = first in the note), then updates the frontmatter from the log. */
 	async editProgress(path: string, index: number, entry: ProgressEntry): Promise<void> {
-		const file = this.requireFile(path);
 		const full: ProgressEntry = { ...entry };
 		delete full.progress;
-		await this.app.vault.process(file, (content) => {
+		await this.writeLog(path, (content) => {
 			// A percentage from before v0.6 stays in the note, as the data format promises.
 			const old = parseProgressLog(content).entries[index]?.progress;
 			return replaceProgressEntry(content, index, old === undefined ? full : { ...full, progress: old });
 		});
-		await this.syncFromLog(path);
 	}
 
 	/**
-	 * Ticks or unticks an entry's box (a to-do), then updates the frontmatter
-	 * from the latest finished entry. A ticked to-do moves to today, so it
-	 * reads as a log entry of the day it was done.
+	 * Takes the entry at `index` out of one note and puts `entry` at the top of
+	 * the log of another, or of the same one: a plan item that is done, one put
+	 * back, or an entry moved to another task. `reopen` makes a finished task
+	 * open again.
 	 */
-	async setEntryChecked(path: string, index: number, checked: boolean): Promise<void> {
-		await this.app.vault.process(this.requireFile(path), (content) => setEntryChecked(content, index, checked, today()));
-		await this.syncFromLog(path);
+	async moveEntry(from: string, index: number, to: string, entry: ProgressEntry, reopen = false): Promise<void> {
+		if (from === to) {
+			await this.writeLog(to, (content) => insertProgressEntry(removeProgressEntry(content, index), entry, this.noteLang(to)), reopen);
+			return;
+		}
+		// Written to its new place first: if a write fails, nothing is lost.
+		await this.writeLog(to, (content) => insertProgressEntry(content, entry, this.noteLang(to)), reopen);
+		await this.deleteProgress(from, index);
 	}
 
-	/** Removes the entry at `index` (0 = first in the note), then updates the frontmatter from the latest remaining entry. */
+	/** Removes the entry at `index` (0 = first in the note), then updates the frontmatter from what is left. */
 	async deleteProgress(path: string, index: number): Promise<void> {
-		await this.app.vault.process(this.requireFile(path), (content) => removeProgressEntry(content, index));
-		await this.syncFromLog(path);
+		await this.writeLog(path, (content) => removeProgressEntry(content, index));
 	}
 
-	/**
-	 * Copies the status of the latest entry (by date) into the frontmatter.
-	 * A task that has not started counts as started once it has an entry.
-	 * Left as it is when the log is empty.
-	 */
-	private async syncFromLog(path: string): Promise<void> {
-		const content = await this.app.vault.read(this.requireFile(path));
-		const latest = latestEntry(parseProgressLog(content).entries);
-		if (!latest) return;
-		const patch: TaskPatch = {};
-		if (latest.status) patch.status = latest.status;
-		else if (this.getTask(path)?.status === '未开始') patch.status = '进行中';
-		if (latest.status === '已完成') patch.done = latest.end ?? latest.date;
-		if (Object.keys(patch).length) await this.updateTask(path, patch);
+	/** Changes the log in one step, then the `status` to what the log now says (see statusFromLog). */
+	private async writeLog(path: string, change: (content: string) => string, reopen = false): Promise<void> {
+		let before = '';
+		let after = '';
+		await this.app.vault.process(this.requireFile(path), (content) => {
+			before = content;
+			after = change(content);
+			return after;
+		});
+		const log = parseProgressLog(after).entries;
+		const current = this.getTask(path)?.status ?? '未开始';
+		const status = statusFromLog(parseProgressLog(before).entries, log, current, reopen);
+		if (!status) return;
+		const patch: TaskPatch = { status };
+		const latest = latestEntry(log);
+		if (status === '已完成' && latest) patch.done = latest.end ?? latest.date;
+		await this.updateTask(path, patch);
 	}
 
 	/** Saves a new order for siblings: the given paths get order 0, 10, 20, … */

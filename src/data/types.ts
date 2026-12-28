@@ -36,6 +36,10 @@ export interface Task {
 	order?: number;
 	/** Date the task was finished, YYYY-MM-DD. */
 	done?: string;
+	/** What the task is meant to achieve. */
+	aim?: string;
+	/** Day the aim should be reached, YYYY-MM-DD; separate from the due date. */
+	aimBy?: string;
 	/** Colour chosen for a top-level task, `#rrggbb`. Branches take shades of it. */
 	color?: string;
 }

@@ -6,9 +6,11 @@ export interface DisplayPrefs {
 	showPriority: boolean;
 	/** Default width of the project panel beside the timeline, in px. */
 	sideWidth: number;
+	/** First day of a week in the activity list: 0 = Monday … 6 = Sunday. */
+	weekStart: number;
 }
 
-export const DEFAULT_DISPLAY: DisplayPrefs = { showPriority: false, sideWidth: 380 };
+export const DEFAULT_DISPLAY: DisplayPrefs = { showPriority: false, sideWidth: 380, weekStart: 0 };
 
 /** How the view was left on this device: filters, panel width, the activity drawer. */
 export interface ViewState {

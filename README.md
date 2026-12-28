@@ -10,12 +10,15 @@ Keep track of long-running research on a timeline: what each part of a project i
 
 - **Timeline.** All your projects by day, week or month. Bars show when work moved, how long it has been quiet and what is blocked.
 - **Branches.** Split a task into parts, and those into smaller ones. Progress is counted from finished branches, so there are no percentages to fill in.
-- **Progress log.** One line per entry: a date and what happened. Add details, or make it a to-do for the next step.
+- **Plan.** What each project and branch still has to do, and what it is aiming for. Finish an item with one click and it becomes that day's progress, notes included.
+- **Progress log.** One line per entry: a date and what happened, with details if you need them.
 - **Project home.** One page that shows how a project got to where it is, today at the top.
 - **Problems and ideas.** Write down a problem, the ideas you tried for it, and how each ended and why.
 - **Weekly summary.** Copy what happened in a day or week as Markdown, for a report or a meeting.
 
 Works on desktop and mobile, follows your theme, in English and Chinese.
+
+![Plan page with goals, open items and progress](docs/images/en-plan.png)
 
 | Project home | A problem and the ideas tried for it |
 | --- | --- |

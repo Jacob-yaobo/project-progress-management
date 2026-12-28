@@ -1,6 +1,6 @@
 import { App, PluginSettingTab, Setting, normalizePath } from 'obsidian';
 import type ProjectProgressPlugin from './main';
-import { type LanguagePref, t } from './i18n';
+import { type LanguagePref, t, weekdayName } from './i18n';
 import { clampSide, DEFAULT_DISPLAY } from './ui/viewState';
 
 export interface ProjectProgressSettings {
@@ -14,6 +14,8 @@ export interface ProjectProgressSettings {
 	showPriority: boolean;
 	/** Default width of the project panel beside the timeline, in px. */
 	sideWidth: number;
+	/** First day of a week in the activity list: 0 = Monday … 6 = Sunday. */
+	weekStart: number;
 }
 
 export const DEFAULT_SETTINGS: ProjectProgressSettings = {
@@ -22,6 +24,7 @@ export const DEFAULT_SETTINGS: ProjectProgressSettings = {
 	titlesBackfilled: false,
 	showPriority: DEFAULT_DISPLAY.showPriority,
 	sideWidth: DEFAULT_DISPLAY.sideWidth,
+	weekStart: DEFAULT_DISPLAY.weekStart,
 };
 
 export class ProjectProgressSettingTab extends PluginSettingTab {
@@ -66,6 +69,17 @@ export class ProjectProgressSettingTab extends PluginSettingTab {
 						this.display();
 					}),
 			);
+
+		new Setting(containerEl)
+			.setName(t('setWeekStart'))
+			.setDesc(t('setWeekStartDesc'))
+			.addDropdown((dropdown) => {
+				for (let day = 0; day < 7; day++) dropdown.addOption(String(day), weekdayName(day));
+				dropdown.setValue(String(this.plugin.settings.weekStart)).onChange(async (value) => {
+					this.plugin.settings.weekStart = Number(value);
+					await this.plugin.saveDisplay();
+				});
+			});
 
 		new Setting(containerEl)
 			.setName(t('setShowPriority'))

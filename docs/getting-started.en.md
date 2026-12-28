@@ -35,27 +35,37 @@ To see it with content first, open the [example vault](../example-vault-en) as a
 
 - **Top bar.** Pick all projects, one top-level task or a project tag. Switch between **Day**, **Week** and **Month**. **Today** scrolls back to today. **Filter** hides done or cancelled tasks, or shows only blocked, overdue or high-priority ones.
 - **Rows.** The circle before a name is the task's own status: half-filled for in progress, ✓ for done, a red ! for blocked, a pause sign for paused, a dashed ring for not started, a crossed ring for cancelled. The ⓘ next to **Tasks** opens the legend.
-- **Bars.** A bar runs from start to due date and only shows time. The dark part runs from the first to the last log entry. The dotted line runs from the last entry to today: how long the task has been quiet. Red stripes mean blocked, gray stripes paused. Dots are log entries, and dashed dots are open to-dos.
+- **Bars.** A bar runs from start to due date and only shows time. The dark part runs from the first to the last log entry. The dotted line runs from the last entry to today: how long the task has been quiet. Red stripes mean blocked, gray stripes paused. Dots are log entries, and hollow dots are plan items: dashed when still to do, amber when overdue, red when blocked.
 - **Branches.** Hover over a row and click **＋** at its end to add a branch. The arrow opens or closes branches; with Alt held, every level below too. The squares after a bar count finished branches at every level below.
-- **Project panel.** Click a task to see the whole project it belongs to: how many branches are done, what needs attention, the branch tree with each task's log, and open to-dos. Drag the divider to resize the panel.
-- **Activity.** Below the timeline: recent entries, or those of one day or week. You can copy a day or week as Markdown for a report.
+- **Project panel.** Click a top-level task to see the whole project: how many branches are done, what needs attention, the branch tree, and the plan and progress of every branch. Click a branch to see only its own. Drag the divider to resize the panel.
+- **Activity.** Below the timeline: recent entries, or those of one day or week, for all projects, grouped by project and branch. The first day of the week is in the settings. You can copy a day or week as Markdown for a report.
 - **Project home.** Click **Project home** in the panel, or the sprout icon at the end of a top-level row. Today is at the top and earlier days are below; each line is a branch and each leaf a log entry. Choose how much to show: **Titles**, **Main points** or **Everything**.
 - **Problems and ideas.** When logging progress, set the type to **Problem**. It appears as a dark blue **?**; click it to open its page. There you can **Add idea**, **Log attempt** each time you try one, and **Settle** it as adopted or closed with the reason. The problem itself can be settled too.
 
-## 4. Common tasks
+## 4. The plan
+
+Switch to **Plan** in the top bar, or click **Plan n** on a timeline row. The timeline holds what happened; the plan holds what is still to do.
+
+- **By project or by date.** One card per project with all of its branches, or everything sorted into overdue, next 7 days, later and no date.
+- **Goals.** Each project and branch can have a goal in one line and a day to reach it. Click **Set a goal**, or a goal to change it.
+- **Add an item.** Click **＋** beside a branch and write one line; the date is optional. For notes, a status or the reason it is blocked, use **Add entry** at the top right.
+- **Finish an item.** Click its circle. It becomes today's progress with its notes, and keeps the date it was planned for. You can undo this or edit the notes from the message at the bottom.
+- **Put it back.** Click the pencil on a progress entry and choose **Back to plan**.
+- **Status.** Not started, in progress or blocked. Blocked asks for the reason. The task's status follows; when everything planned is done, you decide whether to mark the task done.
+
+## 5. Common tasks
 
 | To… | Do this |
 | --- | --- |
 | Create a task | **New task** in the top bar |
-| Split a task | **＋** at the end of its row, or **＋ Branch** in the panel |
-| Log progress | **Log progress** at the bottom of the panel: pick the task, date and status, and write one line |
-| Plan a next step | Tick “add as a to-do” when logging progress |
-| Edit or delete a task | The icons under an opened branch, or the **⋯** menu for the project. Deleted notes go to your Obsidian trash |
+| Split a task | **＋** at the end of its row, **Add branch** on the plan, or in the panel's **⋯** menu |
+| Plan something, log progress or a problem | **Add entry** at the bottom of the panel or at the top right of the plan: pick the type and the task, and write one line |
+| Edit or delete a task | The **⋯** menu of the panel, for the task you selected. Deleted notes go to your Obsidian trash |
 | Copy a project as Markdown, or change its color | The **⋯** menu |
 
-The task's status follows its latest log entry, so you don't have to update it separately. Renaming a task renames its note and the notes of its branches.
+The task's status follows its plan and its progress, so you don't have to update it separately. Renaming a task renames its note and the notes of its branches.
 
-## 5. What a task note looks like
+## 6. What a task note looks like
 
 ```markdown
 ---
@@ -71,7 +81,7 @@ Free text about the task. The plugin leaves it alone.
 
 ## Progress log
 
-- [ ] 2027-01-29 · Send the diary reminder to group B
+- [ ] 2027-01-29 · not started · Send the diary reminder to group B
 - 2027-01-21 · blocked · Waiting for new wristbands
 	- Ordered on Monday
 - 2027-01-18 · Tried the sleep diary with 10 people
@@ -81,12 +91,12 @@ Free text about the task. The plugin leaves it alone.
 - `status` is `not started`, `in progress`, `paused`, `blocked`, `done` or `cancelled`. The timeline warns you about a word it does not know.
 - Dates are written as `YYYY-MM-DD`. Leave out `due` for a task without an end.
 - `parent` is optional: a link in quotes to the task this is a branch of.
-- Log entries go under `## Progress log`, newest first: a date, the status if it changed, and what happened, separated by ` · `. Indented lines below an entry are its details. `- [ ]` makes it an open to-do.
+- Log entries go under `## Progress log`, newest first: a date and what happened, separated by ` · `. Indented lines below an entry are its details. `- [ ]` makes it a plan item, which can do without a date.
 - `priority` is optional: `high`, `medium` or `low`.
 
 Notes can also be in Chinese (`status: 进行中`, `## 进度记录`), and both can sit in one vault. New top-level tasks are written in your interface language and branches in their parent's; existing notes keep their language.
 
-## 6. Questions
+## 7. Questions
 
 **The timeline is empty.** Check that your notes are in the tasks folder and have `type: task`.
 

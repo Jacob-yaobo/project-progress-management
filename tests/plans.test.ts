@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import { finishedFromPlan, finishPlan, joinPlan, splitPlan, statusFromLog, withPlanStatus } from '../src/data/plans';
+import { formatEntryLines, parseProgressLog, type ProgressEntry } from '../src/data/progressLog';
+import { TaskStore } from '../src/data/taskStore';
+import { FakeVault } from './fakeVault';
+import { planBuckets, planItems } from '../src/ui/timeline/plans';
+import type { TaskRecord } from '../src/data/types';
+
+const F = 'Projects/tasks';
+const plan = (o: Partial<ProgressEntry> = {}): ProgressEntry => ({ date: '2026-12-20', status: '未开始', note: '写综述', checked: false, ...o });
+const parse = (body: string) => parseProgressLog(`## 进度记录\n\n${body}\n`).entries;
+
+describe('plan items in a note', () => {
+	it('reads and writes one without a date', () => {
+		const [entry] = parse('- [ ] 定投稿期刊');
+		expect(entry).toMatchObject({ date: '', note: '定投稿期刊', checked: false });
+		expect(formatEntryLines({ ...entry!, status: '进行中' })).toEqual(['- [ ] 进行中 · 定投稿期刊']);
+		expect(parse('- [ ] 进行中 · 定投稿期刊')[0]).toMatchObject({ date: '', status: '进行中', note: '定投稿期刊' });
+		// Without a date, only an open box makes a line an entry.
+		expect(parse('- [x] 定投稿期刊')).toEqual([]);
+		expect(parse('- 定投稿期刊')).toEqual([]);
+	});
+
+	it('takes its own lines out of the details and leaves the rest alone', () => {
+		const details = '- 原定：2026-12-20 · 受阻\n- 受阻原因：等签字\n- 说明\n\t- 更细';
+		expect(splitPlan(details)).toEqual({ origin: { date: '2026-12-20', status: '受阻' }, reason: '等签字', rest: '- 说明\n\t- 更细' });
+		expect(joinPlan(splitPlan(details))).toBe(details);
+		expect(joinPlan(splitPlan(details), 'en')).toBe('- Planned for: 2026-12-20 · blocked\n- Blocked by: 等签字\n- 说明\n\t- 更细');
+		expect(splitPlan(joinPlan({ origin: { status: '未开始' } }, 'en'))).toEqual({ origin: { status: '未开始' } });
+	});
+
+	it('keeps notes, date and status when it is finished', () => {
+		const done = finishPlan(plan({ status: '受阻', details: '- 受阻原因：等签字\n- 说明' }), '2026-12-18');
+		expect(done).toEqual({ date: '2026-12-18', note: '写综述', checked: true, details: '- 原定：2026-12-20 · 受阻\n- 受阻原因：等签字\n- 说明' });
+		expect(parse(formatEntryLines(done).join('\n'))[0]).toEqual(done);
+	});
+
+	it('drops the reason once it is not blocked any more', () => {
+		expect(withPlanStatus(plan({ status: '受阻', details: '- 受阻原因：等签字' }), '进行中')).toEqual(plan({ status: '进行中' }));
+	});
+});
+
+describe('the status of a task', () => {
+	const did: ProgressEntry = { date: '2026-12-10', note: 'x' };
+	it('follows its plan and its progress', () => {
+		expect(statusFromLog([], [plan()], '未开始')).toBeUndefined();
+		expect(statusFromLog([], [plan({ status: '进行中' })], '未开始')).toBe('进行中');
+		expect(statusFromLog([], [did], '未开始')).toBe('进行中');
+		expect(statusFromLog([], [plan({ status: '受阻' }), did], '进行中')).toBe('受阻');
+		expect(statusFromLog([plan({ status: '受阻' })], [plan()], '受阻')).toBe('未开始');
+	});
+
+	it('leaves paused and finished tasks alone unless something goes back to the plan', () => {
+		for (const status of ['已完成', '已取消', '暂停中'] as const) expect(statusFromLog([], [did], status)).toBeUndefined();
+		expect(statusFromLog([did], [plan()], '已完成', true)).toBe('未开始');
+	});
+
+	it('asks to finish a task only when a plan led there', () => {
+		const rec = (log: ProgressEntry[]) => ({ task: { path: 'A.md', title: 'A', project: '', status: '进行中', start: '' }, description: '', log }) as TaskRecord;
+		expect(finishedFromPlan(rec([did]))).toBe(false);
+		expect(finishedFromPlan(rec([finishPlan(plan(), '2026-12-10')]))).toBe(true);
+		expect(finishedFromPlan(rec([plan(), finishPlan(plan(), '2026-12-10')]))).toBe(false);
+	});
+});
+
+describe('the plan of several tasks', () => {
+	it('is grouped by date, undated items last', () => {
+		const log = [plan({ date: '', note: 'd' }), plan({ date: '2027-01-30', note: 'c' }), plan({ date: '2026-12-15', note: 'b' }), plan({ date: '2026-12-10', note: 'a' }), { date: '2026-12-01', note: 'done' }];
+		const items = planItems([{ task: { path: 'A.md', title: 'A', project: '', status: '进行中', start: '' }, description: '', log }]);
+		expect(planBuckets(items, '2026-12-12').map((b) => [b.name, b.items.map((i) => i.entry.note)])).toEqual([
+			['planLate', ['a']],
+			['planWeek', ['b']],
+			['planLater', ['c']],
+			['planNoDate', ['d']],
+		]);
+	});
+});
+
+describe('writing plans to notes', () => {
+	const setup = (body: string, fm: Record<string, unknown> = {}) => {
+		const vault = new FakeVault().add(`${F}/A.md`, { type: 'task', status: '进行中', ...fm }, body).add(`${F}/B.md`, { type: 'task', status: '未开始' });
+		return { vault, store: new TaskStore(vault.app(), () => F) };
+	};
+	const body = (vault: FakeVault, name: string) => vault.notes.get(`${F}/${name}.md`)!.body;
+
+	it('moves a finished item in one write and back again', async () => {
+		const { vault, store } = setup('## 进度记录\n\n- [ ] 2026-12-20 · 未开始 · 写综述\n\t- 说明\n- 2026-12-01 · 旧的\n');
+		const before = parseProgressLog(body(vault, 'A')).entries[0]!;
+		const done = finishPlan(before, '2026-12-12');
+		await store.moveEntry(`${F}/A.md`, 0, `${F}/A.md`, done);
+		expect(body(vault, 'A')).toBe('## 进度记录\n\n- [x] 2026-12-12 · 写综述\n\t- 原定：2026-12-20 · 未开始\n\t- 说明\n- 2026-12-01 · 旧的\n');
+		await store.moveEntry(`${F}/A.md`, 0, `${F}/A.md`, before);
+		expect(body(vault, 'A')).toBe('## 进度记录\n\n- [ ] 2026-12-20 · 未开始 · 写综述\n\t- 说明\n- 2026-12-01 · 旧的\n');
+	});
+
+	it('moves an entry to another task and starts that one', async () => {
+		const { vault, store } = setup('## 进度记录\n\n- 2026-12-02 · 读完\n');
+		await store.moveEntry(`${F}/A.md`, 0, `${F}/B.md`, { date: '2026-12-02', note: '读完' });
+		expect(parseProgressLog(body(vault, 'A')).entries).toEqual([]);
+		expect(parseProgressLog(body(vault, 'B')).entries).toHaveLength(1);
+		expect(vault.fm(`${F}/B.md`)?.status).toBe('进行中');
+	});
+
+	it('opens a finished task again when an entry goes back to its plan', async () => {
+		const { vault, store } = setup('## 进度记录\n\n- [x] 2026-12-02 · 读完\n- 2026-12-01 · 开始\n', { status: '已完成', done: '2026-12-02' });
+		await store.moveEntry(`${F}/A.md`, 0, `${F}/A.md`, plan({ note: '读完' }), true);
+		expect(vault.fm(`${F}/A.md`)?.status).toBe('进行中');
+		expect(vault.fm(`${F}/A.md`)?.done).toBeUndefined();
+	});
+
+	it('saves and clears an aim', async () => {
+		const { vault, store } = setup('');
+		await store.updateTask(`${F}/A.md`, { aim: ' 投出去 ', aimBy: '2027-01-10' });
+		vault.settle();
+		expect(store.getTask(`${F}/A.md`)).toMatchObject({ aim: '投出去', aimBy: '2027-01-10' });
+		await store.updateTask(`${F}/A.md`, { aim: '', aimBy: '' });
+		expect(vault.fm(`${F}/A.md`)).toEqual({ type: 'task', status: '进行中' });
+	});
+});

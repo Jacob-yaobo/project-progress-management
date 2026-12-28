@@ -1010,10 +1010,23 @@
 	background: var(--color-green, #2f855a);
 }
 
-/* An open to-do (`- [ ]`): a plan, not something that happened. */
+/* A plan item (`- [ ]`): not something that happened yet. */
 .pp-dot.is-todo {
 	background: var(--background-primary);
-	border: 1.5px dashed var(--pp-amber);
+	border: 1.5px dashed var(--pp-c, var(--pp-primary));
+}
+
+.pp-dot.is-todo.is-late {
+	border: 1.5px solid var(--pp-amber);
+}
+
+.pp-dot.is-todo.is-stuck {
+	border: 1.5px solid var(--pp-red);
+}
+
+/* The entry just logged. */
+.pp-dot.is-fresh {
+	box-shadow: 0 0 0 4px color-mix(in srgb, var(--pp-c, var(--pp-primary)) 28%, transparent);
 }
 
 /* Tasks under a task with branches, one segment each, coloured by status. */
@@ -1185,7 +1198,15 @@
 
 .pp-legend-dot.is-todo {
 	background: transparent;
-	border: 1.5px dashed var(--pp-amber);
+	border: 1.5px dashed var(--pp-primary);
+}
+
+.pp-legend-dot.is-todo.is-late {
+	border: 1.5px solid var(--pp-amber);
+}
+
+.pp-legend-dot.is-todo.is-stuck {
+	border: 1.5px solid var(--pp-red);
 }
 
 .pp-legend-today {
@@ -1223,15 +1244,13 @@
 	font-weight: 700;
 }
 
-.pp-recent ul,
-.pp-log {
+.pp-recent ul {
 	list-style: none;
 	margin: 0;
 	padding: 0;
 }
 
-.pp-recent li,
-.pp-log > li {
+.pp-recent li {
 	display: grid;
 	grid-template-columns: 100px minmax(0, 1fr);
 	gap: 12px;
@@ -1239,8 +1258,7 @@
 	border-bottom: 1px solid var(--background-modifier-border);
 }
 
-.pp-recent li:last-child,
-.pp-log > li:last-child {
+.pp-recent li:last-child {
 	border-bottom: 0;
 }
 
@@ -1445,25 +1463,6 @@
 		0 0 0 4px var(--pp-swatch, var(--text-muted));
 }
 
-.pp-entry-check {
-	margin: 2px 0 0;
-	accent-color: var(--pp-c, var(--pp-primary));
-	cursor: pointer;
-}
-
-.pp-detail .pp-log > li {
-	grid-template-columns: 16px 76px minmax(0, 1fr);
-	gap: 10px;
-}
-
-.pp-log > li.is-todo .pp-entry-note {
-	font-weight: 600;
-}
-
-.pp-todo-check {
-	align-self: flex-start;
-}
-
 .pp-recent .pp-color-mark {
 	margin-right: 6px;
 	vertical-align: 1px;
@@ -1595,49 +1594,83 @@
 	gap: 10px;
 }
 
-.pp-period-group {
-	padding: 10px 12px 2px;
-	border-left: 3px solid var(--pp-c, var(--interactive-accent));
-	border-radius: 10px;
-	background: var(--background-secondary);
-}
-
 .pp-period-group-head {
 	display: flex;
 	flex-wrap: wrap;
-	align-items: baseline;
-	gap: 4px 10px;
-	padding-bottom: 4px;
+	align-items: center;
+	gap: 2px 8px;
+	padding: 6px 10px;
+	border-radius: var(--pp-radius-s);
+	background: color-mix(in srgb, var(--pp-c, var(--pp-primary)) 10%, transparent);
 	font-size: var(--font-ui-smaller);
 }
 
 .pp-view button.pp-period-root {
-	font-size: var(--font-ui-medium);
+	font-size: var(--font-ui-small);
 	font-weight: 600;
-	text-decoration: none;
 }
 
-.pp-recent .pp-period-list li {
-	grid-template-columns: 84px minmax(0, 1fr) auto;
-	align-items: baseline;
-	padding: 8px 0;
+/* One branch: its name on the left, its entries along a line in its colour. */
+.pp-period-branch {
+	display: grid;
+	grid-template-columns: 150px minmax(0, 1fr);
+	gap: 12px;
+	padding: 6px 10px 0;
 }
 
-.pp-recent .pp-period-list li.no-date {
-	grid-template-columns: minmax(0, 1fr) auto;
+.pp-view button.pp-period-name {
+	justify-self: start;
+	align-self: start;
+	max-width: 100%;
+	padding: 5px 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: var(--pp-fs-s);
+	font-weight: 500;
+	line-height: 20px;
+	text-align: left;
 }
 
-.pp-period-group .pp-period-list li {
-	border-top: 1px solid var(--background-modifier-border);
-	border-bottom: 0;
+.pp-recent .pp-period-branch .pp-period-list {
+	margin: 0;
+	padding: 0;
+	border-left: 1.5px solid color-mix(in srgb, var(--pp-c, var(--pp-primary)) 45%, transparent);
+	list-style: none;
+}
+
+.pp-recent .pp-period-branch li {
+	position: relative;
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+	padding: 5px 0 5px 16px;
+	border: 0;
+	font-size: var(--font-ui-small);
+	line-height: 20px;
+}
+
+.pp-recent .pp-period-branch li::before {
+	content: '';
+	position: absolute;
+	left: -5px;
+	top: 11px;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--pp-c, var(--pp-primary));
 }
 
 .pp-period-date {
-	font-size: var(--font-ui-smaller);
+	flex: 0 0 84px;
+	white-space: nowrap;
+	font-size: var(--pp-fs-s);
 }
 
-.pp-period-wd {
-	margin-left: 4px;
+.pp-period-text {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
 }
 
 .pp-change {
@@ -1674,23 +1707,10 @@
 	border-right: 1px solid rgba(95, 180, 229, 0.75);
 }
 
-/* Phones: date above the weekday, chip under the text, navigation on its own line. */
-.is-compact .pp-recent .pp-period-list li {
-	grid-template-columns: 52px minmax(0, 1fr);
-}
-
-.is-compact .pp-recent .pp-period-list li.no-date {
+/* Phones: the branch's name goes above its entries. */
+.is-compact .pp-period-branch {
 	grid-template-columns: minmax(0, 1fr);
-}
-
-.is-compact .pp-period-wd {
-	display: block;
-	margin-left: 0;
-}
-
-.is-compact .pp-change {
-	grid-column: -2;
-	justify-self: start;
+	gap: 0;
 }
 
 .is-compact .pp-period-nav {
@@ -1802,25 +1822,6 @@
 
 .pp-view button.pp-btn-danger-text {
 	color: var(--pp-red);
-}
-
-.pp-entry-actions {
-	display: inline-flex;
-	gap: 10px;
-	margin-left: 8px;
-	opacity: 0;
-	transition: opacity 0.15s;
-}
-
-.pp-log > li:hover .pp-entry-actions,
-.pp-log > li:focus-within .pp-entry-actions {
-	opacity: 1;
-}
-
-@media (hover: none) {
-	.pp-entry-actions {
-		opacity: 1;
-	}
 }
 
 /* ---------- form controls ---------- */
@@ -2042,14 +2043,12 @@
 	padding: 16px;
 }
 
-.is-compact .pp-recent li,
-.is-compact .pp-log > li {
+.is-compact .pp-recent li {
 	grid-template-columns: 88px minmax(0, 1fr);
 	gap: 12px;
 }
 
-.is-compact .pp-recent li > :first-child,
-.is-compact .pp-log > li > :first-child {
+.is-compact .pp-recent li > :first-child {
 	white-space: nowrap;
 	font-size: var(--font-ui-small);
 }
@@ -2280,12 +2279,6 @@
 	gap: 8px;
 }
 
-/* The detail's log has a checkbox column too; keep it on narrow screens. */
-.is-compact .pp-detail .pp-log > li {
-	grid-template-columns: 16px 76px minmax(0, 1fr);
-	gap: 10px;
-}
-
 /* ---------- project panel (0.15.0): the whole project beside the timeline ---------- */
 .pp-ov {
 	gap: 14px;
@@ -2450,7 +2443,7 @@
 
 .pp-view button.pp-ov-row {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto auto;
+	grid-template-columns: minmax(0, 1fr) auto auto auto;
 	gap: 8px;
 	align-items: center;
 }
@@ -2532,59 +2525,6 @@
 .pp-ov-tag.is-due {
 	background: rgba(var(--color-yellow-rgb, 224, 172, 0), 0.18);
 	color: var(--text-warning, #b45309);
-}
-
-.pp-ov-detail {
-	margin: 2px 6px 10px 22px;
-	padding: 8px 12px;
-	border-left: 2px solid var(--pp-c, var(--pp-primary));
-	border-radius: 0 8px 8px 0;
-	background: var(--background-secondary);
-	font-size: var(--font-ui-small);
-}
-
-.pp-ov-detail > p {
-	margin: 0 0 6px;
-}
-
-.pp-ov-desc {
-	white-space: pre-wrap;
-}
-
-.pp-ov .pp-ov-detail .pp-log > li,
-.pp-ov .pp-ov-own .pp-log > li,
-.pp-ov .pp-ov-rootlog .pp-log > li {
-	grid-template-columns: 14px 56px minmax(0, 1fr);
-	gap: 8px;
-	padding: 6px 0;
-}
-
-.pp-ov-rootlog {
-	margin-top: 8px;
-}
-
-.pp-ov-rootlog summary {
-	cursor: pointer;
-	padding: 4px 6px;
-}
-
-/* ③ what comes next */
-.pp-ov-next ul {
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-
-.pp-ov-next li {
-	display: flex;
-	align-items: baseline;
-	gap: 8px;
-	padding: 4px 0;
-	font-size: var(--font-ui-small);
-}
-
-.pp-ov-next p {
-	margin: 0;
 }
 
 /* Actions stay at the bottom of the panel. */
@@ -2682,7 +2622,7 @@
 
 .pp-mark.is-todo {
 	background: transparent;
-	border: 1.5px dashed var(--pp-amber);
+	border: 1.5px dashed var(--pp-c, var(--pp-primary));
 }
 
 /* ---------- 0.17.0: the project panel counts leaf tasks ---------- */
@@ -2788,20 +2728,6 @@
 	color: var(--text-warning, #b45309);
 }
 
-/* An opened branch: actions, next steps, then the log */
-.pp-ov-detail-head {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 4px;
-	margin-bottom: 6px;
-}
-
-.pp-ov-detail-head p {
-	flex-basis: 100%;
-	margin: 0 0 2px;
-}
-
 .pp-view button.pp-btn.is-small {
 	height: 26px;
 	min-height: 26px;
@@ -2821,33 +2747,10 @@
 	color: var(--text-normal);
 }
 
-.pp-ov-todos,
 .pp-ov-log {
 	margin: 0;
 	padding: 0;
 	list-style: none;
-}
-
-.pp-ov-todos {
-	margin-bottom: 6px;
-}
-
-.pp-ov-todos > li {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 4px 8px;
-	border-radius: 6px;
-	background: color-mix(in srgb, var(--pp-amber) 10%, transparent);
-}
-
-.pp-ov-todos > li + li {
-	margin-top: 3px;
-}
-
-.pp-ov-todos .pp-entry-note {
-	flex: 1;
-	min-width: 0;
 }
 
 .pp-ov-log > li {
@@ -2877,16 +2780,6 @@
 	z-index: 1;
 }
 
-.pp-ov-log-date {
-	font-size: var(--font-ui-smaller);
-	font-variant-numeric: tabular-nums;
-	white-space: nowrap;
-}
-
-.pp-ov-log-body {
-	min-width: 0;
-}
-
 .pp-ov-chip-s {
 	display: inline-block;
 	margin-left: 6px;
@@ -2909,19 +2802,6 @@
 .pp-ov-chip-s.is-done {
 	background: color-mix(in srgb, var(--color-green, #2f855a) 14%, transparent);
 	color: var(--color-green, #2f855a);
-}
-
-.pp-ov-log .pp-entry-actions,
-.pp-ov-todos .pp-entry-actions {
-	gap: 0;
-	margin-left: 0;
-}
-
-.pp-ov-log > li:hover .pp-entry-actions,
-.pp-ov-log > li:focus-within .pp-entry-actions,
-.pp-ov-todos > li:hover .pp-entry-actions,
-.pp-ov-todos > li:focus-within .pp-entry-actions {
-	opacity: 1;
 }
 
 .pp-ov-log .pp-details-toggle .pp-details-chevron {
@@ -2965,12 +2845,6 @@
 	.pp-view .pp-row.is-selected button.pp-row-add {
 		opacity: 1;
 	}
-}
-
-.pp-view button.pp-ov-addbranch {
-	border: 1px solid var(--background-modifier-border);
-	background: var(--background-primary);
-	box-shadow: none;
 }
 
 /* ---------- 0.20.0: everything below is done, the task itself is not ---------- */
@@ -3925,4 +3799,646 @@
 	flex: none;
 	width: 1.2em;
 	text-overflow: clip;
+}
+
+/* ---------- 0.23.0: the plan ---------- */
+.pp-tabs .pp-count {
+	display: inline-block;
+	margin-left: 6px;
+}
+
+.pp-view .pp-tabs button.is-active {
+	font-weight: 600;
+}
+
+.theme-dark .pp-view .pp-count {
+	color: var(--pp-on-primary);
+}
+
+.pp-plan {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) var(--pp-side-width, 380px);
+	gap: 16px;
+	align-items: start;
+}
+
+.pp-app.is-narrow .pp-plan {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.pp-plan-main {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	min-width: 0;
+}
+
+.pp-plan-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 4px 14px;
+	font-size: var(--pp-fs-s);
+}
+
+.pp-plan h2,
+.pp-plan h3,
+.pp-plan h4,
+.pp-plan p,
+.pp-plan ul {
+	margin: 0;
+}
+
+.pp-plan-head h2 {
+	font-size: var(--pp-fs-l);
+	font-weight: 600;
+	color: var(--pp-heading);
+}
+
+.pp-plan-card {
+	overflow: hidden;
+}
+
+.pp-plan-card.is-selected {
+	box-shadow: 0 0 0 1.5px var(--pp-c, var(--pp-primary));
+}
+
+.pp-plan-card-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 8px;
+	padding: 12px 14px 6px;
+}
+
+.pp-plan-card h3 {
+	font-size: 16px;
+	font-weight: 600;
+	line-height: 1.3;
+}
+
+.pp-plan-card h3 button.pp-link {
+	text-align: left;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+.pp-view button.pp-plan-quiet {
+	border-color: transparent;
+	color: var(--text-muted);
+	font-weight: 400;
+}
+
+.pp-plan-lane {
+	padding: 6px 0;
+	border-top: 1px solid var(--pp-hairline);
+}
+
+.pp-plan-lane-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 28px;
+	padding: 0 14px;
+}
+
+.pp-plan-lane h4 {
+	min-width: 0;
+	font-size: var(--font-ui-small);
+	font-weight: 600;
+	line-height: 1.35;
+	overflow-wrap: anywhere;
+}
+
+.pp-plan-lane-head > .pp-small {
+	white-space: nowrap;
+}
+
+/* What a project or a branch is meant to achieve. */
+.pp-plan-aim {
+	padding: 0 14px 4px 38px;
+}
+
+.pp-plan-aim.is-root {
+	padding: 0 14px 12px 32px;
+}
+
+.pp-view button.pp-aim {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 12px;
+	min-height: 24px;
+	font-size: var(--pp-fs-s);
+	line-height: 1.5;
+	text-align: left;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+.pp-aim b {
+	font-weight: 600;
+}
+
+.pp-view button.pp-aim.is-empty,
+.pp-aim-by {
+	color: var(--text-muted);
+}
+
+.pp-aim-form,
+.pp-plan-add {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 8px;
+}
+
+.pp-aim-form .is-wide {
+	flex: 1 1 220px;
+}
+
+.pp-plan-add {
+	padding: 6px 14px 8px 38px;
+}
+
+.pp-plan-add input[type='text'] {
+	flex: 1 1 180px;
+	min-width: 0;
+}
+
+/* One plan item: circle, text, status, date. */
+.pp-plan-row {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-height: 38px;
+	padding: 3px 12px 3px 8px;
+}
+
+.pp-plan-row:hover {
+	background: var(--background-modifier-hover);
+}
+
+.pp-view button.pp-plan-check {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	min-height: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: none;
+	box-shadow: none;
+	cursor: pointer;
+}
+
+.pp-plan-check > span {
+	width: 18px;
+	height: 18px;
+	box-sizing: border-box;
+	border: 1.5px solid var(--pp-c, var(--pp-primary));
+	border-radius: 50%;
+}
+
+.pp-plan-row.is-blocked .pp-plan-check > span {
+	border-color: var(--pp-red);
+}
+
+.pp-plan-check:hover > span,
+.pp-plan-check:focus-visible > span {
+	background: color-mix(in srgb, var(--pp-c, var(--pp-primary)) 28%, transparent);
+}
+
+.pp-plan-body {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	padding: 3px 0;
+}
+
+.pp-view button.pp-plan-text {
+	max-width: 100%;
+	font-size: var(--font-ui-small);
+	line-height: 20px;
+	text-align: left;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+.pp-plan-place,
+.pp-plan-why,
+.pp-entry-place,
+.pp-entry-origin {
+	font-size: var(--font-ui-smaller);
+	line-height: 18px;
+	color: var(--text-muted);
+	overflow-wrap: anywhere;
+}
+
+.pp-plan-why {
+	color: color-mix(in srgb, var(--pp-red) 80%, var(--text-normal));
+}
+
+.pp-entry-origin {
+	color: color-mix(in srgb, var(--color-green, #2f855a) 65%, var(--text-normal));
+}
+
+.pp-plan-end {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.pp-view select.pp-plan-status {
+	width: auto;
+	height: 22px;
+	min-height: 22px;
+	padding: 0 10px;
+	border: 0;
+	border-radius: 999px;
+	background-color: var(--pp-sunken);
+	background-image: none;
+	font-size: var(--pp-fs-xs);
+	font-weight: 500;
+	text-align: center;
+	text-align-last: center;
+}
+
+.pp-view select.pp-plan-status.is-active {
+	background-color: color-mix(in srgb, var(--pp-accent-line) 16%, transparent);
+	color: var(--pp-primary);
+}
+
+.pp-view select.pp-plan-status.is-blocked {
+	background-color: var(--pp-red-soft);
+	color: color-mix(in srgb, var(--pp-red) 80%, var(--text-normal));
+}
+
+.pp-plan-date {
+	min-width: 76px;
+	font-size: var(--font-ui-smaller);
+	text-align: right;
+	white-space: nowrap;
+	color: var(--text-muted);
+}
+
+.pp-plan-date.is-late {
+	color: color-mix(in srgb, var(--pp-amber) 75%, var(--text-normal));
+	font-weight: 600;
+}
+
+.pp-view button.pp-notes-toggle {
+	max-width: 100%;
+	font-size: var(--font-ui-smaller);
+	line-height: 18px;
+	color: var(--text-muted);
+}
+
+.pp-notes-toggle .pp-details-chevron {
+	padding-top: 3px;
+	color: inherit;
+}
+
+.pp-notes-line {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.pp-plan-body .pp-entry-details,
+.pp-entry-body .pp-entry-details {
+	align-self: stretch;
+}
+
+/* Beside the plan: what the chosen project has done, day by day. */
+.pp-plan-side {
+	position: sticky;
+	top: 66px;
+	max-height: calc(100vh - 120px);
+	box-sizing: border-box;
+	padding: 18px 16px;
+	overflow-y: auto;
+}
+
+.is-narrow .pp-plan-side {
+	position: static;
+	max-height: none;
+}
+
+.pp-plan-side h3 {
+	font-size: 16px;
+	font-weight: 600;
+}
+
+.pp-plan-side > p {
+	padding: 2px 0 10px;
+}
+
+.pp-plan-day {
+	padding: 8px 0 4px;
+	border-top: 1px solid var(--pp-hairline);
+}
+
+.pp-plan-day h4 {
+	font-size: var(--pp-fs-xs);
+	font-weight: 600;
+}
+
+.pp-plan-day h4 .pp-muted {
+	font-weight: 400;
+}
+
+.pp-plan-day ul {
+	padding: 0;
+	list-style: none;
+}
+
+/* One finished entry or problem. */
+.pp-entry-row,
+.pp-ov-log > li.pp-entry-row {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	padding: 5px 0;
+	border-radius: var(--pp-radius-s);
+}
+
+.pp-entry-row .pp-mark {
+	margin: 7px 0 0;
+}
+
+.pp-entry-ask,
+.pp-legend-ask {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 14px;
+	height: 14px;
+	border-radius: 50%;
+	background: var(--pp-primary);
+	color: var(--pp-on-primary);
+	font-size: 10px;
+	font-style: normal;
+	font-weight: 700;
+	line-height: 14px;
+}
+
+.pp-entry-ask {
+	margin: 4px -3px 0;
+	position: relative;
+	z-index: 1;
+}
+
+.pp-entry-body {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+}
+
+.pp-entry-row .pp-entry-note {
+	font-size: var(--font-ui-small);
+	line-height: 22px;
+	text-align: left;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+.pp-entry-row .pp-ov-chip-s {
+	margin: 0;
+}
+
+.pp-entry-row.is-fresh {
+	background: color-mix(in srgb, var(--color-green, #2f855a) 14%, transparent);
+	box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-green, #2f855a) 14%, transparent);
+}
+
+/* In the project panel */
+.pp-ov.is-sheet,
+.is-compact .pp-detail.pp-ov {
+	padding-bottom: 0;
+}
+
+.pp-ov .pp-ov-foot,
+.pp-ov.is-sheet .pp-ov-foot {
+	margin-bottom: 0;
+	border-top: 1px solid var(--pp-hairline);
+	background: var(--background-primary);
+}
+
+.pp-view button.pp-ov-back {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	align-self: flex-start;
+	margin-left: -3px;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+
+.pp-view button.pp-ov-openplan {
+	font-size: var(--font-ui-smaller);
+	color: var(--pp-accent-line);
+}
+
+.pp-ov-plans .pp-plan-row {
+	padding: 3px 0;
+	border-top: 1px solid var(--pp-hairline);
+}
+
+.pp-ov-plans .pp-plan-check {
+	margin-left: -2px;
+}
+
+.pp-ov-plans p,
+.pp-ov-progress p {
+	margin: 0;
+}
+
+.pp-view .pp-ov-plans button.pp-ov-openplan,
+.pp-view .pp-ov-plans button.pp-ov-finish {
+	margin-top: 4px;
+}
+
+/* On the timeline */
+.pp-view button.pp-row-plan {
+	flex: none;
+	height: 20px;
+	min-height: 20px;
+	margin-left: auto;
+	padding: 0 8px;
+	border: 1px dashed var(--text-muted);
+	border-radius: 999px;
+	background: none;
+	box-shadow: none;
+	font-size: 11px;
+	font-weight: 500;
+	line-height: 18px;
+	white-space: nowrap;
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.pp-view button.pp-row-plan:hover {
+	border-style: solid;
+	color: var(--text-normal);
+}
+
+/* The buttons that show on hover take no room from the name until then. */
+.pp-view button.pp-row-plan ~ button.pp-row-home,
+.pp-view button.pp-row-plan ~ button.pp-row-add {
+	margin-left: 0;
+}
+
+.pp-view .pp-row:not(:hover):not(.is-selected) button.pp-row-plan ~ button:not(:focus-visible) {
+	width: 0;
+	margin-left: -6px;
+	overflow: hidden;
+}
+
+.pp-grid-card {
+	min-width: 0;
+	overflow: hidden;
+}
+
+.pp-legend-strip {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 18px;
+	padding: 9px 20px;
+	border-top: 1px solid var(--pp-hairline);
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+
+.pp-legend-strip > span {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+/* A short message with "undo", at the bottom of the view. */
+.pp-toast {
+	position: fixed;
+	left: 50%;
+	bottom: 24px;
+	z-index: 15;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 2px 14px;
+	box-sizing: border-box;
+	width: max-content;
+	max-width: calc(100% - 24px);
+	padding: 8px 8px 8px 16px;
+	border-radius: 10px;
+	background: var(--text-normal);
+	box-shadow: var(--pp-shadow-pop);
+	color: var(--background-primary);
+	font-size: var(--font-ui-small);
+	transform: translateX(-50%);
+}
+
+.pp-toast > span:first-child {
+	overflow-wrap: anywhere;
+	min-width: 0;
+}
+
+.pp-view .pp-toast button {
+	height: 28px;
+	min-height: 28px;
+	padding: 0 2px;
+	border: 0;
+	background: none;
+	box-shadow: none;
+	color: inherit;
+	font-size: var(--pp-fs-s);
+	font-weight: 600;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
+}
+
+.pp-view .pp-toast button.pp-toast-x {
+	padding: 0 6px;
+	text-decoration: none;
+}
+
+.is-compact .pp-toast {
+	bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+}
+
+/* The one form for plan items, progress and problems. */
+.pp-view .pp-kind {
+	flex-wrap: wrap;
+}
+
+.pp-form-hint {
+	margin: 0;
+}
+
+.pp-segmented.pp-tabs {
+	flex: none;
+}
+
+.is-compact .pp-plan-quiet {
+	margin-left: 14px;
+}
+
+.is-compact .pp-plan-lane-head,
+.is-compact .pp-plan-card-head {
+	padding-left: 12px;
+	padding-right: 12px;
+}
+
+.is-compact .pp-plan-row {
+	align-items: flex-start;
+	padding: 4px 12px 4px 6px;
+}
+
+.is-compact .pp-plan-row .pp-plan-body {
+	padding-top: 4px;
+}
+
+.is-compact .pp-plan-end {
+	flex-direction: column;
+	align-items: flex-end;
+	gap: 2px;
+	padding-top: 3px;
+}
+
+/* "Record" stays in reach at the bottom of the plan on phones. */
+.pp-plan-bar {
+	position: sticky;
+	bottom: 0;
+	z-index: 5;
+	margin: 0 -12px -32px;
+	padding: 10px 12px calc(14px + env(safe-area-inset-bottom, 0px));
+	border-top: 1px solid var(--pp-hairline);
+	background: var(--background-primary);
+}
+
+.pp-view .pp-plan-bar button.pp-btn {
+	width: 100%;
+	height: 44px;
+}
+
+@media (pointer: coarse) {
+	.pp-view button.pp-plan-check {
+		width: 40px;
+		height: 40px;
+	}
+
+	.pp-view select.pp-plan-status {
+		height: 30px;
+	}
 }

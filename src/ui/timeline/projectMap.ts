@@ -5,6 +5,7 @@
  * Pure functions, so they can be unit tested.
  */
 import { detailLines, isProblem, problemKey, problemsOf, type Problem } from '../../data/problems';
+import { splitPlan } from '../../data/plans';
 import type { ProgressEntry } from '../../data/progressLog';
 import type { TaskRecord, TaskStatus } from '../../data/types';
 import { isDate, toDay } from './dates';
@@ -88,7 +89,7 @@ function leavesOf(record: TaskRecord, today: string, problems: ReadonlyMap<strin
 				kind: problem ? 'problem' : kind === 'todo' ? 'log' : kind,
 				entry,
 				index,
-				lines: problem ? detailLines(problem.notes).filter((l) => l !== problem.title) : detailLines(entry.details),
+				lines: problem ? detailLines(problem.notes).filter((l) => l !== problem.title) : detailLines(splitPlan(entry.details).rest),
 				generic: !problem && GENERIC_RE.test(entry.note.trim()),
 				problem,
 			};

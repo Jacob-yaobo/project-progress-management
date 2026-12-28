@@ -10,7 +10,7 @@ export const PROGRESS_HEADINGS: Record<NoteLang, string> = { zh: '## 进度记�
 const CANONICAL_SEPARATOR = ' · ';
 
 export interface ProgressEntry {
-	/** YYYY-MM-DD; the start when the entry covers a period. */
+	/** YYYY-MM-DD; the start when the entry covers a period. Empty for a plan item without a date. */
 	date: string;
 	/** Last day of the period the entry covers, YYYY-MM-DD, if more than one day. */
 	end?: string;
@@ -23,9 +23,9 @@ export interface ProgressEntry {
 	progress?: number;
 	note: string;
 	/**
-	 * Checkbox in front of the entry: false for `- [ ]` (an open to-do),
-	 * true for `- [x]`. Undefined for a line without a box: shown unticked,
-	 * but it still counts as progress, unlike an open to-do.
+	 * Checkbox in front of the entry: false for `- [ ]` (a plan item, see
+	 * plans.ts), true for `- [x]`. Undefined for a line without a box, which
+	 * counts as progress too.
 	 */
 	checked?: boolean;
 	/**
@@ -36,7 +36,7 @@ export interface ProgressEntry {
 	details?: string;
 }
 
-/** An entry written as `- [ ]`: a to-do that is not done yet. */
+/** An entry written as `- [ ]`: planned, not done yet. */
 export const isOpenTodo = (entry: ProgressEntry): boolean => entry.checked === false;
 
 export interface ProgressLog {
@@ -56,7 +56,10 @@ const HEADING_RE = /^##\s+(?:进度记录|(progress log))\s*$/i;
 /** A heading of level 1 or 2 ends the progress section. */
 const SECTION_END_RE = /^#{1,2}\s/;
 
-/** Parses one list line such as `- 2026-12-08 · 进行中 · 62% · 说明`. Returns null if it is not an entry. */
+/**
+ * Parses one list line such as `- 2026-12-08 · 进行中 · 62% · 说明`. Returns
+ * null if it is not an entry. Only an open to-do may leave out the date.
+ */
 export function parseEntryLine(line: string): ProgressEntry | null {
 	const item = /^\s*[-*+]\s+(?:\[([ xX])\]\s+)?(.*)$/.exec(line);
 	if (!item?.[2]) return null;
@@ -67,8 +70,12 @@ export function parseEntryLine(line: string): ProgressEntry | null {
 
 	const first = fields.shift() ?? '';
 	const range = RANGE_RE.exec(first);
-	const date = range?.[1] ?? first;
-	if (!DATE_RE.test(date)) return null;
+	let date = range?.[1] ?? first;
+	if (!DATE_RE.test(date)) {
+		if (item[1] !== ' ') return null;
+		date = '';
+		fields.unshift(first);
+	}
 
 	const entry: ProgressEntry = { date, note: '' };
 	if (item[1] !== undefined) entry.checked = item[1] !== ' ';
@@ -171,7 +178,8 @@ export function parseProgressLog(note: string): ProgressLog {
 }
 
 export function formatEntry(entry: ProgressEntry, lang: NoteLang = 'zh'): string {
-	const fields = [entry.end && entry.end > entry.date ? `${entry.date}~${entry.end}` : entry.date];
+	const fields: string[] = [];
+	if (entry.date) fields.push(entry.end && entry.end > entry.date ? `${entry.date}~${entry.end}` : entry.date);
 	if (entry.status) fields.push(writeStatus(entry.status, lang));
 	if (entry.progress !== undefined) fields.push(`${Math.round(entry.progress)}%`);
 	if (entry.note.trim()) fields.push(entry.note.trim().replace(/\r?\n/g, ' '));
@@ -249,18 +257,14 @@ export function extractDescription(note: string): string {
 	return (section ? lines.slice(0, section.heading) : lines).join('\n').trim();
 }
 
-/**
- * Replaces lines of the entry at `index`: only the entry line, or with
- * `withDetails` the entry line and its details. `null` removes the entry and its details.
- */
-function editEntryLines(note: string, index: number, replacement: string[] | null, withDetails: boolean): string {
+/** Replaces the entry at `index` and its details with these lines; none removes it. */
+function editEntryLines(note: string, index: number, replacement: string[]): string {
 	const [frontmatter, body] = splitFrontmatter(note);
 	const eol = body.includes('\r\n') ? '\r\n' : '\n';
 	const lines = body.split(/\r?\n/);
 	const block = scanSection(lines).blocks[index];
 	if (!block) throw new Error(`Progress entry ${index} not found.`);
-	const end = replacement === null || withDetails ? block.end : block.at + 1;
-	lines.splice(block.at, end - block.at, ...(replacement ?? []));
+	lines.splice(block.at, block.end - block.at, ...replacement);
 	return frontmatter + lines.join(eol);
 }
 
@@ -269,28 +273,12 @@ function editEntryLines(note: string, index: number, replacement: string[] | nul
  * details included. Other lines, including unparsed ones, are kept.
  */
 export function replaceProgressEntry(note: string, index: number, entry: ProgressEntry): string {
-	return editEntryLines(note, index, formatEntryLines(entry, logLang(note)), true);
-}
-
-/**
- * Ticks or unticks the box of the entry at `index`, adding a box if the line
- * had none. Details stay as they are. With `date`, ticking an open to-do also
- * moves it to that day, so it becomes a log entry of the day it was done.
- */
-export function setEntryChecked(note: string, index: number, checked: boolean, date?: string): string {
-	const entry = parseProgressLog(note).entries[index];
-	if (!entry) throw new Error(`Progress entry ${index} not found.`);
-	const next: ProgressEntry = { ...entry, checked };
-	if (checked && date && isOpenTodo(entry)) {
-		next.date = date;
-		if (next.end && next.end <= date) delete next.end;
-	}
-	return editEntryLines(note, index, [formatEntry(next, logLang(note))], false);
+	return editEntryLines(note, index, formatEntryLines(entry, logLang(note)));
 }
 
 /** Removes the entry at `index` (0 = newest, as returned by parseProgressLog) and its details. */
 export function removeProgressEntry(note: string, index: number): string {
-	return editEntryLines(note, index, null, true);
+	return editEntryLines(note, index, []);
 }
 
 /** Returns the note with its free text replaced. Frontmatter and the progress section are kept. */
@@ -308,8 +296,8 @@ export function replaceDescription(note: string, description: string): string {
 /**
  * The entry that describes the task's current state: the one with the latest
  * date. Among entries on the same day, the one higher in the note wins, since
- * new entries go on top. Open to-dos (`- [ ]`) are plans, not progress, so
- * they are skipped.
+ * new entries go on top. Plan items (`- [ ]`) are not progress, so they are
+ * skipped.
  */
 export function latestEntry(entries: ProgressEntry[]): ProgressEntry | undefined {
 	let best: ProgressEntry | undefined;

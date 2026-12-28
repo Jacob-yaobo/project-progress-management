@@ -116,12 +116,12 @@ export interface IndexedEntry {
 /**
  * A task's entries in display order, whatever order they are written in
  * (an entry can be added later for an earlier day): open to-dos first,
- * soonest first; then the log, newest day first. Entries of the same day
+ * soonest first and undated ones last; then the log, newest day first. Entries of the same day
  * keep the order of the note.
  */
 export function orderedLog(log: readonly ProgressEntry[]): { todos: IndexedEntry[]; logged: IndexedEntry[] } {
 	const all = log.map((entry, index) => ({ entry, index }));
-	const todos = all.filter((x) => isOpenTodo(x.entry)).sort((a, b) => a.entry.date.localeCompare(b.entry.date));
+	const todos = all.filter((x) => isOpenTodo(x.entry)).sort((a, b) => (a.entry.date || '9').localeCompare(b.entry.date || '9'));
 	const logged = all.filter((x) => !isOpenTodo(x.entry)).sort((a, b) => lastDay(b.entry).localeCompare(lastDay(a.entry)) || b.entry.date.localeCompare(a.entry.date));
 	return { todos, logged };
 }

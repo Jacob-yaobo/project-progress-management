@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ProgressEntry } from '../src/data/progressLog';
 import type { TaskRecord } from '../src/data/types';
 import { attentionScore, lastUpdateOf, projectOverview, projectRootOf } from '../src/ui/timeline/overview';
+import { planItems } from '../src/ui/timeline/plans';
 
 function rec(path: string, extra: Partial<TaskRecord['task']> = {}, log: ProgressEntry[] = []): TaskRecord {
 	return { task: { path, title: path.replace('.md', ''), project: 'P', status: '进行中', start: '2026-12-01', ...extra }, description: '', log };
@@ -108,9 +109,9 @@ describe('project overview', () => {
 		expect(projectOverview([late], 'Y.md', TODAY)!.rows[0]!.flags).toEqual(['overdue']);
 	});
 
-	it('collects the open to-dos of the whole project', () => {
+	it('collects the plan of the whole project', () => {
 		const o = projectOverview(all, 'A.md', TODAY)!;
-		expect(o.todos.map((t) => [t.record.task.path, t.index, t.entry.note])).toEqual([['B2.md', 1, 'ask again']]);
+		expect(planItems(o.rows.map((r) => r.record)).map((i) => [i.record.task.path, i.index, i.entry.note])).toEqual([['B2.md', 1, 'ask again']]);
 	});
 
 	it('finds the latest update', () => {
