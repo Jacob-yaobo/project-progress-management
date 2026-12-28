@@ -1,6 +1,6 @@
 {
 	"name": "research-trail",
-	"version": "0.21.0",
+	"version": "0.22.0",
 	"description": "Research Trail: a timeline-based project manager for Obsidian, with tasks stored as Markdown notes.",
 	"main": "main.js",
 	"type": "module",
