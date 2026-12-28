@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { finishedFromPlan, finishPlan, joinPlan, splitPlan, statusFromLog, withPlanStatus } from '../src/data/plans';
+import { finishedFromPlan, finishPlan, joinPlan, readEntries, splitPlan, statusFromLog, withPlanStatus } from '../src/data/plans';
 import { formatEntryLines, parseProgressLog, type ProgressEntry } from '../src/data/progressLog';
 import { TaskStore } from '../src/data/taskStore';
 import { FakeVault } from './fakeVault';
@@ -63,6 +63,38 @@ describe('the status of a task', () => {
 	});
 });
 
+describe('unfinished work logged before 0.23.0', () => {
+	const read = (body: string) => readEntries(`## 进度记录\n\n${body}\n`);
+	const state = (body: string) => read(body).map((e) => (e.checked === false ? `plan ${e.status}` : 'progress'));
+
+	it('is read as plan items without a planned date', () => {
+		expect(state('- 2026-12-05 · 进行中 · a\n- 2026-12-04 · 受阻 · b\n- 2026-12-03 · 未开始 · c\n- 2026-12-02 · 暂停中 · d')).toEqual(['plan 进行中', 'plan 受阻', 'plan 未开始', 'plan 暂停中']);
+		expect(read('- 2026-12-05~2026-12-06 · 进行中 · a')[0]).toMatchObject({ date: '', note: 'a', logged: { date: '2026-12-05', end: '2026-12-06' } });
+	});
+
+	it('leaves finished work, ticked lines, problems and attempts alone', () => {
+		expect(state('- 2026-12-05 · 已完成 · a\n- 2026-12-04 · b\n- [x] 2026-12-03 · 进行中 · c\n- 2026-12-02 · 进行中 · 问题：d\n- 2026-12-01 · 进行中 · e\n\t- 属于：[[A#^i1]]')).toEqual(Array(5).fill('progress'));
+	});
+
+	it('is written back as the same line until it is finished', () => {
+		const line = '- 2026-12-05~2026-12-06 · 进行中 · 62% · 跑实验';
+		const [entry] = read(line);
+		expect(formatEntryLines(entry!)).toEqual([line]);
+		expect(formatEntryLines(withPlanStatus(entry!, '未开始'))).toEqual(['- 2026-12-05~2026-12-06 · 未开始 · 62% · 跑实验']);
+		expect(formatEntryLines(finishPlan(entry!, '2026-12-12'))).toEqual(['- [x] 2026-12-12 · 跑实验', '\t- 原定：未定 · 进行中', '\t- 最初记录：2026-12-05']);
+	});
+
+	it('does not block a task again when something else changes', () => {
+		const did: ProgressEntry = { date: '2026-12-10', note: '读完' };
+		const before = read('- 2026-12-05 · 受阻 · 等数据');
+		expect(statusFromLog(before, [did, ...before], '进行中')).toBeUndefined();
+		expect(statusFromLog(before, [did, ...before], '受阻')).toBe('受阻');
+		expect(statusFromLog(before, [finishPlan(before[0]!, '2026-12-12')], '受阻')).toBe('进行中');
+		const waiting = read('- 2026-12-05 · 进行中 · 等数据');
+		expect(statusFromLog(waiting, [withPlanStatus(waiting[0]!, '受阻')], '进行中')).toBe('受阻');
+	});
+});
+
 describe('the plan of several tasks', () => {
 	it('is grouped by date, undated items last', () => {
 		const log = [plan({ date: '', note: 'd' }), plan({ date: '2027-01-30', note: 'c' }), plan({ date: '2026-12-15', note: 'b' }), plan({ date: '2026-12-10', note: 'a' }), { date: '2026-12-01', note: 'done' }];
@@ -91,6 +123,16 @@ describe('writing plans to notes', () => {
 		expect(body(vault, 'A')).toBe('## 进度记录\n\n- [x] 2026-12-12 · 写综述\n\t- 原定：2026-12-20 · 未开始\n\t- 说明\n- 2026-12-01 · 旧的\n');
 		await store.moveEntry(`${F}/A.md`, 0, `${F}/A.md`, before);
 		expect(body(vault, 'A')).toBe('## 进度记录\n\n- [ ] 2026-12-20 · 未开始 · 写综述\n\t- 说明\n- 2026-12-01 · 旧的\n');
+	});
+
+	it('finishes older unfinished work and puts the old line back', async () => {
+		const old = '## 进度记录\n\n- 2026-12-04 · 读完\n- 2026-12-01 · 进行中 · 写综述\n';
+		const { vault, store } = setup(old);
+		const before = readEntries(body(vault, 'A'))[1]!;
+		await store.moveEntry(`${F}/A.md`, 1, `${F}/A.md`, finishPlan(before, '2026-12-12'));
+		expect(body(vault, 'A')).toBe('## 进度记录\n\n- [x] 2026-12-12 · 写综述\n\t- 原定：未定 · 进行中\n\t- 最初记录：2026-12-01\n- 2026-12-04 · 读完\n');
+		await store.moveEntry(`${F}/A.md`, 0, `${F}/A.md`, before);
+		expect(readEntries(body(vault, 'A')).filter((e) => e.checked === false)).toEqual([before]);
 	});
 
 	it('moves an entry to another task and starts that one', async () => {

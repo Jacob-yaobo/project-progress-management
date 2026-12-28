@@ -35,10 +35,10 @@ To see it with content first, open the [example vault](../example-vault-en) as a
 
 - **Top bar.** Pick all projects, one top-level task or a project tag. Switch between **Day**, **Week** and **Month**. **Today** scrolls back to today. **Filter** hides done or cancelled tasks, or shows only blocked, overdue or high-priority ones.
 - **Rows.** The circle before a name is the task's own status: half-filled for in progress, ✓ for done, a red ! for blocked, a pause sign for paused, a dashed ring for not started, a crossed ring for cancelled. The ⓘ next to **Tasks** opens the legend.
-- **Bars.** A bar runs from start to due date and only shows time. The dark part runs from the first to the last log entry. The dotted line runs from the last entry to today: how long the task has been quiet. Red stripes mean blocked, gray stripes paused. Dots are log entries, and hollow dots are plan items: dashed when still to do, amber when overdue, red when blocked.
+- **Bars.** A bar runs from start to due date and only shows time. The dark part runs from the first to the last log entry. The dotted line runs from the last entry to today: how long the task has been quiet. Red stripes mean blocked, gray stripes paused. Dots are progress, and hollow dots are plan items: dashed when still to do, amber when overdue, red when blocked.
 - **Branches.** Hover over a row and click **＋** at its end to add a branch. The arrow opens or closes branches; with Alt held, every level below too. The squares after a bar count finished branches at every level below.
 - **Project panel.** Click a top-level task to see the whole project: how many branches are done, what needs attention, the branch tree, and the plan and progress of every branch. Click a branch to see only its own. Drag the divider to resize the panel.
-- **Activity.** Below the timeline: recent entries, or those of one day or week, for all projects, grouped by project and branch. Only what is done: plan items, and older entries that are not started or dated after today, are left out. The first day of the week is in the settings. You can copy a day or week as Markdown for a report.
+- **Activity.** Below the timeline: recent entries, or those of one day or week, for all projects, grouped by project and branch. Only what is done: plan items and problems are left out. The entry that finished a branch also says **Branch done**. The first day of the week is in the settings. You can copy a day or week as Markdown for a report.
 - **Project home.** Click **Project home** in the panel, or the sprout icon at the end of a top-level row. Today is at the top and earlier days are below; each line is a branch and each leaf a log entry. Choose how much to show: **Titles**, **Main points** or **Everything**.
 - **Problems and ideas.** When logging progress, set the type to **Problem**. It appears as a dark blue **?**; click it to open its page. There you can **Add idea**, **Log attempt** each time you try one, and **Settle** it as adopted or closed with the reason. The problem itself can be settled too.
 
@@ -51,6 +51,7 @@ Switch to **Plan** in the top bar, or click **Plan n** on a timeline row. The ti
 - **Add an item.** Click **＋** beside a branch and write one line; the date is optional. For notes, a status or the reason it is blocked, use **Add entry** at the top right.
 - **Finish an item.** Click its circle. It becomes today's progress with its notes, and keeps the date it was planned for. You can undo this or edit the notes from the message at the bottom.
 - **Put it back.** Click the pencil on a progress entry and choose **Back to plan**.
+- **Unfinished entries from before.** What you logged as in progress, blocked, not started or paused before this version is on the plan by itself, without a date. Your notes stay as they are until you act on an item; click its circle when it is done.
 - **Status.** Not started, in progress or blocked. Blocked asks for the reason. The task's status follows; when everything planned is done, you decide whether to mark the task done.
 
 ## 5. Common tasks

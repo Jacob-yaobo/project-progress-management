@@ -9,14 +9,14 @@ import { splitPlan } from '../../data/plans';
 import type { ProgressEntry } from '../../data/progressLog';
 import type { TaskRecord, TaskStatus } from '../../data/types';
 import { isDate, toDay } from './dates';
-import { activityOf, entryKind, orderedLog, type EntryKind, type IndexedEntry } from './structure';
+import { activityOf, orderedLog, type IndexedEntry } from './structure';
 import { compareTasks } from './tree';
 
 export interface MapLeaf {
 	/** Row the leaf sits on: the last day the entry covers. */
 	day: string;
 	/** What the entry is; `problem` for one that records a question or a problem found. */
-	kind: Exclude<EntryKind, 'todo'> | 'problem';
+	kind: 'log' | 'done' | 'problem';
 	/** The entry; undefined for the leaf that marks a finish date nobody logged. */
 	entry?: ProgressEntry;
 	/** Position in the task's log; -1 without an entry. */
@@ -82,11 +82,10 @@ function leavesOf(record: TaskRecord, today: string, problems: ReadonlyMap<strin
 		.logged.filter(({ entry }) => isDate(entry.date))
 		.map(({ entry, index }) => {
 			const problem = isProblem(entry) ? problems.get(problemKey(task.path, entry)) : undefined;
-			const kind = entryKind(entry);
 			return {
 				// Something logged ahead of time belongs to the present, not to a row above it.
 				day: lastDay(entry) > today ? today : lastDay(entry),
-				kind: problem ? 'problem' : kind === 'todo' ? 'log' : kind,
+				kind: problem ? 'problem' : task.status === '已完成' && entry.status === '已完成' ? 'done' : 'log',
 				entry,
 				index,
 				lines: problem ? detailLines(problem.notes).filter((l) => l !== problem.title) : detailLines(splitPlan(entry.details).rest),

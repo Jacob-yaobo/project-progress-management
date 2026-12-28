@@ -264,9 +264,6 @@
 	<span><i class="pp-segs"><i class="is-done"></i><i class="is-active"></i><i class="is-todo"></i></i>{t('legendCount')}</span>
 	<span><i class="pp-legend-branch"></i>{t('legendBranch')}</span>
 	<span><i class="pp-legend-dot"></i>{t('legendEntry')}</span>
-	<span><i class="pp-legend-dot is-blocked"></i>{t('legendEntryBlocked')}</span>
-	<span><i class="pp-legend-dot is-paused"></i>{t('legendEntryPaused')}</span>
-	<span><i class="pp-legend-dot is-done"></i>{t('legendEntryDone')}</span>
 	<span><i class="pp-legend-seg"></i>{t('legendPeriod')}</span>
 	<span><i class="pp-legend-today"></i>{t('today')}</span>
 	<span class="pp-legend-hint">{tapOpens ? t('hintTap') : t('hintClick')}</span>

@@ -12,7 +12,7 @@ import {
 	type ProgressEntry,
 	type ProgressLog,
 } from './progressLog';
-import { statusFromLog } from './plans';
+import { readEntries, statusFromLog } from './plans';
 import { parseColor, parsePriority, type Priority, type Task, type TaskRecord, type TaskStatus } from './types';
 import { readStatus, statusLang, writePriority, writeStatus, type NoteLang } from './words';
 import { getLang } from '../i18n';
@@ -104,7 +104,7 @@ export class TaskStore {
 			tasks.map(async (task) => {
 				const file = this.app.vault.getFileByPath(task.path);
 				const content = file ? await this.app.vault.cachedRead(file) : '';
-				return { task, description: extractDescription(content), log: parseProgressLog(content).entries, lang: logLang(content) ?? this.noteLang(task.path) };
+				return { task, description: extractDescription(content), log: readEntries(content), lang: logLang(content) ?? this.noteLang(task.path) };
 			}),
 		);
 	}
@@ -277,9 +277,9 @@ export class TaskStore {
 			after = change(content);
 			return after;
 		});
-		const log = parseProgressLog(after).entries;
+		const log = readEntries(after);
 		const current = this.getTask(path)?.status ?? '未开始';
-		const status = statusFromLog(parseProgressLog(before).entries, log, current, reopen);
+		const status = statusFromLog(readEntries(before), log, current, reopen);
 		if (!status) return;
 		const patch: TaskPatch = { status };
 		const latest = latestEntry(log);
