@@ -3926,3 +3926,312 @@
 	width: 1.2em;
 	text-overflow: clip;
 }
+
+/* ---------- the plan on the project home page ---------- */
+.pp-plan {
+	margin-top: 16px;
+	padding: 14px 18px;
+}
+
+.pp-plan-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+}
+
+.pp-plan h3,
+.pp-plan h4,
+.pp-plan p {
+	margin: 0;
+}
+
+.pp-plan h3 {
+	font-size: var(--pp-fs-l);
+	font-weight: 650;
+	color: var(--pp-heading);
+}
+
+.pp-plan h4 {
+	margin: 18px 0 4px;
+	font-size: var(--pp-fs-s);
+	font-weight: 600;
+	color: var(--text-muted);
+}
+
+.pp-plan-head select {
+	max-width: 240px;
+}
+
+.pp-plan .is-late {
+	color: var(--pp-amber);
+}
+
+.pp-plan .is-met {
+	color: var(--color-green, #2f855a);
+}
+
+.pp-plan-empty {
+	margin-top: 8px !important;
+	max-width: 70ch;
+}
+
+.pp-plan-row {
+	display: grid;
+	grid-template-columns: minmax(0, 280px) minmax(0, 1fr) 140px;
+	gap: 18px;
+	align-items: center;
+	padding: 10px 0;
+	border-top: 1px solid var(--pp-hairline);
+	font-size: var(--pp-fs-s);
+}
+
+.pp-plan-row.is-axis {
+	padding: 8px 0 0;
+	border-top: 0;
+	font-size: var(--pp-fs-xs);
+	color: var(--text-muted);
+}
+
+.is-axis .pp-plan-track {
+	grid-column: 2;
+	height: 20px;
+}
+
+.is-axis .pp-plan-track span {
+	position: absolute;
+	white-space: nowrap;
+}
+
+.pp-plan-what small {
+	display: block;
+	font-size: var(--pp-fs-xs);
+	line-height: 1.5;
+	color: var(--text-muted);
+	overflow-wrap: anywhere;
+}
+
+.pp-view .pp-plan-title {
+	display: block;
+	width: auto;
+	height: auto;
+	min-height: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	box-shadow: none;
+	font-size: var(--pp-fs-m);
+	font-weight: 600;
+	line-height: 1.4;
+	text-align: left;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	color: var(--text-normal);
+}
+
+.pp-view button.pp-plan-title {
+	cursor: pointer;
+}
+
+.pp-view button.pp-plan-title:hover {
+	text-decoration: underline;
+}
+
+.is-cancelled .pp-plan-title {
+	text-decoration: line-through;
+	color: var(--text-muted);
+}
+
+.pp-plan-track {
+	position: relative;
+	height: 30px;
+}
+
+.pp-plan-track i {
+	position: absolute;
+}
+
+.pp-plan-today {
+	top: -10px;
+	bottom: -10px;
+	width: 2px;
+	background: var(--pp-primary);
+	opacity: 0.3;
+}
+
+.pp-plan-bar {
+	top: 10px;
+	height: 10px;
+	min-width: 4px;
+	border-radius: 5px;
+	background: var(--pp-accent-line);
+}
+
+.pp-plan-bar.is-done {
+	opacity: 0.55;
+}
+
+.pp-plan-rest {
+	top: 14px;
+	border-top: 2px dashed var(--pp-accent-line);
+}
+
+.pp-plan-gap {
+	top: 13px;
+	height: 4px;
+	background: var(--pp-amber);
+}
+
+.pp-plan-mark {
+	top: 8px;
+	width: 13px;
+	height: 13px;
+	margin-left: -7px;
+	transform: rotate(45deg);
+	border: 2px solid var(--pp-primary);
+	border-radius: 2px;
+	background: var(--background-primary);
+}
+
+.pp-plan-mark.is-first {
+	opacity: 0.35;
+}
+
+.pp-plan-state {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	grid-column: -2;
+	gap: 2px;
+	font-size: var(--pp-fs-xs);
+	text-align: right;
+}
+
+.pp-plan-state .pp-btn {
+	margin-top: 3px;
+}
+
+.pp-plan-open {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 7px 0;
+	border-top: 1px solid var(--pp-hairline);
+}
+
+.pp-plan-open .pp-btn {
+	flex: none;
+}
+
+.pp-plan-maybe {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.pp-view button.pp-plan-ask {
+	flex: 1;
+	display: block;
+	min-width: 0;
+	height: auto;
+	min-height: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	box-shadow: none;
+	text-align: left;
+	white-space: normal;
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.pp-plan-ask .pp-marks {
+	margin-left: 25px;
+}
+
+.pp-view button.pp-plan-add {
+	margin-top: 6px;
+}
+
+.pp-plan-history {
+	margin-top: 14px;
+	font-size: var(--pp-fs-s);
+}
+
+.pp-plan-history summary {
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.pp-plan-change {
+	margin-top: 10px;
+}
+
+.pp-plan-change strong {
+	margin-right: 8px;
+	font-weight: 600;
+}
+
+.pp-plan-change ul {
+	margin: 2px 0 0;
+	padding-left: 18px;
+	color: var(--text-muted);
+}
+
+.pp-modal:has(.pp-plan-form) {
+	width: min(680px, 100%);
+}
+
+.pp-plan-edit {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 150px auto auto;
+	gap: 6px;
+	padding-bottom: 10px;
+	border-bottom: 1px solid var(--pp-hairline);
+}
+
+.pp-plan-edit input {
+	width: 100%;
+	min-width: 0;
+}
+
+.pp-plan-edit .pp-plan-expect {
+	grid-column: 1 / -1;
+}
+
+.pp-plan-more {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.pp-form-row > .pp-plan-why {
+	flex: 2;
+}
+
+.is-compact .pp-plan {
+	padding: 12px;
+}
+
+.is-compact .pp-plan-row {
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 4px 12px;
+}
+
+.is-compact .pp-plan-track {
+	grid-column: 1 / -1;
+	grid-row: 2;
+}
+
+.is-compact .pp-plan-today {
+	top: 0;
+	bottom: 0;
+}
+
+.is-compact .pp-plan-edit {
+	grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.is-compact .pp-plan-edit input:first-child {
+	grid-column: 1 / -1;
+}

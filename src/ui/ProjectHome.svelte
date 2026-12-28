@@ -3,6 +3,7 @@
 	import type { TaskRecord, TaskStatus } from '../data/types';
 	import { statusLabel, t, weekdayName } from '../i18n';
 	import Icon from './Icon.svelte';
+	import PlanSection, { type PlanHandlers } from './PlanSection.svelte';
 	import ProblemMarks from './ProblemMarks.svelte';
 	import { forTheme, PALETTE } from './timeline/colors';
 	import { isDate, shortDate, toDay, weekday } from './timeline/dates';
@@ -10,6 +11,9 @@
 	import { MAP_DENSITIES, type MapDensity } from './viewState';
 
 	interface Props {
+		/** Every task, for the branches the plan's steps link to. */
+		records: TaskRecord[];
+		plan: PlanHandlers;
 		map: ProjectMap;
 		/** Every top-level task, for switching to another project. */
 		projects: TaskRecord[];
@@ -26,7 +30,7 @@
 		/** Renders Markdown into `el`; returns a clean-up function. Without it, details show as plain text. */
 		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
 	}
-	let { map, projects, today, dark = false, density, onDensity, onProject, onBack, onShow, onProblem, renderMarkdown }: Props = $props();
+	let { records, plan, map, projects, today, dark = false, density, onDensity, onProject, onBack, onShow, onProblem, renderMarkdown }: Props = $props();
 
 	/** Lines of detail a leaf shows before it is opened. */
 	const POINTS = 3;
@@ -236,14 +240,20 @@
 			{map.last ? t('homeLast', { date: shortDate(map.last) }) : t('homeNoLog')}{isDate(root.due) ? ` · ${t('homeDue', { date: shortDate(root.due) })}` : ''}
 		</p>
 		{#if map.root.description}<p class="pp-description">{map.root.description}</p>{/if}
-		{#if openProblems.length}
-			<div class="pp-asks" role="group" aria-label={t('problems')}>
-				{#each openProblems as p (p.key + p.index)}
-					<button class="pp-ask" onclick={() => onProblem(p.key)}><span class="pp-ask-title"><i aria-hidden="true">?</i>{p.title}</span><ProblemMarks problem={p} /></button>
-				{/each}
-			</div>
-		{/if}
 	</div>
+
+	{#key root.path}
+		<PlanSection
+			{records}
+			root={map.root}
+			tasks={map.columns.map((c) => ({ record: c.record, depth: c.depth }))}
+			problems={openProblems}
+			{today}
+			{onShow}
+			{onProblem}
+			{...plan}
+		/>
+	{/key}
 
 	<div class="pp-map-scroll">
 		<div class="pp-map is-{density}" bind:this={grid} style:grid-template-columns={template} style:min-width="{minWidth}px">

@@ -178,6 +178,8 @@ export class TimelineView extends ItemView {
 			editProgress: (path, index, entry) => guard('actEditEntry', () => store.editProgress(path, index, entry)),
 			deleteProgress: (path, index) => guard('actDeleteEntry', () => store.deleteProgress(path, index)),
 			checkProgress: (path, index, checked) => guard('actEditEntry', () => store.setEntryChecked(path, index, checked)),
+			savePlan: (path, base, plan, entry) => guard('actPlan', () => store.savePlan(path, base, plan, entry)),
+			setDue: (path, due) => guard('actSave', () => store.updateTask(path, { due })),
 			setColor: (path, color) => guard('actSave', () => store.updateTask(path, { color })),
 			deleteTask: (path, withBranches) => guard('actDeleteTask', () => store.deleteTask(path, withBranches)),
 			setPriority: (path, priority) => guard('actPriority', () => store.updateTask(path, { priority })),

@@ -100,6 +100,17 @@ function findSection(lines: string[]): { heading: number; end: number } | null {
 	return { heading, end };
 }
 
+const PLAN_HEADING_RE = /^##\s+(?:计划|plan)\s*$/i;
+
+/** The lines of the plan section (see plan.ts), or null when the note has none. */
+export function planRange(lines: string[]): { heading: number; end: number } | null {
+	const heading = lines.findIndex((l) => PLAN_HEADING_RE.test(l));
+	if (heading === -1) return null;
+	let end = heading + 1;
+	while (end < lines.length && !SECTION_END_RE.test(lines[end] ?? '')) end++;
+	return { heading, end };
+}
+
 /** The language the progress section is written in, going by its heading; undefined when there is none. */
 export function logLang(note: string): NoteLang | undefined {
 	const heading = splitFrontmatter(note)[1].split(/\r?\n/).map((l) => HEADING_RE.exec(l)).find(Boolean);
@@ -107,7 +118,7 @@ export function logLang(note: string): NoteLang | undefined {
 }
 
 /** Splits off YAML frontmatter so it is never touched. */
-function splitFrontmatter(note: string): [string, string] {
+export function splitFrontmatter(note: string): [string, string] {
 	const match = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/.exec(note);
 	return match ? [match[0], note.slice(match[0].length)] : ['', note];
 }
@@ -241,12 +252,19 @@ export function insertProgressEntry(note: string, entry: ProgressEntry, lang: No
 	return frontmatter + lines.join(eol);
 }
 
-/** The free text of a note: body before the progress section, without frontmatter. */
+/** The lines above the progress section, with a plan section among them taken out. */
+function splitAbove(lines: string[]): { text: string[]; plan: string[] } {
+	const range = planRange(lines);
+	if (!range) return { text: lines, plan: [] };
+	return { text: [...lines.slice(0, range.heading), ...lines.slice(range.end)], plan: lines.slice(range.heading, range.end) };
+}
+
+/** The free text of a note: body before the progress section, without frontmatter and the plan. */
 export function extractDescription(note: string): string {
 	const [, body] = splitFrontmatter(note);
 	const lines = body.split(/\r?\n/);
 	const section = findSection(lines);
-	return (section ? lines.slice(0, section.heading) : lines).join('\n').trim();
+	return splitAbove(section ? lines.slice(0, section.heading) : lines).text.join('\n').trim();
 }
 
 /**
@@ -293,13 +311,16 @@ export function removeProgressEntry(note: string, index: number): string {
 	return editEntryLines(note, index, null, true);
 }
 
-/** Returns the note with its free text replaced. Frontmatter and the progress section are kept. */
+/** Returns the note with its free text replaced. Frontmatter, the plan and the progress section are kept. */
 export function replaceDescription(note: string, description: string): string {
 	const [frontmatter, body] = splitFrontmatter(note);
 	const eol = body.includes('\r\n') || frontmatter.includes('\r\n') ? '\r\n' : '\n';
 	const lines = body.split(/\r?\n/);
 	const section = findSection(lines);
-	const rest = section ? lines.slice(section.heading).join(eol) : '';
+	const { plan } = splitAbove(section ? lines.slice(0, section.heading) : lines);
+	const below = section ? lines.slice(section.heading).join(eol) : '';
+	const planText = plan.join(eol).trimEnd();
+	const rest = planText ? planText + eol + (below ? eol + below : '') : below;
 	const text = description.trim().replace(/\r?\n/g, eol);
 	if (!rest) return `${frontmatter}${text ? text + eol : ''}`;
 	return `${frontmatter}${text ? text + eol + eol : ''}${rest}`;

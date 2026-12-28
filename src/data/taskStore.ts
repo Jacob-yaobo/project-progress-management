@@ -13,9 +13,10 @@ import {
 	type ProgressEntry,
 	type ProgressLog,
 } from './progressLog';
+import { emptyPlan, parsePlan, relinkPlan, replacePlan, samePlan, type Plan } from './plan';
 import { parseColor, parsePriority, type Priority, type Task, type TaskRecord, type TaskStatus } from './types';
 import { readStatus, statusLang, writePriority, writeStatus, type NoteLang } from './words';
-import { getLang } from '../i18n';
+import { getLang, t } from '../i18n';
 
 export interface NewTask {
 	title: string;
@@ -78,7 +79,7 @@ export class TaskStore {
 			.getMarkdownFiles()
 			.filter((f) => this.isInFolder(f))
 			.map((f) => this.toTask(f))
-			.filter((t): t is Task => t !== null);
+			.filter((task): task is Task => task !== null);
 	}
 
 	getTask(path: string): Task | null {
@@ -101,9 +102,19 @@ export class TaskStore {
 			tasks.map(async (task) => {
 				const file = this.app.vault.getFileByPath(task.path);
 				const content = file ? await this.app.vault.cachedRead(file) : '';
-				return { task, description: extractDescription(content), log: parseProgressLog(content).entries, lang: logLang(content) ?? this.noteLang(task.path) };
+				return { task, description: extractDescription(content), log: parseProgressLog(content).entries, lang: logLang(content) ?? this.noteLang(task.path), plan: this.readPlan(content, task.path) };
 			}),
 		);
+	}
+
+	/** The plan in a note, with the branches its steps link to. */
+	private readPlan(content: string, path: string): Plan | undefined {
+		const plan = parsePlan(content);
+		for (const s of plan?.steps ?? []) {
+			const target = s.link ? this.app.metadataCache.getFirstLinkpathDest(s.link, path)?.path : undefined;
+			if (target) s.path = target;
+		}
+		return plan;
 	}
 
 	/** Direct branches of a task. */
@@ -242,6 +253,22 @@ export class TaskStore {
 	}
 
 	/**
+	 * Saves a task's plan, and the change as a log entry when given. `base` is
+	 * the plan the change was made to: when the note holds another one by now,
+	 * nothing is written, so an edit from elsewhere is not lost.
+	 */
+	async savePlan(path: string, base: Plan | undefined, plan: Plan, entry?: ProgressEntry): Promise<void> {
+		const file = this.requireFile(path);
+		const steps = plan.steps.map((s) => (s.path ? { ...s, link: this.app.metadataCache.fileToLinktext(this.requireFile(s.path), path, true) } : s));
+		await this.app.vault.process(file, (content) => {
+			if (!samePlan(parsePlan(content) ?? emptyPlan(), base)) throw new Error(t('planStale'));
+			const lang = this.noteLang(path);
+			return replacePlan(entry ? insertProgressEntry(content, entry, lang) : content, { ...plan, steps }, logLang(content) ?? lang);
+		});
+		if (entry) await this.syncFromLog(path);
+	}
+
+	/**
 	 * Ticks or unticks an entry's box (a to-do), then updates the frontmatter
 	 * from the latest finished entry. A ticked to-do moves to today, so it
 	 * reads as a log entry of the day it was done.
@@ -340,7 +367,9 @@ export class TaskStore {
 		if (isNameOrNumbered(file.basename, name)) return path;
 		const children = this.getChildren(path);
 		const target = this.freePath(file.parent?.path ?? this.folder, name);
+		const oldName = file.basename;
 		await this.app.fileManager.renameFile(file, target);
+		await this.relinkPlans(oldName, target);
 		for (const child of children) {
 			const childFile = this.app.vault.getFileByPath(child.path);
 			if (!childFile) continue;
@@ -353,6 +382,16 @@ export class TaskStore {
 			await this.placeNote(child.path, child.title, title);
 		}
 		return target;
+	}
+
+	/** Plans link to branches by note name; this keeps them right without Obsidian's "update internal links" setting. */
+	private async relinkPlans(oldName: string, target: string): Promise<void> {
+		for (const task of this.listTasks()) {
+			const file = this.app.vault.getFileByPath(task.path);
+			if (!file || !parsePlan(await this.app.vault.cachedRead(file))?.steps.some((s) => s.link === oldName)) continue;
+			const name = this.app.metadataCache.fileToLinktext(this.requireFile(target), task.path, true);
+			await this.app.vault.process(file, (content) => relinkPlan(content, oldName, name));
+		}
 	}
 
 	/**

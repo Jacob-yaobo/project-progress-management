@@ -18,6 +18,13 @@
 		type Outcome,
 		type Problem,
 	} from '../data/problems';
+	import { emptyPlan, planChanges, planEntry, type Plan, type PlanStep } from '../data/plan';
+	import { planView } from './timeline/planView';
+	import type { PlanHandlers } from './PlanSection.svelte';
+	import PlanForm, { type PlanRow } from './forms/PlanForm.svelte';
+	import StepStartForm from './forms/StepStartForm.svelte';
+	import StepFinishForm from './forms/StepFinishForm.svelte';
+	import MaybeForm from './forms/MaybeForm.svelte';
 	import { taskColors } from './timeline/colors';
 	import type { TaskRecord, TaskStatus } from '../data/types';
 	import type { TaskActions, TaskFormValues } from './actions';
@@ -176,6 +183,11 @@
 		| { kind: 'newIdea' }
 		| { kind: 'editIdea' | 'settleIdea' | 'deleteIdea'; line: number }
 		| { kind: 'settleProblem' }
+		| { kind: 'plan'; path: string; base: Plan | undefined; rows: PlanRow[]; why?: string; maybe?: number; problem?: Problem }
+		| { kind: 'startStep' | 'finishStep'; path: string; base: Plan; index: number }
+		| { kind: 'planNext'; path: string; branch?: string; text: string }
+		| { kind: 'newMaybe'; path: string }
+		| { kind: 'dropMaybe'; path: string; index: number }
 		| { kind: 'edit'; path: string }
 		| { kind: 'deleteTask'; path: string }
 		| { kind: 'editEntry'; path: string; index: number }
@@ -319,6 +331,92 @@
 		});
 	}
 	const newIdea = (): Omit<Idea, 'line'> => ({ id: newIdeaId(), text: '', state: '在试', date: todayDate });
+
+	// ---- The plan on the project home page. Dialogs keep the plan they were opened on, so a change made meanwhile is noticed. ----
+	const planOf = (path: string): Plan => byPath.get(path)?.plan ?? emptyPlan();
+	const rowOf = (s: PlanStep): PlanRow => ({ from: s, title: s.title, due: s.due ?? '', expect: s.expect ?? '' });
+	const branchRow = (r: TaskRecord): PlanRow => ({ title: r.task.title, due: r.task.due ?? '', expect: '', path: r.task.path });
+
+	function editPlan(path: string, add: PlanRow[] = [], more: { why?: string; maybe?: number; problem?: Problem } = {}) {
+		const base = byPath.get(path)?.plan;
+		const rows = [...(base?.steps ?? []).map(rowOf), ...add];
+		dialog = { kind: 'plan', path, base, rows: rows.length ? rows : [{ title: '', due: '', expect: '' }], ...more };
+	}
+	const planHandlers: PlanHandlers = {
+		onEdit: (path) => editPlan(path),
+		onStart: (path, index) => (dialog = { kind: 'startStep', path, base: planOf(path), index }),
+		onFinish: (path, index) => (dialog = { kind: 'finishStep', path, base: planOf(path), index }),
+		onAddMaybe: (path) => (dialog = { kind: 'newMaybe', path }),
+		onDropMaybe: (path, index) => (dialog = { kind: 'dropMaybe', path, index }),
+		onAdoptMaybe: (path, maybe) => editPlan(path, [{ title: planOf(path).maybes[maybe]?.text ?? '', due: '', expect: '' }], { maybe }),
+		onAdoptProblem: (path, problem) => editPlan(path, [{ title: '', due: '', expect: '' }], { why: problem.title, problem }),
+		onAdoptBranch: (path, branch) => {
+			const r = byPath.get(branch);
+			if (r) editPlan(path, [branchRow(r)]);
+		},
+	};
+	/** Branches directly below a task that are no step of its plan yet. */
+	const looseBranches = (path: string) => {
+		const owner = byPath.get(path);
+		return owner ? planView(records, owner, todayDate).free.filter((r) => r.task.parent === path) : [];
+	};
+
+	async function savePlan(d: Extract<Dialog, { kind: 'plan' }>, rows: PlanRow[], why: string, source: string) {
+		const { path, base, problem: solved } = d;
+		const pairs = new Map<PlanStep, PlanStep>();
+		const steps = rows.map((r): PlanStep => {
+			const due = r.due || undefined;
+			const step: PlanStep = { ...(r.from ?? { extra: [] }), title: r.title.trim(), due, expect: r.expect.trim() || undefined };
+			if (r.from) {
+				pairs.set(step, r.from);
+				if (r.from.due && r.from.due !== due) step.first = r.from.first ?? r.from.due;
+			} else if (r.path) step.path = r.path;
+			return step;
+		});
+		const next: Plan = { steps, maybes: (base?.maybes ?? []).filter((_, i) => i !== d.maybe), other: base?.other ?? [] };
+		const lang = langOf(path);
+		const changes = planChanges(base, next, pairs, lang);
+		await run(async () => {
+			const entry = changes.length ? planEntry(todayDate, why, source, changes, !base?.steps.length, lang) : undefined;
+			await actions.savePlan(path, base, next, entry);
+			if (solved) {
+				const owner = solved.record.task.path;
+				const added = steps.filter((s) => !pairs.has(s)).map((s) => s.title);
+				const text = added.join(lang === 'en' ? ', ' : '、') || t('planSolvedBy');
+				// The entry just added moved the older ones of this note down by one.
+				await actions.editProgress(owner, solved.index + (entry && owner === path ? 1 : 0), setOutcome(solved.entry, { result: '解决', date: todayDate, text }, langOf(owner)));
+			}
+			// A new day for a step under way is also when its branch is now expected to end.
+			for (const s of steps) {
+				const old = pairs.get(s);
+				const task = s.path ? byPath.get(s.path)?.task : undefined;
+				if (old && s.due && s.due !== old.due && task && task.status !== '已完成' && task.status !== '已取消') await actions.setDue(task.path, s.due);
+			}
+		});
+	}
+
+	/** Changes one step of a plan without a log entry: the branch's own log tells the rest. */
+	const patchStep = (d: { path: string; base: Plan; index: number }, patch: Partial<PlanStep>) =>
+		actions.savePlan(d.path, d.base, { ...d.base, steps: d.base.steps.map((s, i) => (i === d.index ? { ...s, ...patch } : s)) });
+
+	async function startStep(d: { path: string; base: Plan; index: number }, branch: string) {
+		const step = d.base.steps[d.index]!;
+		await run(async () => {
+			const path =
+				branch ||
+				(await actions.createTask({ ...newTaskValues(d.path), title: step.title, status: '进行中', due: step.due && step.due >= todayDate ? step.due : '' }));
+			await patchStep(d, { path });
+		});
+	}
+
+	async function finishStep(d: { path: string; base: Plan; index: number }, met: boolean, text: string, date: string) {
+		const step = d.base.steps[d.index]!;
+		const task = step.path ? byPath.get(step.path)?.task : undefined;
+		await patchStep(d, { result: { met, text } });
+		if (task && task.status !== '已完成') await actions.recordProgress(task.path, { date, status: '已完成', note: text });
+		await refresh();
+		dialog = met ? undefined : { kind: 'planNext', path: d.path, branch: task?.path, text };
+	}
 
 	const home = $derived(homePath && todayDate ? projectMap(records, homePath, todayDate) : undefined);
 	let app = $state<HTMLElement | undefined>(undefined);
@@ -520,6 +618,8 @@
 		/>
 	{:else if home}
 		<ProjectHome
+			{records}
+			plan={planHandlers}
 			map={home}
 			projects={roots}
 			today={todayDate}
@@ -833,6 +933,75 @@
 				/>
 			</Modal>
 		{/if}
+	{:else if dialog?.kind === 'plan'}
+		{@const d = dialog}
+		<Modal title={d.base?.steps.length ? t('planEdit') : t('planWrite')} onClose={() => (dialog = undefined)}>
+			<PlanForm
+				initial={d.rows}
+				branches={looseBranches(d.path).map(branchRow)}
+				why={d.why}
+				today={todayDate}
+				onSubmit={(rows, why, source) => savePlan(d, rows, why, source)}
+				onCancel={() => (dialog = undefined)}
+			/>
+		</Modal>
+	{:else if dialog?.kind === 'startStep'}
+		{@const d = dialog}
+		{@const owner = byPath.get(d.path)}
+		<Modal title={t('planStart')} onClose={() => (dialog = undefined)}>
+			<StepStartForm
+				title={d.base.steps[d.index]?.title ?? ''}
+				branches={owner ? planView(records, owner, todayDate).free : []}
+				onSubmit={(branch) => startStep(d, branch)}
+				onCancel={() => (dialog = undefined)}
+			/>
+		</Modal>
+	{:else if dialog?.kind === 'finishStep'}
+		{@const d = dialog}
+		{@const step = d.base.steps[d.index]}
+		{#if step}
+			<Modal title={t('planFinish')} onClose={() => (dialog = undefined)}>
+				<StepFinishForm
+					{step}
+					today={todayDate}
+					finished={!!step.path && byPath.get(step.path)?.task.status === '已完成'}
+					onSubmit={(met, text, date) => finishStep(d, met, text, date)}
+					onCancel={() => (dialog = undefined)}
+				/>
+			</Modal>
+		{/if}
+	{:else if dialog?.kind === 'planNext'}
+		{@const { path, branch, text } = dialog}
+		<Modal title={t('planNext')} onClose={() => (dialog = undefined)}>
+			<div class="pp-form">
+			<p class="pp-idea-quote">{text}</p>
+			<div class="pp-form-actions pp-plan-more">
+				<button
+					class="pp-btn"
+					onclick={() => quick(() => run(() => actions.recordProgress(branch ?? path, { date: todayDate, note: problemNote(text, langOf(branch ?? path)) })))}>{t('planNextProblem')}</button
+				>
+				<button class="pp-btn" onclick={() => editPlan(path, [], { why: text })}>{t('planNextEdit')}</button>
+				<button class="pp-btn" onclick={() => (dialog = undefined)}>{t('planNextLater')}</button>
+			</div>
+			</div>
+		</Modal>
+	{:else if dialog?.kind === 'newMaybe'}
+		{@const { path } = dialog}
+		<Modal title={t('planAddMaybe')} onClose={() => (dialog = undefined)}>
+			<MaybeForm
+				onSubmit={(text) => run(() => actions.savePlan(path, byPath.get(path)?.plan, { ...planOf(path), maybes: [...planOf(path).maybes, { text, extra: [] }] }))}
+				onCancel={() => (dialog = undefined)}
+			/>
+		</Modal>
+	{:else if dialog?.kind === 'dropMaybe'}
+		{@const { path, index } = dialog}
+		<ConfirmDialog
+			title={t('planDropMaybe')}
+			message={t('planDropMaybeMsg', { text: planOf(path).maybes[index]?.text ?? '' })}
+			confirmLabel={t('delete')}
+			onConfirm={() => run(() => actions.savePlan(path, planOf(path), { ...planOf(path), maybes: planOf(path).maybes.filter((_, i) => i !== index) }))}
+			onCancel={() => (dialog = undefined)}
+		/>
 	{:else if dialog?.kind === 'newIdea' && problem}
 		<Modal title={t('ideaAdd')} onClose={() => (dialog = undefined)}>
 			<IdeaForm

@@ -57,6 +57,8 @@ export interface TaskRecord {
 	log: import('./progressLog').ProgressEntry[];
 	/** Language its log is written in, Chinese when left out. */
 	lang?: import('./words').NoteLang;
+	/** Its plan, when the note has one. */
+	plan?: import('./plan').Plan;
 }
 
 /** Statuses that count as finished: hidden by "hide completed". */

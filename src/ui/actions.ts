@@ -1,4 +1,5 @@
 import type { ProgressEntry } from '../data/progressLog';
+import type { Plan } from '../data/plan';
 import type { Priority, TaskStatus } from '../data/types';
 
 /** What the new-task / edit-task form produces. */
@@ -32,6 +33,10 @@ export interface TaskActions {
 	deleteProgress: (path: string, index: number) => Promise<void>;
 	/** Ticks or unticks the box of a progress entry. */
 	checkProgress: (path: string, index: number, checked: boolean) => Promise<void>;
+	/** Saves a task's plan over `base`, with the change as a log entry when given. */
+	savePlan: (path: string, base: Plan | undefined, plan: Plan, entry?: ProgressEntry) => Promise<void>;
+	/** Sets the day a task is expected to be finished. */
+	setDue: (path: string, due: string) => Promise<void>;
 	/** Sets a top-level task's colour; null goes back to the automatic one. */
 	setColor: (path: string, color: string | null) => Promise<void>;
 	/** With `withBranches`, its branches (and theirs) are deleted too. */

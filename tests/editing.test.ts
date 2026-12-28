@@ -32,6 +32,8 @@ function fakeActions(): TaskActions & { [K in keyof TaskActions]: ReturnType<typ
 		editProgress: vi.fn(() => Promise.resolve()),
 		deleteProgress: vi.fn(() => Promise.resolve()),
 		checkProgress: vi.fn(() => Promise.resolve()),
+		savePlan: vi.fn(() => Promise.resolve()),
+		setDue: vi.fn(() => Promise.resolve()),
 		setColor: vi.fn(() => Promise.resolve()),
 		deleteTask: vi.fn(() => Promise.resolve()),
 		setPriority: vi.fn(() => Promise.resolve()),
