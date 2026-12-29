@@ -4838,3 +4838,77 @@
 .is-compact button.pp-row-wait {
 	padding: 0 5px;
 }
+
+/* The dashboard's activity card: what was done lately beside what comes next. */
+.pp-feed-cols.has-next {
+	display: grid;
+	grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr);
+	gap: 8px 32px;
+	align-items: start;
+}
+
+.is-compact .pp-feed-cols.has-next,
+.pp-main.has-side .pp-feed-cols.has-next {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.pp-feed-h {
+	margin: 0 0 8px;
+	font-size: var(--font-ui-smaller);
+	font-weight: 600;
+	color: var(--text-muted);
+}
+
+.pp-next-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.pp-next-list li {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 0 8px;
+	padding: 6px 0;
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.pp-next-text {
+	font-size: var(--font-ui-small);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.pp-view button.pp-next-place {
+	grid-column: 2;
+	justify-self: start;
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: var(--font-ui-smaller);
+	color: var(--pp-c, var(--text-muted));
+}
+
+.pp-next-date {
+	grid-column: 3;
+	grid-row: 1 / span 2;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	white-space: nowrap;
+}
+
+.pp-next-date.is-late {
+	color: var(--text-error);
+	font-weight: 600;
+}
+
+.pp-view button.pp-next-all {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	margin-top: 8px;
+	font-size: var(--font-ui-smaller);
+}

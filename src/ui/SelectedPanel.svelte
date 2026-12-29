@@ -2,7 +2,7 @@
 	import Icon from './Icon.svelte';
 	import type { TaskRecord } from '../data/types';
 	import { statusLabel, t } from '../i18n';
-	import { entryText } from './timeline/plans';
+	import { entryText, isLate, planDateLabel, planItems, type LogItem } from './timeline/plans';
 	import {
 		allItems,
 		byBranch,
@@ -37,10 +37,19 @@
 		/** Folded down to its header under the timeline. */
 		collapsed?: boolean;
 		onCollapse?: () => void;
+		/** Ticks a plan item off in the list of what comes next. */
+		onFinish?: (item: LogItem) => void;
+		/** Opens the plan page, where every plan item is. */
+		onPlan?: () => void;
 	}
-	let { records, today, mode, offset, period, onMode, onOffset, parentTitle, onOpen, colors = new Map<string, string>(), collapsed = false, onCollapse }: Props = $props();
+	let { records, today, mode, offset, period, onMode, onOffset, parentTitle, onOpen, colors = new Map<string, string>(), collapsed = false, onCollapse, onFinish, onPlan }: Props = $props();
 
 	const recent = $derived(summarizeItems(records, allItems(records, today).slice(0, 6)));
+	/** What comes next, across every project: dated plan items, soonest first, then undated ones. */
+	const NEXT_SHOWN = 6;
+	const planned = $derived(planItems(records));
+	const next = $derived(planned.slice(0, NEXT_SHOWN));
+	const placeOf = (r: TaskRecord) => [parentTitle(r), r.task.title].filter(Boolean).join(' / ');
 	const summary = $derived(period ? summarize(records, period, today) : undefined);
 	const isWeek = $derived(mode === 'week');
 
@@ -150,11 +159,32 @@
 		{#if collapsed}
 			<!-- folded: header only -->
 		{:else if !period}
-			{#if recent.entries === 0}
-				<p class="pp-muted">{t('noEntries')}</p>
-			{:else}
-				{@render groups(recent.groups, true)}
-			{/if}
+			<div class="pp-feed-cols" class:has-next={planned.length > 0}>
+				<div class="pp-feed-done">
+					{#if planned.length}<h4 class="pp-feed-h">{t('feedDone')}</h4>{/if}
+					{#if recent.entries === 0}
+						<p class="pp-muted">{t('noEntries')}</p>
+					{:else}
+						{@render groups(recent.groups, true)}
+					{/if}
+				</div>
+				{#if planned.length}
+					<div class="pp-feed-next">
+						<h4 class="pp-feed-h">{t('feedNext')}</h4>
+						<ul class="pp-next-list">
+							{#each next as item (item.key)}
+								<li style:--pp-c={colors.get(item.record.task.path)}>
+									{#if onFinish}<button type="button" class="pp-plan-check" aria-label={t('planFinishFor', { text: item.entry.note })} title={t('planFinish')} onclick={() => onFinish(item)}><span></span></button>{/if}
+									<span class="pp-next-text">{item.entry.note}</span>
+									<button class="pp-link pp-next-place" title={placeOf(item.record)} onclick={() => onOpen(item.record.task.path)}>{placeOf(item.record)}</button>
+									<span class="pp-next-date" class:is-late={isLate(item.entry, today)}>{planDateLabel(item.entry, today)}</span>
+								</li>
+							{/each}
+						</ul>
+						{#if onPlan}<button class="pp-link pp-next-all" onclick={onPlan}>{planned.length > next.length ? t('feedNextMore', { n: planned.length - next.length }) : t('feedNextAll')}<Icon name="chevron-right" size={13} /></button>{/if}
+					</div>
+				{/if}
+			</div>
 		{:else if summary}
 			{#if summary.entries === 0}
 				<p class="pp-muted">{isWeek ? t('emptyWeek') : t('emptyDay')}</p>

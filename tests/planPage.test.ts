@@ -204,6 +204,16 @@ describe('marking a task done (v0.12)', () => {
 		expect(body('文献')).not.toContain('- 2026-12-12 · 已完成');
 	});
 
+	it('lists what comes next under the timeline, and ticks it off there', async () => {
+		await click('.pp-tabs button', '时间线');
+		expect(find('.pp-feed-next').textContent).toContain('写综述');
+		expect(find('.pp-next-place').textContent).toBe('论文 / 文献');
+		expect(find('.pp-next-date.is-late').textContent).toContain('逾期');
+		await click('.pp-feed-next .pp-plan-check');
+		expect(body('文献')).toContain('- [x] 2026-12-12 · 写综述');
+		expect(target.querySelector('.pp-feed-next')).toBeNull();
+	});
+
 	it('changes the status from the circle, with a record of it, and checks plans before done', async () => {
 		const lane = '[data-lane="T/文献.md"] .pp-status-hit';
 		await click(lane);
