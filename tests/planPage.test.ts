@@ -110,7 +110,7 @@ describe('the plan page', () => {
 		const before = body('文献');
 		type(find('.pp-plan-status'), '受阻');
 		expect(body('文献')).toBe(before);
-		type(find('.pp-modal input[type="text"]'), '等签字');
+		type(find('.pp-modal input[type="text"]:not(.pp-form-who)'), '等签字');
 		await submit('.pp-modal form');
 		expect(body('文献')).toContain('- [ ] 2026-12-10 · 受阻 · 写综述\n\t- 受阻原因：等签字\n\t- 先列表\n');
 		expect(status('文献')).toBe('受阻');
@@ -135,6 +135,40 @@ describe('the plan page', () => {
 		type(find('.pp-aim-form input'), '列成一张表');
 		await submit('.pp-aim-form');
 		expect(vault.fm('T/文献.md')).toMatchObject({ aim: '列成一张表' });
+	});
+
+	it('says who waits for an item, and hands it over', async () => {
+		expect(target.querySelector('.pp-wait')).toBeNull();
+		await click('.pp-plan-text', '写综述');
+		type(find('.pp-form-who'), '小王');
+		type(find('.pp-form-wait input[type="date"]'), '2026-12-09');
+		await submit('.pp-modal form');
+		const stuck = '- [ ] 2026-12-10 · 未开始 · 写综述\n\t- 交付给：小王 · 停住 2026-12-09\n\t- 先列表\n';
+		expect(body('文献')).toContain(stuck);
+		expect(find('.pp-wait-row').textContent).toContain('小王');
+		expect(find('.pp-wait-row').textContent).toContain('3 天');
+
+		type(find('.pp-wait-row select'), 'ok');
+		await settle();
+		expect(body('文献')).toContain('\t- 交付给：小王\n');
+		type(find('.pp-wait-row select'), 'stuck');
+		await settle();
+		expect(body('文献')).toContain('\t- 交付给：小王 · 停住 2026-12-12\n');
+
+		await click('.pp-wait-give');
+		expect(body('文献')).toContain('- [x] 2026-12-12 · 写综述\n\t- 原定：2026-12-10 · 未开始\n\t- 交付给：小王\n\t- 先列表\n');
+		expect(target.querySelector('.pp-wait')).toBeNull();
+		await click('.pp-toast button', '撤销');
+		expect(find('.pp-wait-row').textContent).toContain('小王');
+	});
+
+	it('shows on the timeline that somebody stands still', async () => {
+		await click('.pp-plan-text', '写综述');
+		type(find('.pp-form-who'), '小王');
+		await submit('.pp-modal form');
+		await click('.pp-tabs button', '时间线');
+		expect(target.textContent).toContain('小王');
+		expect(target.textContent).toContain('有人在等');
 	});
 
 	it('opens from the timeline at the project', async () => {

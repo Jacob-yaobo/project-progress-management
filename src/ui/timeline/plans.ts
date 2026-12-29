@@ -1,7 +1,7 @@
 /** Plan items as the plan page, the project panel and the timeline show them. Pure functions, so they can be unit tested. */
-import { planStatus } from '../../data/plans';
+import { planStatus, splitPlan, stuckDays } from '../../data/plans';
 import { formatEntryLines, isOpenTodo, type ProgressEntry } from '../../data/progressLog';
-import type { TaskRecord } from '../../data/types';
+import { FINISHED_STATUSES, type TaskRecord } from '../../data/types';
 import { t } from '../../i18n';
 import { isDate, shortDate, toDay } from './dates';
 
@@ -37,6 +37,22 @@ export const planItems = (records: TaskRecord[]): LogItem[] => logItems(records,
 /** What is logged in these tasks and passes `keep`, newest first. */
 export const loggedItems = (records: TaskRecord[], keep: (entry: ProgressEntry) => boolean = () => true): LogItem[] =>
 	logItems(records, (e) => !isOpenTodo(e) && keep(e)).sort((a, b) => lastDay(b.entry).localeCompare(lastDay(a.entry)));
+
+export const deliveryOf = (entry: ProgressEntry) => splitPlan(entry.details).deliver;
+
+/** Plan items somebody waits for: those at a standstill first, the longest on top; then by date. */
+export function waitingItems(records: TaskRecord[]): LogItem[] {
+	const since = (i: LogItem) => deliveryOf(i.entry)!.since ?? '9';
+	return planItems(records.filter((r) => !FINISHED_STATUSES.includes(r.task.status)))
+		.filter((i) => deliveryOf(i.entry))
+		.sort((a, b) => since(a).localeCompare(since(b)));
+}
+
+/** `已停 3 天`, `今天停住`. */
+export function stuckLabel(since: string, today: string): string {
+	const n = stuckDays(since, today);
+	return n ? t('waitStuckFor', { n }) : t('waitStuckToday');
+}
 
 export const isLate = (entry: ProgressEntry, today: string): boolean => isDate(entry.date) && entry.date < today;
 export const isBlockedPlan = (entry: ProgressEntry): boolean => planStatus(entry) === '受阻';

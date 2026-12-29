@@ -10,6 +10,7 @@
 	import { sameEntry } from '../data/plans';
 	import { isOpenTodo, latestEntry, type ProgressEntry } from '../data/progressLog';
 	import { isBlockedPlan, isLate } from './timeline/plans';
+	import { stuckDays } from '../data/plans';
 	import { priorityLabel, statusLabel, t } from '../i18n';
 
 	interface Props {
@@ -50,6 +51,8 @@
 		onProblem?: (key: string) => void;
 		/** Opens the plan page at a task; without it, rows do not show how much is planned. */
 		onPlan?: (path: string) => void;
+		/** Since when somebody stands still, per task; a folded task answers for what is in it. */
+		stuck?: ReadonlyMap<string, string>;
 		/** The entry just logged, to point it out. */
 		fresh?: { path: string; entry: ProgressEntry };
 	}
@@ -75,6 +78,7 @@
 		onHome,
 		onProblem,
 		onPlan,
+		stuck = new Map<string, string>(),
 		fresh,
 		below = new Map<string, BranchCount>(),
 	}: Props = $props();
@@ -401,7 +405,20 @@
 							{/if}
 						</div>
 					</div>
-					{#if onPlan && plans && !compact}
+					{#if onPlan && stuck.has(task.path)}
+						{@const n = stuckDays(stuck.get(task.path)!, today)}
+						<button
+							class="pp-row-plan pp-row-wait"
+							aria-label={t('waitRowFor', { title: task.title })}
+							title={t('waitRowFor', { title: task.title })}
+							onclick={(e) => {
+								e.stopPropagation();
+								onPlan(task.path);
+							}}
+							ondblclick={(e) => e.stopPropagation()}>{#if compact}<Icon name="hourglass" size={11} />{:else}{n ? t('waitRow', { n }) : t('waitRowToday')}{/if}</button
+						>
+					{/if}
+					{#if onPlan && plans && !compact && !stuck.has(task.path)}
 						<button
 							class="pp-row-plan"
 							aria-label={t('planChipFor', { title: task.title, n: plans })}

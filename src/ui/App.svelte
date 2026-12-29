@@ -19,7 +19,7 @@
 		type Outcome,
 		type Problem,
 	} from '../data/problems';
-	import { finishPlan, sameEntry, withPlanStatus, type PlanStatus } from '../data/plans';
+	import { finishPlan, sameEntry, splitPlan, withPlanStatus, withStuck, type PlanStatus } from '../data/plans';
 	import { taskColors } from './timeline/colors';
 	import { FINISHED_STATUSES, type TaskRecord, type TaskStatus } from '../data/types';
 	import type { TaskActions, TaskFormValues } from './actions';
@@ -62,7 +62,8 @@
 	import { projectMap } from './timeline/projectMap';
 	import { projectOverview, projectRootOf } from './timeline/overview';
 	import { projectMarkdown } from './timeline/projectExport';
-	import { planItems, type LogItem } from './timeline/plans';
+	import { deliveryOf, planItems, waitingItems, type LogItem } from './timeline/plans';
+	import WaitingStrip from './WaitingStrip.svelte';
 	import { clampSide, DEFAULT_DISPLAY, SIDE_MAX, SIDE_MIN, type DisplayPrefs, type MapDensity, type ViewState } from './viewState';
 	import type { FilterSwitch } from './timeline/tree';
 
@@ -379,7 +380,8 @@
 	/** Moves an entry and offers to undo it; `what` says what happened. */
 	async function move(from: string, old: ProgressEntry, to: string, entry: ProgressEntry, reopen: boolean, what: 'toastFinished' | 'toastReturned' | 'toastSaved') {
 		const restore = statusBefore([from, to]);
-		const text = t(what, { text: textOf(entry), title: titleOf(to) });
+		const given = what === 'toastFinished' ? splitPlan(entry.details).deliver : undefined;
+		const text = given ? t(given.waited ? 'waitDoneDays' : 'waitDone', { who: given.to, n: given.waited ?? 0 }) : t(what, { text: textOf(entry), title: titleOf(to) });
 		const index = await find(from, old);
 		if (index < 0) throw new Error('Entry not found.');
 		await actions.moveEntry(from, index, to, entry, reopen);
@@ -411,6 +413,35 @@
 		const { path } = record.task;
 		if (page === 'plan') planPath = path;
 		void quick(() => inTurn(() => move(path, entry, path, finishPlan(entry, todayDate, langOf(path)), false, 'toastFinished')));
+	}
+
+	// ----- somebody waits for it -----
+	const waiting = $derived(waitingItems(records));
+	/** Everyone named so far as waiting for something, now or before. */
+	const people = $derived([...new Set(records.flatMap((r) => r.log.flatMap((e) => splitPlan(e.details).deliver?.to ?? [])))].sort());
+	/** Since when somebody stands still, per task shown; a folded task answers for its branches. */
+	const stuckSince = $derived.by(() => {
+		const out = new Map<string, string>();
+		for (const { record, entry } of waiting) {
+			const since = deliveryOf(entry)?.since;
+			if (!since) continue;
+			const at = ancestorsOf(record).find((a) => collapsed.has(a.task.path)) ?? record;
+			const old = out.get(at.task.path);
+			if (!old || since < old) out.set(at.task.path, since);
+		}
+		return out;
+	});
+	const waitPlace = (path: string) => {
+		const r = byPath.get(path);
+		return r ? [...ancestorsOf(r), r].map((x) => x.task.title).join(' / ') : '';
+	};
+	function setStuck({ record, entry }: LogItem, stuck: boolean) {
+		void quick(() =>
+			inTurn(async () => {
+				const index = await find(record.task.path, entry);
+				if (index >= 0) await actions.editProgress(record.task.path, index, withStuck(entry, stuck ? todayDate : undefined, langOf(record.task.path)));
+			}),
+		);
 	}
 
 	function setItemStatus({ record, entry }: LogItem, status: PlanStatus) {
@@ -853,6 +884,10 @@
 			{records}
 			roots={planRoots}
 			group={planGroup}
+			{waiting}
+			{waitPlace}
+			onStuck={setStuck}
+			onAddWaiting={recordOnPlan}
 			selected={planRoot}
 			today={todayDate}
 			{colors}
@@ -882,6 +917,7 @@
 	{:else}
 		<div class="pp-main" class:has-side={overview && !sheet} class:is-resizing={!!resizing} style:--pp-side-width="{shownSide}px">
 		<div class="pp-main-col">
+		<WaitingStrip items={waiting} today={todayDate} limit={compact ? 1 : overview && !sheet ? 2 : 3} onOpen={() => openPlan()} />
 		<TimelineGrid
 			{rows}
 			{colors}
@@ -905,6 +941,7 @@
 			onHome={openHome}
 			onProblem={openProblem}
 			onPlan={openPlan}
+			stuck={stuckSince}
 			{fresh}
 		/>
 
@@ -1002,6 +1039,7 @@
 				{langOf}
 				ideasOf={(p) => ideaChoices(p, idea)}
 				{idea}
+				{people}
 				onSubmit={addEntry}
 				onCancel={() => (dialog = undefined)}
 			/>
@@ -1044,6 +1082,7 @@
 				{entry}
 				{path}
 				{planned}
+				{people}
 				tasks={isProblem(entry) ? [] : entryTasks(path)}
 				today={todayDate}
 				{statusOf}

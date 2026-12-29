@@ -9,6 +9,7 @@
 	import Icon from './Icon.svelte';
 	import PlanRow from './PlanRow.svelte';
 	import StatusMark from './StatusMark.svelte';
+	import WaitingBoard from './WaitingBoard.svelte';
 	import { shortDate } from './timeline/dates';
 	import { projectOverview, type OverviewRow } from './timeline/overview';
 	import { weekdayOf } from './timeline/period';
@@ -21,6 +22,11 @@
 		/** The projects shown, top-level tasks in timeline order. */
 		roots: TaskRecord[];
 		group: PlanGroup;
+		/** What somebody waits for, in every project. */
+		waiting: LogItem[];
+		waitPlace: (path: string) => string;
+		onStuck: (item: LogItem, stuck: boolean) => void;
+		onAddWaiting: () => void;
 		/** The project whose progress shows beside the plan. */
 		selected?: string;
 		today: string;
@@ -37,7 +43,7 @@
 		onAim: (path: string, aim: string, by: string) => Promise<void>;
 		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
 	}
-	let { records, roots, group, selected, today, colors, fresh, onSelect, onFinish, onEdit, onStatus, onAdd, onAddBranch, onTaskDone, onAim, renderMarkdown }: Props = $props();
+	let { records, roots, group, waiting, waitPlace, onStuck, onAddWaiting, selected, today, colors, fresh, onSelect, onFinish, onEdit, onStatus, onAdd, onAddBranch, onTaskDone, onAim, renderMarkdown }: Props = $props();
 
 	const isFinished = (r: TaskRecord) => FINISHED_STATUSES.includes(r.task.status);
 	const projects = $derived(
@@ -126,6 +132,10 @@
 			<h2>{t('tabPlan')}</h2>
 			<span class="pp-muted">{t('planCount', { n: all.length, late, blocked })}</span>
 		</div>
+
+		{#if waiting.length}
+			<WaitingBoard items={waiting} {today} {colors} placeOf={waitPlace} onDeliver={onFinish} onEdit={(item) => onEdit(item)} {onStuck} onAdd={onAddWaiting} />
+		{/if}
 
 		{#if group === 'date'}
 			{#each planBuckets(all, today) as bucket (bucket.name)}
