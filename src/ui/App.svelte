@@ -53,6 +53,7 @@
 	import Icon from './Icon.svelte';
 	import TimelineGrid from './TimelineGrid.svelte';
 	import StatusMenu from './StatusMenu.svelte';
+	import ProblemWindow from './ProblemWindow.svelte';
 	import SelectedPanel from './SelectedPanel.svelte';
 	import ProjectPanel from './ProjectPanel.svelte';
 	import ProjectHome from './ProjectHome.svelte';
@@ -305,13 +306,23 @@
 	let homePath = $state<string | undefined>(undefined);
 	/** The problem whose page is open, over the home page or the timeline. */
 	let problemOpen = $state<string | undefined>(undefined);
+	/** A problem opens as a small window; expanded, it has the page to itself. */
+	let problemFull = $state(false);
 	const problems = $derived(problemsOf(records));
 	const problem = $derived(problemOpen ? problems.find((p) => p.key === problemOpen) : undefined);
 	const inSameProject = (a: string, b: string) => projectRootOf(records, a) === projectRootOf(records, b);
 	const projectProblems = $derived(problem ? problems.filter((p) => inSameProject(p.record.task.path, problem.record.task.path)) : []);
 	function openProblem(key: string) {
+		// Another problem picked on the problem page stays on the page.
+		if (!problem) problemFull = false;
 		problemOpen = key;
 		filterOpen = false;
+	}
+	$effect(() => {
+		if (!problemOpen) problemFull = false;
+	});
+	function expandProblem() {
+		problemFull = true;
 		app?.parentElement?.scrollTo?.({ top: 0 });
 	}
 
@@ -823,7 +834,7 @@
 
 <div class="pp-app" class:is-compact={compact} class:is-short={short} class:is-narrow={sheet} bind:clientWidth={width} bind:this={app}>
 	{#key lang}
-	{#if problem}
+	{#if problem && problemFull}
 		<ProblemPage
 			{problem}
 			problems={projectProblems}
@@ -1260,6 +1271,26 @@
 				onCancel={() => (dialog = undefined)}
 			/>
 		</Modal>
+	{/if}
+
+	{#if problem && !problemFull && !dialog}
+		<ProblemWindow
+			{problem}
+			color={colors.get(problem.record.task.path)}
+			onClose={() => (problemOpen = undefined)}
+			onExpand={expandProblem}
+			onEdit={() => (dialog = { kind: 'editEntry', path: problem.record.task.path, entry: problem.entry })}
+			onSettle={() => (dialog = { kind: 'settleProblem' })}
+			onReopen={() => quick(() => actions.editProgress(problem.record.task.path, problem.index, setOutcome(problem.entry, null)))}
+			onAddIdea={() => (dialog = { kind: 'newIdea' })}
+			onEditIdea={(i) => (dialog = { kind: 'editIdea', line: i.line })}
+			onSettleIdea={(i) => (dialog = { kind: 'settleIdea', line: i.line })}
+			onTry={(i) => (dialog = { kind: 'record', path: problem.record.task.path, as: 'progress', idea: i.key })}
+			onEditEntry={(path, index) => {
+				const entry = byPath.get(path)?.log[index];
+				if (entry) dialog = { kind: 'editEntry', path, entry };
+			}}
+		/>
 	{/if}
 
 	{#if statusMenu && byPath.get(statusMenu.path)}
