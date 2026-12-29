@@ -12,6 +12,14 @@ export interface LogItem {
 	entry: ProgressEntry;
 	/** Position in the task's log. */
 	index: number;
+	/** Path of the problem note the entry stands for; `index` is -1 then. */
+	note?: string;
+}
+
+/** The problems of these tasks, both those in their logs and those kept as notes, newest first. */
+export function problemItems(records: TaskRecord[], isProblem: (entry: ProgressEntry) => boolean): LogItem[] {
+	const notes = records.flatMap((record) => (record.problems ?? []).map((n): LogItem => ({ key: `note\n${n.path}`, record, entry: n.entry, index: -1, note: n.path })));
+	return [...loggedItems(records, isProblem), ...notes].sort((a, b) => lastDay(b.entry).localeCompare(lastDay(a.entry)));
 }
 
 /** Undated items last; same-day items keep their order. */

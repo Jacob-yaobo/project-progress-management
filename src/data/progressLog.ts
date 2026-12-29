@@ -114,7 +114,7 @@ export function logLang(note: string): NoteLang | undefined {
 }
 
 /** Splits off YAML frontmatter so it is never touched. */
-function splitFrontmatter(note: string): [string, string] {
+export function splitFrontmatter(note: string): [string, string] {
 	const match = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/.exec(note);
 	return match ? [match[0], note.slice(match[0].length)] : ['', note];
 }

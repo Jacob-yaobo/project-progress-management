@@ -1,5 +1,5 @@
 import * as obsidian from 'obsidian';
-import { Plugin } from 'obsidian';
+import { Modal, Notice, Plugin, type App } from 'obsidian';
 import { langFromCode, resolveLanguage, setLanguage, t, type LanguagePref } from './i18n';
 import { DEFAULT_SETTINGS, ProjectProgressSettingTab, type ProjectProgressSettings } from './settings';
 import { readOldSettings } from './data/oldPlugin';
@@ -25,6 +25,27 @@ function once(fn: () => void): () => void {
 		done = true;
 		fn();
 	};
+}
+
+/** Lists the problems a move would turn into notes and asks before it starts. */
+function confirmMove(app: App, list: { task: string; title: string; note: string }[]): Promise<boolean> {
+	return new Promise((resolve) => {
+		const modal = new Modal(app);
+		let answer = false;
+		modal.titleEl.setText(t('cmdProblemsToNotes'));
+		modal.contentEl.createEl('p', { text: t('problemsMoveIntro', { n: list.length }) });
+		const ul = modal.contentEl.createEl('ul');
+		for (const p of list) ul.createEl('li', { text: `${p.title} → ${p.note}.md` });
+		const row = modal.contentEl.createDiv({ cls: 'modal-button-container' });
+		const go = row.createEl('button', { text: t('problemsMoveGo'), cls: 'mod-cta' });
+		go.addEventListener('click', () => {
+			answer = true;
+			modal.close();
+		});
+		row.createEl('button', { text: t('cancel') }).addEventListener('click', () => modal.close());
+		modal.onClose = () => resolve(answer);
+		modal.open();
+	});
 }
 
 export default class ProjectProgressPlugin extends Plugin {
@@ -58,6 +79,12 @@ export default class ProjectProgressPlugin extends Plugin {
 			callback: () => void this.withView((view) => view.expandAll()),
 		});
 
+		this.addCommand({
+			id: 'problems-to-notes',
+			name: t('cmdProblemsToNotes'),
+			callback: () => void this.problemsToNotes(),
+		});
+
 		this.addSettingTab(new ProjectProgressSettingTab(this.app, this));
 
 		// Notes from before 0.10.0 have no `title` property: fill it in once,
@@ -68,6 +95,29 @@ export default class ProjectProgressPlugin extends Plugin {
 				if (this.app.metadataCache.resolvedLinks && Object.keys(this.app.metadataCache.resolvedLinks).length) run();
 				else this.registerEvent(this.app.metadataCache.on('resolved', once(run)));
 			});
+		}
+	}
+
+	/**
+	 * Moves the problems written inside tasks' logs into notes of their own.
+	 * Shows what would be moved first; the task folder is copied before
+	 * anything is changed.
+	 */
+	private async problemsToNotes() {
+		try {
+			const list = await this.store.inlineProblems();
+			if (!list.length) {
+				new Notice(t('problemsMoveNone'));
+				return;
+			}
+			if (!(await confirmMove(this.app, list))) return;
+			const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
+			const dir = await this.store.backupNotes(`tasks-${stamp}-before-problem-notes`);
+			const moved = await this.store.moveProblemsToNotes();
+			new Notice(t('problemsMoved', { n: moved, dir }), 10000);
+		} catch (error) {
+			console.error('Research Trail: could not move problems to notes', error);
+			new Notice(t('failed', { what: t('cmdProblemsToNotes'), message: error instanceof Error ? error.message : String(error) }));
 		}
 	}
 

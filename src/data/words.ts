@@ -57,6 +57,12 @@ export function readStatus(value: unknown): TaskStatus | undefined {
 	return STATUSES.get(v) ?? STATUS_ALIASES.get(v);
 }
 
+const PROBLEM_WORDS = { 还在想: 'open', 解决: 'solved', 换掉: 'replaced' } as const;
+const PROBLEMS = flip(PROBLEM_WORDS);
+/** Reads the `status` property of a problem note; anything else counts as still open. */
+export const readProblemStatus = (value: unknown) => (typeof value === 'string' ? PROBLEMS.get(value.trim().toLowerCase()) : undefined) ?? '还在想';
+export const writeProblemStatus = (status: keyof typeof PROBLEM_WORDS, lang: NoteLang): string => (lang === 'en' ? PROBLEM_WORDS[status] : status);
+
 /** Reads an idea's state or a problem's outcome. */
 export const readIdeaWord = (value: string | undefined) => IDEAS.get((value ?? '').toLowerCase());
 

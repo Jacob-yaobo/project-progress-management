@@ -6,7 +6,7 @@
  * Pure functions with no Obsidian dependency, so they can be unit tested.
  */
 import { isOpenTodo, type ProgressEntry } from './progressLog';
-import type { TaskRecord } from './types';
+import type { ProblemStatus, TaskRecord } from './types';
 import { readIdeaWord, writeIdeaWord, type NoteLang } from './words';
 
 /** Notes may hold these in English, like the statuses (see words.ts). */
@@ -58,6 +58,8 @@ export interface Problem {
 	entry: ProgressEntry;
 	index: number;
 	title: string;
+	/** Path of its own note, for a problem kept as one (v0.13); `index` is -1 then. */
+	note?: string;
 	/** Detail lines that are neither an idea nor the outcome. */
 	notes?: string;
 	ideas: TrackedIdea[];
@@ -72,7 +74,8 @@ const IDEA_RE = new RegExp(
 	'i',
 );
 const OUTCOME_RE = new RegExp(`^[-*+]\\s+(?:结论|outcome)\\s*[：:]\\s*(解决|换掉|solved|replaced)(?:\\s+·\\s+(${D}))?(?:\\s+·\\s+(.+?))?\\s*$`, 'i');
-const REF_RE = /^[-*+]\s+(?:属于|attempt for)\s*[：:].*#\^([A-Za-z0-9-]+)/i;
+// In a problem note an attempt names its idea with `idea：[[#^id|…]]`; in a task's log with `属于：`.
+const REF_RE = /^[-*+]\s+(?:属于|attempt for|idea)\s*[：:]\s*\[\[[^\]]*#\^([A-Za-z0-9-]+)/i;
 
 /** Whether an entry records a problem. An open to-do never does. */
 export const isProblem = (entry: ProgressEntry): boolean =>
@@ -129,9 +132,9 @@ export function joinDetails(parts: { plain?: string; kept?: string[]; ref?: stri
 }
 
 /** The detail line that ties an attempt to its idea: a link to the idea's line, which Obsidian can follow. */
-export function ideaRef(path: string, id: string, text: string, lang: NoteLang = 'zh'): string {
-	const note = (path.split('/').pop() ?? path).replace(/\.md$/, '');
-	return `- ${lang === 'en' ? 'Attempt for: ' : '属于：'}[[${note}#^${id}|${text.replace(/[[\]|]/g, ' ').replace(/\s+/g, ' ').trim()}]]`;
+export function ideaRef(path: string, id: string, text: string, lang: NoteLang = 'zh', sameNote = false): string {
+	const note = sameNote ? '' : (path.split('/').pop() ?? path).replace(/\.md$/, '');
+	return `- ${sameNote ? (lang === 'en' ? 'idea: ' : 'idea：') : lang === 'en' ? 'Attempt for: ' : '属于：'}[[${note}#^${id}|${text.replace(/[[\]|]/g, ' ').replace(/\s+/g, ' ').trim()}]]`;
 }
 
 function readIdeas(entry: ProgressEntry): Idea[] {
@@ -205,6 +208,8 @@ export function setOutcome(entry: ProgressEntry, outcome: Omit<Outcome, 'line'> 
 
 const lastDay = (e: ProgressEntry) => (e.end && e.end > e.date ? e.end : e.date);
 export const problemKey = (path: string, entry: ProgressEntry) => `${path}\n${entry.date}\n${entry.note}`;
+/** The key of a problem kept as a note. */
+export const noteKey = (path: string) => `note\n${path}`;
 
 /** Detail lines as plain text: list and heading marks, block ids and link brackets removed. */
 export function detailLines(details: string | undefined): string[] {
@@ -232,20 +237,37 @@ export function problemsOf(records: TaskRecord[]): Problem[] {
 			if (id) attempts.set(id, [...(attempts.get(id) ?? []), { record, entry, index }]);
 		});
 	}
+	// What was tried is also in the logs of problem notes, where it stands under the note's own name.
+	for (const record of records) {
+		for (const note of record.problems ?? []) {
+			const own: TaskRecord = { task: { ...record.task, path: note.path, title: note.title }, description: '', log: note.log, lang: note.lang };
+			note.log.forEach((entry, index) => {
+				if (isOpenTodo(entry)) return;
+				const id = splitDetails(entry).ideaId;
+				if (id) attempts.set(id, [...(attempts.get(id) ?? []), { record: own, entry, index }]);
+			});
+		}
+	}
 	for (const list of attempts.values()) list.sort((a, b) => a.entry.date.localeCompare(b.entry.date) || b.index - a.index);
 
 	const problems: Problem[] = [];
+	const tracked = (key: string, entry: ProgressEntry) =>
+		readIdeas(entry).map((idea): TrackedIdea => {
+			const tried = idea.id ? (attempts.get(idea.id) ?? []) : [];
+			const last = [idea.date, idea.end ?? '', ...tried.map((a) => lastDay(a.entry))].sort().pop()!;
+			return { ...idea, key: `${key}\n${idea.line}`, attempts: tried, last };
+		});
 	for (const record of records) {
+		for (const note of record.problems ?? []) {
+			const key = noteKey(note.path);
+			problems.push({ key, record, entry: note.entry, index: -1, note: note.path, title: note.title, notes: splitDetails(note.entry).plain, ideas: tracked(key, note.entry), outcome: readOutcome(note.entry) });
+		}
 		record.log.forEach((entry, index) => {
 			if (!isProblem(entry)) return;
 			const key = problemKey(record.task.path, entry);
 			const { plain } = splitDetails(entry);
 			const bare = BARE_RE.test(entry.note.trim());
-			const ideas = readIdeas(entry).map((idea): TrackedIdea => {
-				const tried = idea.id ? (attempts.get(idea.id) ?? []) : [];
-				const last = [idea.date, idea.end ?? '', ...tried.map((a) => lastDay(a.entry))].sort().pop()!;
-				return { ...idea, key: `${key}\n${idea.line}`, attempts: tried, last };
-			});
+			const ideas = tracked(key, entry);
 			problems.push({
 				key,
 				record,
@@ -260,4 +282,104 @@ export function problemsOf(records: TaskRecord[]): Problem[] {
 		});
 	}
 	return problems.sort((a, b) => b.entry.date.localeCompare(a.entry.date));
+}
+
+// ----- problems kept as notes of their own (docs/data-format.md, "问题笔记") -----
+
+const IDEA_HEADING_RE = /^##\s+(?:idea|ideas|想法)\s*$/i;
+const SECTION_RE = /^#{1,2}\s/;
+const LOG_HEADING_RE = /^##\s+(?:进度记录|progress log)\s*$/i;
+const BARE_PREFIX_RE = /^([-*+]\s+)(?:(?:idea|想法)\s*[：:]\s*)?/i;
+const SETTLED_RE = /^(解决|换掉|solved|replaced)(?:\s+·\s+(.*))?$/i;
+
+/** The body of a problem note in its parts: free text, the lines under `## idea`, and the rest (its log) untouched. */
+function noteParts(body: string): { text: string; ideas: string[]; rest: string } {
+	const lines = body.split(/\r?\n/);
+	const at = lines.findIndex((l) => IDEA_HEADING_RE.test(l));
+	let ideas: string[] = [];
+	if (at >= 0) {
+		let end = at + 1;
+		while (end < lines.length && !SECTION_RE.test(lines[end] ?? '')) end++;
+		ideas = lines.slice(at + 1, end).filter((l) => l.trim());
+		lines.splice(at, end - at);
+	}
+	const log = lines.findIndex((l) => LOG_HEADING_RE.test(l));
+	return { text: (log >= 0 ? lines.slice(0, log) : lines).join('\n').trim(), ideas, rest: log >= 0 ? lines.slice(log).join('\n').trim() : '' };
+}
+
+/** The entry of a problem note's log that says how it ended: the newest one that starts with `解决` or `换掉`. */
+function settledEntry(log: ProgressEntry[]): { index: number; text: string } | undefined {
+	let best: { index: number; text: string; date: string } | undefined;
+	log.forEach((e, index) => {
+		const m = isOpenTodo(e) ? null : SETTLED_RE.exec(e.note.trim());
+		if (m && (!best || e.date > best.date)) best = { index, text: m[2] ?? '', date: e.date };
+	});
+	return best;
+}
+
+/**
+ * A problem note as one entry, written the way a problem inside a task's log
+ * is: its free text, `idea：` lines and a `结论：` line as details.
+ */
+export function noteEntry(note: { title: string; status: ProblemStatus; start: string; due?: string; done?: string; body: string; log: ProgressEntry[] }, lang: NoteLang = 'zh'): ProgressEntry {
+	const { text, ideas } = noteParts(note.body);
+	const lines = text ? text.split('\n') : [];
+	// An idea line needs no `idea：` in the note; here it does, to be told from free text.
+	for (const l of ideas) lines.push(/^\s/.test(l) ? l : l.replace(BARE_PREFIX_RE, `$1idea${lang === 'en' ? ': ' : '：'}`));
+	if (note.status !== '还在想') {
+		const said = settledEntry(note.log);
+		lines.push([`- ${lang === 'en' ? 'Outcome: ' : '结论：'}${writeIdeaWord(note.status, lang)}`, note.done ?? (said ? note.log[said.index]?.date : undefined), said?.text].filter(Boolean).join(' · '));
+	}
+	const entry: ProgressEntry = { date: note.start, note: problemNote(note.title, lang) };
+	if (note.due && note.due > note.start) entry.end = note.due;
+	if (lines.length) entry.details = lines.join('\n');
+	return entry;
+}
+
+export interface NoteWrite {
+	title: string;
+	start: string;
+	/** Day it should be settled by, when one was given. */
+	due?: string;
+	status: ProblemStatus;
+	done?: string;
+	/** The note's body with its free text and idea lines as the entry has them; its log is kept. */
+	body: string;
+	/** What the outcome says, for the line in the note's log. */
+	outcome?: { result: OutcomeResult; date?: string; text: string };
+}
+
+/** What to write to a problem note so it says what `entry` says. `body` is the note as it is now, without frontmatter. */
+export function noteFromEntry(entry: ProgressEntry, body: string, lang: NoteLang = 'zh'): NoteWrite {
+	const { plain, kept } = splitDetails(entry);
+	const outcome = readOutcome(entry);
+	const ideas: string[] = [];
+	for (const l of kept) {
+		if (OUTCOME_RE.test(l)) continue;
+		ideas.push(/^\s/.test(l) ? l : l.replace(BARE_PREFIX_RE, '$1'));
+	}
+	const { rest } = noteParts(body);
+	const parts = [plain ?? '', ideas.length ? `## idea\n\n${ideas.join('\n')}` : '', rest || `${lang === 'en' ? '## Progress log' : '## 进度记录'}\n`].filter(Boolean);
+	return {
+		title: problemText(entry.note) || entry.note,
+		start: entry.date,
+		due: entry.end,
+		status: outcome?.result ?? '还在想',
+		done: outcome ? (outcome.date ?? entry.date) : undefined,
+		body: parts.join('\n\n').replace(/\n*$/, '\n'),
+		outcome: outcome && { result: outcome.result, date: outcome.date, text: outcome.text },
+	};
+}
+
+/** The line of a problem note's log that says how it ended. */
+export const settledNote = (result: OutcomeResult, text: string, lang: NoteLang = 'zh'): string => [writeIdeaWord(result, lang), oneLine(text, lang)].filter(Boolean).join(' · ');
+/** Position of that line in the log, to rewrite it when the outcome is edited. */
+export const settledIndex = (log: ProgressEntry[]): number => settledEntry(log)?.index ?? -1;
+
+/** What the task a problem belongs to gets in its own log when the problem is settled: an ordinary entry. */
+export function settledBack(result: OutcomeResult, notePath: string, title: string, text: string, lang: NoteLang = 'zh'): string {
+	const name = (notePath.split('/').pop() ?? notePath).replace(/\.md$/, '');
+	const link = `[[${name}|${title.replace(/[[\]|]/g, ' ').replace(/\s+/g, ' ').trim()}]]`;
+	const head = lang === 'en' ? (result === '解决' ? 'Problem solved: ' : 'Problem replaced: ') : result === '解决' ? '问题解决：' : '问题换掉：';
+	return `${head}${link}${text.trim() ? `${lang === 'en' ? ', ' : '，'}${oneLine(text, lang)}` : ''}`;
 }

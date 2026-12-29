@@ -7,6 +7,7 @@
 		isProblem,
 		joinDetails,
 		newIdeaId,
+		noteKey,
 		problemKey,
 		problemNote,
 		problemText,
@@ -329,7 +330,7 @@
 	/** Ideas an entry of this task can be an attempt for: those being tried in its project, and the one it already has. */
 	function ideaChoices(path: string, current?: string) {
 		return problems
-			.filter((p) => inSameProject(p.record.task.path, path))
+			.filter((p) => inSameProject(p.record.task.path, homeOf.get(path) ?? path))
 			.flatMap((p) => p.ideas.filter((i) => i.state === '在试' || i.key === current).map((i) => ({ key: i.key, label: i.text, group: p.title })));
 	}
 	const ideaKeyOf = (entry: ProgressEntry): string | undefined => {
@@ -340,7 +341,22 @@
 	const statusOf = (path: string): TaskStatus => byPath.get(path)?.task.status ?? '未开始';
 
 	/** The language a task's note is written in, for what the plugin adds to it. */
-	const langOf = (path: string) => byPath.get(path)?.lang ?? getLang();
+	const langOf = (path: string) => byPath.get(path)?.lang ?? noteOf(path)?.lang ?? getLang();
+
+	/** Problems kept as notes of their own, by the note's path. Their logs hold what was tried. */
+	const notes = $derived(new Map(records.flatMap((r) => (r.problems ?? []).map((n) => [n.path, n] as const))));
+	const noteOf = (path: string) => notes.get(path);
+	/** The task each problem note hangs under. */
+	const homeOf = $derived(new Map(records.flatMap((r) => (r.problems ?? []).map((n) => [n.path, r.task.path] as const))));
+	/** The log of a task, or of a problem note. */
+	const logOf = (list: TaskRecord[], path: string) => list.find((r) => r.task.path === path)?.log ?? list.flatMap((r) => r.problems ?? []).find((n) => n.path === path)?.log;
+	/** Writes a problem that was changed: into its own note, or into the entry of the task's log it is written in. Returns its key afterwards. */
+	async function writeProblem(p: Problem, entry: ProgressEntry): Promise<string> {
+		if (p.note) return noteKey(await actions.saveProblem(p.note, entry));
+		await actions.editProgress(p.record.task.path, p.index, entry);
+		return problemKey(p.record.task.path, entry);
+	}
+	const reopenProblem = (p: Problem) => quick(async () => void (await writeProblem(p, setOutcome(p.entry, null))));
 
 	/** Adds the link to the idea an entry is an attempt for; an idea written by hand gets its id first. */
 	async function withIdea(path: string, entry: ProgressEntry, key: string | undefined): Promise<ProgressEntry> {
@@ -348,8 +364,8 @@
 		const idea = owner?.ideas.find((i) => i.key === key);
 		if (!owner || !idea) return entry;
 		const id = idea.id ?? newIdeaId();
-		if (!idea.id) await actions.editProgress(owner.record.task.path, owner.index, setIdea(owner.entry, idea.line, { ...idea, id }, langOf(owner.record.task.path)));
-		return { ...entry, details: joinDetails({ ref: ideaRef(owner.record.task.path, id, idea.text, langOf(path)), plain: entry.details }) };
+		if (!idea.id) await writeProblem(owner, setIdea(owner.entry, idea.line, { ...idea, id }, langOf(owner.record.task.path)));
+		return { ...entry, details: joinDetails({ ref: ideaRef(owner.note ?? owner.record.task.path, id, idea.text, langOf(path), !!owner.note), plain: entry.details }) };
 	}
 
 	/** Puts the link to its idea in an entry from the form. A link to an idea that is gone stays as it was. */
@@ -376,7 +392,7 @@
 		return run;
 	}
 	async function find(path: string, entry: ProgressEntry): Promise<number> {
-		return (await load()).find((r) => r.task.path === path)?.log.findIndex((e) => sameEntry(e, entry)) ?? -1;
+		return logOf(await load(), path)?.findIndex((e) => sameEntry(e, entry)) ?? -1;
 	}
 
 	/** What the tasks' status was, to put back after an undo. */
@@ -576,6 +592,21 @@
 		await run(() =>
 			inTurn(async () => {
 				const entry = await linked(result);
+				if (kind === 'problem') {
+					// A problem is a note of its own under the task, not a line of its log.
+					const { status: _status, ...own } = entry;
+					problemFull = false;
+					problemOpen = noteKey(await actions.createProblem(path, own));
+					toast = { text: t('toastProblem', { title: titleOf(path) }) };
+					return;
+				}
+				// What was tried for an idea of a problem note goes in that note's log.
+				const owner = result.idea ? problems.find((p) => p.ideas.some((i) => i.key === result.idea)) : undefined;
+				if (owner?.note && kind === 'progress') {
+					await actions.recordProgress(owner.note, entry);
+					toast = { text: t('toastLogged', { title: owner.title }) };
+					return;
+				}
 				await actions.recordProgress(path, entry);
 				fresh = kind === 'plan' ? undefined : { path, entry };
 				toast = { text: t(kind === 'plan' ? 'toastPlanned' : kind === 'progress' ? 'toastLogged' : 'toastProblem', { title: titleOf(path) }) };
@@ -592,6 +623,14 @@
 		await run(() =>
 			inTurn(async () => {
 				const { path, kind } = result;
+				const own = problems.find((p) => p.note && p.entry === old);
+				if (own) {
+					const { status: _status, ...next } = result.entry;
+					const key = await writeProblem(own, next);
+					if (problemOpen === own.key) problemOpen = key;
+					toast = { text: t('toastSaved', { text: textOf(next) }) };
+					return;
+				}
 				const entry = await linked(result, old);
 				const wasPlan = isOpenTodo(old);
 				const what = wasPlan && kind !== 'plan' ? 'toastFinished' : !wasPlan && kind === 'plan' ? 'toastReturned' : 'toastSaved';
@@ -610,6 +649,14 @@
 	async function deleteEntry(path: string, entry: ProgressEntry) {
 		await run(() =>
 			inTurn(async () => {
+				const own = problems.find((p) => p.note && p.entry === entry);
+				if (own?.note) {
+					// The note goes to the trash, where it can be taken back from.
+					await actions.deleteProblem(own.note);
+					if (problemOpen === own.key) problemOpen = undefined;
+					toast = { text: t('toastDeleted', { text: textOf(entry) }) };
+					return;
+				}
 				const restore = statusBefore([path]);
 				const index = await find(path, entry);
 				if (index < 0) throw new Error('Entry not found.');
@@ -639,14 +686,23 @@
 	const editItem = (item: LogItem) => (dialog = { kind: 'editEntry', path: item.record.task.path, entry: item.entry });
 
 	/** Writes a changed problem entry. */
-	const saveProblem = (p: Problem, entry: ProgressEntry) => run(() => actions.editProgress(p.record.task.path, p.index, entry));
+	const saveProblem = (p: Problem, entry: ProgressEntry) =>
+		run(async () => {
+			const key = await writeProblem(p, entry);
+			if (problemOpen === p.key) problemOpen = key;
+		});
 
 	async function settleProblem(p: Problem, outcome: Omit<Outcome, 'line'>, next: string) {
 		await run(async () => {
 			const path = p.record.task.path;
-			await actions.editProgress(path, p.index, setOutcome(p.entry, outcome, langOf(path)));
+			const key = await writeProblem(p, setOutcome(p.entry, outcome, langOf(path)));
+			if (problemOpen === p.key) problemOpen = key;
 			if (!next) return;
 			const entry: ProgressEntry = { date: outcome.date ?? todayDate, note: problemNote(next, langOf(path)) };
+			if (p.note) {
+				problemOpen = noteKey(await actions.createProblem(path, entry));
+				return;
+			}
 			await actions.recordProgress(path, entry);
 			problemOpen = problemKey(path, entry);
 		});
@@ -850,13 +906,13 @@
 			onProblem={openProblem}
 			onEdit={() => (dialog = { kind: 'editEntry', path: problem.record.task.path, entry: problem.entry })}
 			onSettle={() => (dialog = { kind: 'settleProblem' })}
-			onReopen={() => quick(() => actions.editProgress(problem.record.task.path, problem.index, setOutcome(problem.entry, null)))}
+			onReopen={() => reopenProblem(problem)}
 			onAddIdea={() => (dialog = { kind: 'newIdea' })}
 			onEditIdea={(i) => (dialog = { kind: 'editIdea', line: i.line })}
 			onSettleIdea={(i) => (dialog = { kind: 'settleIdea', line: i.line })}
 			onTry={(i) => (dialog = { kind: 'record', path: problem.record.task.path, as: 'progress', idea: i.key })}
 			onEditEntry={(path, index) => {
-				const entry = byPath.get(path)?.log[index];
+				const entry = logOf(records, path)?.[index];
 				if (entry) dialog = { kind: 'editEntry', path, entry };
 			}}
 			{renderMarkdown}
@@ -1225,7 +1281,7 @@
 				{entry}
 				{path}
 				{people}
-				tasks={isProblem(entry) ? [] : entryTasks(path)}
+				tasks={isProblem(entry) || noteOf(path) ? [] : entryTasks(path)}
 				today={todayDate}
 				{statusOf}
 				{langOf}
@@ -1289,13 +1345,13 @@
 			onExpand={expandProblem}
 			onEdit={() => (dialog = { kind: 'editEntry', path: problem.record.task.path, entry: problem.entry })}
 			onSettle={() => (dialog = { kind: 'settleProblem' })}
-			onReopen={() => quick(() => actions.editProgress(problem.record.task.path, problem.index, setOutcome(problem.entry, null)))}
+			onReopen={() => reopenProblem(problem)}
 			onAddIdea={() => (dialog = { kind: 'newIdea' })}
 			onEditIdea={(i) => (dialog = { kind: 'editIdea', line: i.line })}
 			onSettleIdea={(i) => (dialog = { kind: 'settleIdea', line: i.line })}
 			onTry={(i) => (dialog = { kind: 'record', path: problem.record.task.path, as: 'progress', idea: i.key })}
 			onEditEntry={(path, index) => {
-				const entry = byPath.get(path)?.log[index];
+				const entry = logOf(records, path)?.[index];
 				if (entry) dialog = { kind: 'editEntry', path, entry };
 			}}
 		/>

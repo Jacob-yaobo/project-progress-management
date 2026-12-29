@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { awaitDays, splitPlan } from '../data/plans';
-	import { isProblem, problemKey, problemText, splitDetails } from '../data/problems';
+	import { isProblem, noteKey, problemKey, problemText, splitDetails } from '../data/problems';
 	import { statusLabel, t } from '../i18n';
 	import EntryNotes from './EntryNotes.svelte';
 	import Icon from './Icon.svelte';
@@ -40,7 +40,7 @@
 	{#if problem}<span class="pp-entry-ask" aria-hidden="true">?</span>{:else}<span class="pp-mark" aria-hidden="true"></span>{/if}
 	<div class="pp-entry-body">
 		{#if problem && onProblem}
-			<button type="button" class="pp-link pp-entry-note" title={t('problemOpenPage', { title: text })} onclick={() => onProblem(problemKey(item.record.task.path, entry))}>{text}</button>
+			<button type="button" class="pp-link pp-entry-note" title={t('problemOpenPage', { title: text })} onclick={() => onProblem(item.note ? noteKey(item.note) : problemKey(item.record.task.path, entry))}>{text}</button>
 		{:else}
 			<span class="pp-entry-note">{text}</span>
 		{/if}

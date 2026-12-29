@@ -36,6 +36,9 @@ function fakeActions(): TaskActions & { [K in keyof TaskActions]: ReturnType<typ
 		setStatus: vi.fn(() => Promise.resolve()),
 		setAim: vi.fn(() => Promise.resolve()),
 		setColor: vi.fn(() => Promise.resolve()),
+		createProblem: vi.fn(() => Promise.resolve('T/父-问题.md')),
+		saveProblem: vi.fn((path: string) => Promise.resolve(path)),
+		deleteProblem: vi.fn(() => Promise.resolve()),
 		deleteTask: vi.fn(() => Promise.resolve()),
 		setPriority: vi.fn(() => Promise.resolve()),
 		reorder: vi.fn(() => Promise.resolve()),
@@ -534,15 +537,16 @@ describe('P5: priority, order, finish date, periods', () => {
 		expect(target.querySelector('.pp-modal .pp-form-error')?.textContent).toContain('截止日期');
 		type(field(form, '截止日期'), '2026-12-20');
 		await submit(form);
-		expect(actions.recordProgress).toHaveBeenCalledWith('T/父.md', { date: '2026-12-12', end: '2026-12-20', status: '进行中', note: '问题：边界不准' });
+		expect(actions.createProblem).toHaveBeenCalledWith('T/父.md', { date: '2026-12-12', end: '2026-12-20', note: '问题：边界不准' });
+		expect(actions.recordProgress).not.toHaveBeenCalled();
 		destroy();
 	});
 });
 
 describe('problems and ideas', () => {
 	/** An App on notes kept in memory, written the way the plugin writes them. */
-	async function openVault() {
-		const notes = new Map([['T/A.md', ''], ['T/B.md', '']]);
+	async function openVault(a = '') {
+		const notes = new Map([['T/A.md', a], ['T/B.md', '']]);
 		const task = (path: string, o = {}) => ({ path, title: path.slice(2, 3), project: '', status: '进行中' as const, start: '2026-12-01', ...o });
 		const load = async (): Promise<TaskRecord[]> => [
 			{ task: task('T/A.md'), description: '', log: parseProgressLog(notes.get('T/A.md')!).entries },
@@ -580,13 +584,8 @@ describe('problems and ideas', () => {
 	}
 
 	it('goes from a problem through an idea and an attempt to its end', async () => {
-		const v = await openVault();
-		v.click('.pp-row[data-row="T/A.md"] .pp-label');
-		v.click('.pp-ov-record');
-		v.click('.pp-kind button', '问题');
-		v.type(0, '边界不准');
-		await v.save();
-		expect(v.notes.get('T/A.md')).toContain('- 2026-12-12 · 进行中 · 问题：边界不准\n');
+		// A problem written in a task's log, the way before problem notes, still works as it did.
+		const v = await openVault('## 进度记录\n\n- 2026-12-12 · 进行中 · 问题：边界不准\n');
 
 		// The problem opens as a small window over the timeline.
 		v.click('.pp-ask-dot');

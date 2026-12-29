@@ -64,9 +64,12 @@ export class FakeVault {
 				getAbstractFileByPath: (p: string) => notes.get(p)?.file ?? (this.folders.has(p) ? { path: p } : null),
 				cachedRead: (f: FakeFile) => Promise.resolve(notes.get(f.path)?.body ?? ''),
 				read: (f: FakeFile) => Promise.resolve(notes.get(f.path)?.body ?? ''),
-				create: (p: string) => {
+				create: (p: string, content = '') => {
 					if (notes.has(p)) return Promise.reject(new Error('exists'));
-					notes.set(p, { file: makeFile(p), fm: { type: 'task' }, body: '' });
+					// The frontmatter is kept apart here; what follows it is the body.
+					const front = /^---\n([\s\S]*?)\n---\n?/.exec(content);
+					const type = /^type:\s*(\S+)/m.exec(front?.[1] ?? '')?.[1] ?? 'task';
+					notes.set(p, { file: makeFile(p), fm: { type }, body: front ? content.slice(front[0].length) : content });
 					return Promise.resolve(notes.get(p)!.file);
 				},
 				process: (f: FakeFile, fn: (s: string) => string) => {

@@ -61,6 +61,32 @@ export interface TaskRecord {
 	log: import('./progressLog').ProgressEntry[];
 	/** Language its log is written in, Chinese when left out. */
 	lang?: import('./words').NoteLang;
+	/** Problem notes hung under this task (`type: problem`, v0.13). */
+	problems?: ProblemNote[];
+}
+
+/** Where a problem stands. Notes may hold these in English (`open`, `solved`, `replaced`). */
+export const PROBLEM_STATUSES = ['还在想', '解决', '换掉'] as const;
+export type ProblemStatus = (typeof PROBLEM_STATUSES)[number];
+
+/** A problem kept as a note of its own under a task. */
+export interface ProblemNote {
+	path: string;
+	title: string;
+	status: ProblemStatus;
+	/** Day it was raised. */
+	start: string;
+	/** Day it was settled. */
+	done?: string;
+	/**
+	 * The problem as one entry, the way a problem inside a task's log is
+	 * written (ideas and outcome as detail lines): what the interface works
+	 * with, and what it hands back to be saved.
+	 */
+	entry: import('./progressLog').ProgressEntry;
+	/** Its own log: what was tried, newest first. */
+	log: import('./progressLog').ProgressEntry[];
+	lang?: import('./words').NoteLang;
 }
 
 /** Statuses that count as finished: hidden by "hide completed". */
