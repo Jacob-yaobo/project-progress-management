@@ -43,10 +43,11 @@
 		onAdd: (path: string, text: string, date: string) => Promise<void>;
 		onAddBranch: (root: string, title: string) => Promise<void>;
 		onTaskDone: (path: string) => void;
+		onStatus: (path: string, at: HTMLElement) => void;
 		onAim: (path: string, aim: string, by: string) => Promise<void>;
 		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
 	}
-	let { records, roots, group, waiting, waitPlace, onStuck, onAddWaiting, awaiting, onBack, selected, today, colors, fresh, onSelect, onFinish, onEdit, onAdd, onAddBranch, onTaskDone, onAim, renderMarkdown }: Props = $props();
+	let { records, roots, group, waiting, waitPlace, onStuck, onAddWaiting, awaiting, onBack, selected, today, colors, fresh, onSelect, onFinish, onEdit, onAdd, onAddBranch, onTaskDone, onStatus, onAim, renderMarkdown }: Props = $props();
 
 	const isFinished = (r: TaskRecord) => FINISHED_STATUSES.includes(r.task.status);
 	const projects = $derived(
@@ -183,7 +184,7 @@
 						{@const done = lane.record.log.filter((e) => !isOpenTodo(e) && !isProblem(e)).length}
 						<div class="pp-plan-lane" style:--pp-c={colors.get(task.path)} data-lane={task.path}>
 							<div class="pp-plan-lane-head">
-								<StatusMark status={task.status} />
+								<button type="button" class="pp-status-hit" aria-haspopup="menu" title={t('statusChange', { status: statusLabel(task.status) })} onclick={(e) => { e.stopPropagation(); onStatus(task.path, e.currentTarget); }}><StatusMark status={task.status} /></button>
 								<h4>{lane.depth ? branchName(p.rows, lane) : t('planWhole')}</h4>
 								{#if lane.depth}<span class="pp-muted pp-small">{statusLabel(task.status)}</span>{/if}
 								<span class="pp-spacer"></span>

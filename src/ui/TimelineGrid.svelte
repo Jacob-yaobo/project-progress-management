@@ -26,6 +26,8 @@
 		onToggle: (path: string, deep?: boolean) => void;
 		onSelect: (path: string) => void;
 		onOpen: (path: string) => void;
+		/** The status circle was clicked: the view opens the status menu at it. */
+		onStatus?: (path: string, at: HTMLElement) => void;
 		/** Narrow pane, e.g. a phone: slimmer label column, no notes beside bars. */
 		compact?: boolean;
 		/** Phone held sideways: a narrower label column leaves more room for bars. */
@@ -88,6 +90,7 @@
 		stuck = new Map<string, string>(),
 		fresh,
 		below = new Map<string, BranchCount>(),
+		onStatus,
 	}: Props = $props();
 
 	/**
@@ -419,14 +422,31 @@
 					{:else}
 						<span class="pp-toggle-space" aria-hidden="true"></span>
 					{/if}
-					<span
-						class="pp-status {statusClass(task.status)}"
-						style:--pp-p="{ring(task.status)}%"
-						role="img"
-						aria-label={statusLabel(task.status)}
-					>
-						{#if task.status === '已完成'}<Icon name="check" size={9} />{:else if task.status === '受阻'}!{/if}
-					</span>
+					{#snippet circle()}
+						<span
+							class="pp-status {statusClass(task.status)}"
+							style:--pp-p="{ring(task.status)}%"
+							role="img"
+							aria-label={statusLabel(task.status)}
+						>
+							{#if task.status === '已完成'}<Icon name="check" size={9} />{:else if task.status === '受阻'}!{/if}
+						</span>
+					{/snippet}
+					{#if onStatus}
+						<button
+							type="button"
+							class="pp-status-hit"
+							aria-haspopup="menu"
+							title={t('statusChange', { status: statusLabel(task.status) })}
+							onclick={(e) => {
+								e.stopPropagation();
+								onStatus(task.path, e.currentTarget);
+							}}
+							ondblclick={(e) => e.stopPropagation()}>{@render circle()}</button
+						>
+					{:else}
+						{@render circle()}
+					{/if}
 					<div class="pp-label-text">
 						<div class="pp-title-line">
 							<div class="pp-task-title" class:is-root={row.depth === 0} class:is-cancelled={task.status === '已取消'}>{task.title}</div>

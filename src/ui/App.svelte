@@ -52,6 +52,7 @@
 	} from './timeline/tree';
 	import Icon from './Icon.svelte';
 	import TimelineGrid from './TimelineGrid.svelte';
+	import StatusMenu from './StatusMenu.svelte';
 	import SelectedPanel from './SelectedPanel.svelte';
 	import ProjectPanel from './ProjectPanel.svelte';
 	import ProjectHome from './ProjectHome.svelte';
@@ -146,6 +147,7 @@
 	function onWindowClick(e: MouseEvent) {
 		const target = e.target as Element | null;
 		if (filterOpen && !target?.closest?.('.pp-filter')) filterOpen = false;
+		if (statusMenu && !target?.closest?.('.pp-status-pop')) statusMenu = undefined;
 	}
 
 	// The divider between the timeline and the project panel can be dragged.
@@ -498,6 +500,26 @@
 				}),
 			],
 		};
+	}
+
+	// ----- the status menu, opened from a status circle -----
+
+	let statusMenu = $state<{ path: string; x: number; y: number } | undefined>(undefined);
+	function openStatusMenu(path: string, at: HTMLElement) {
+		if (statusMenu?.path === path) return void (statusMenu = undefined);
+		const b = at.getBoundingClientRect();
+		// Below the circle; above it when the list would run off the window.
+		const height = 6 * 32 + 12;
+		const below = b.bottom + 4;
+		statusMenu = { path, x: Math.max(4, Math.min(b.left - 6, window.innerWidth - 168)), y: below + height > window.innerHeight ? Math.max(4, b.top - height - 4) : below };
+	}
+	function pickStatus(status: TaskStatus) {
+		const path = statusMenu?.path;
+		statusMenu = undefined;
+		const now = path ? byPath.get(path)?.task.status : undefined;
+		if (!path || !now || now === status) return;
+		if (status === '已完成') return finishTask(path);
+		void quick(() => inTurn(() => changeStatus(path, status, `${titleOf(path)}${t('colon')}${t('statusSet', { status: statusLabel(status) })}`)));
 	}
 
 	/** Marks a task done. Open plan items of its own and open branches come first: the check lists them. */
@@ -984,6 +1006,7 @@
 				await refresh();
 			}}
 			onTaskDone={finishTask}
+			onStatus={openStatusMenu}
 			onAim={async (path, aim, by) => {
 				await actions.setAim(path, aim, by);
 				await refresh();
@@ -1008,6 +1031,7 @@
 			onToggle={toggle}
 			onSelect={(path) => openDetail(path)}
 			onOpen={(path) => openDetail(path)}
+			onStatus={openStatusMenu}
 			{compact}
 			{short}
 			labelWidth={compact ? labelWidthCompact : labelWidth}
@@ -1080,6 +1104,7 @@
 				onEditEntry={editItem}
 				onFinish={finishItem}
 				onTaskDone={finishTask}
+				onStatus={openStatusMenu}
 				onPlan={openPlan}
 				onColor={(color) => quick(() => actions.setColor(overview.root.task.path, color))}
 				{renderMarkdown}
@@ -1233,6 +1258,10 @@
 				onCancel={() => (dialog = undefined)}
 			/>
 		</Modal>
+	{/if}
+
+	{#if statusMenu && byPath.get(statusMenu.path)}
+		<StatusMenu current={byPath.get(statusMenu.path)!.task.status} x={statusMenu.x} y={statusMenu.y} onPick={pickStatus} onClose={() => (statusMenu = undefined)} />
 	{/if}
 
 	{#if toast && !dialog}<Toast message={toast} onClose={() => (toast = undefined)} />{/if}

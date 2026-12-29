@@ -615,6 +615,81 @@
 	color: var(--text-faint);
 }
 
+/* The circle as a button: it opens the list of statuses. */
+.pp-view button.pp-status-hit {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	min-width: 0;
+	margin: 0 -4px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: none;
+	box-shadow: none;
+	cursor: pointer;
+}
+
+.pp-view button.pp-status-hit:hover,
+.pp-view button.pp-status-hit:focus-visible {
+	background: var(--background-modifier-hover);
+}
+
+.pp-view button.pp-pill-status {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	height: 22px;
+	padding: 0 6px 0 10px;
+	border: 0;
+	box-shadow: none;
+	cursor: pointer;
+}
+
+.pp-view button.pp-pill-status:hover {
+	filter: brightness(0.96);
+}
+
+.pp-status-pop {
+	position: fixed;
+	z-index: 30;
+	display: flex;
+	flex-direction: column;
+	width: 160px;
+	padding: 6px;
+	border-radius: var(--pp-radius-m);
+	background: var(--background-primary);
+	box-shadow: var(--pp-shadow-pop);
+}
+
+.pp-view .pp-status-pop button {
+	display: flex;
+	align-items: center;
+	justify-content: flex-start;
+	width: 100%;
+	gap: 8px;
+	height: 32px;
+	padding: 0 10px;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	box-shadow: none;
+	font-weight: 400;
+	cursor: pointer;
+}
+
+.pp-view .pp-status-pop button:hover,
+.pp-view .pp-status-pop button:focus-visible {
+	background: var(--background-modifier-hover);
+}
+
+.pp-view .pp-status-pop button.is-current {
+	font-weight: 600;
+}
+
 /* Status in front of the name, in the project's colour: a ring filling with progress,
    a check when done, red ! when blocked, dashed when not started, struck when cancelled. */
 .pp-status {
