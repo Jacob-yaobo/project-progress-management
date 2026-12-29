@@ -1062,6 +1062,8 @@
 			onOpen={(path) => openDetail(path)}
 			{colors}
 			collapsed={feedCollapsed}
+			onFinish={finishItem}
+			onPlan={() => openPlan()}
 			onCollapse={toggleFeed}
 		/>
 		</div>
