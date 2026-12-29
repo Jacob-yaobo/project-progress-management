@@ -1,5 +1,5 @@
 /** Plan items as the plan page, the project panel and the timeline show them. Pure functions, so they can be unit tested. */
-import { planStatus, splitPlan, stuckDays } from '../../data/plans';
+import { splitPlan, stuckDays } from '../../data/plans';
 import { formatEntryLines, isOpenTodo, type ProgressEntry } from '../../data/progressLog';
 import { FINISHED_STATUSES, type TaskRecord } from '../../data/types';
 import { t } from '../../i18n';
@@ -55,7 +55,6 @@ export function stuckLabel(since: string, today: string): string {
 }
 
 export const isLate = (entry: ProgressEntry, today: string): boolean => isDate(entry.date) && entry.date < today;
-export const isBlockedPlan = (entry: ProgressEntry): boolean => planStatus(entry) === '受阻';
 
 /** `逾期 1 天`, `今天`, `明天`, `3月22日` or `未定日期`. */
 export function planDateLabel(entry: ProgressEntry, today: string): string {

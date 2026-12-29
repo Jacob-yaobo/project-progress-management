@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { finishedFromPlan, sameEntry, type PlanStatus } from '../data/plans';
+	import { finishedFromPlan, sameEntry } from '../data/plans';
 	import { isProblem } from '../data/problems';
 	import { isOpenTodo, type ProgressEntry } from '../data/progressLog';
 	import { FINISHED_STATUSES, type TaskRecord } from '../data/types';
@@ -13,7 +13,7 @@
 	import { shortDate } from './timeline/dates';
 	import { projectOverview, type OverviewRow } from './timeline/overview';
 	import { weekdayOf } from './timeline/period';
-	import { isBlockedPlan, isLate, loggedItems, planBuckets, planItems, type LogItem } from './timeline/plans';
+	import { isLate, loggedItems, planBuckets, planItems, type LogItem } from './timeline/plans';
 
 	export type PlanGroup = 'project' | 'date';
 
@@ -35,15 +35,14 @@
 		fresh?: { path: string; entry: ProgressEntry };
 		onSelect: (root: string) => void;
 		onFinish: (item: LogItem) => void;
-		onEdit: (item: LogItem, status?: PlanStatus) => void;
-		onStatus: (item: LogItem, status: PlanStatus) => void;
+		onEdit: (item: LogItem) => void;
 		onAdd: (path: string, text: string, date: string) => Promise<void>;
 		onAddBranch: (root: string, title: string) => Promise<void>;
 		onTaskDone: (path: string) => void;
 		onAim: (path: string, aim: string, by: string) => Promise<void>;
 		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
 	}
-	let { records, roots, group, waiting, waitPlace, onStuck, onAddWaiting, selected, today, colors, fresh, onSelect, onFinish, onEdit, onStatus, onAdd, onAddBranch, onTaskDone, onAim, renderMarkdown }: Props = $props();
+	let { records, roots, group, waiting, waitPlace, onStuck, onAddWaiting, selected, today, colors, fresh, onSelect, onFinish, onEdit, onAdd, onAddBranch, onTaskDone, onAim, renderMarkdown }: Props = $props();
 
 	const isFinished = (r: TaskRecord) => FINISHED_STATUSES.includes(r.task.status);
 	const projects = $derived(
@@ -55,7 +54,6 @@
 	);
 	const all = $derived(planItems(projects.flatMap((p) => p.rows.map((r) => r.record))));
 	const late = $derived(all.filter((i) => isLate(i.entry, today)).length);
-	const blocked = $derived(all.filter((i) => isBlockedPlan(i.entry)).length);
 
 	const shown = $derived(projects.find((p) => p.root.task.path === selected) ?? projects[0]);
 	const progress = $derived(shown ? loggedItems(shown.rows.map((r) => r.record), (e) => !isProblem(e)) : []);
@@ -120,8 +118,7 @@
 		{place}
 		color={colors.get(item.record.task.path)}
 		onFinish={() => onFinish(item)}
-		onEdit={(status) => onEdit(item, status)}
-		onStatus={(status) => onStatus(item, status)}
+		onEdit={() => onEdit(item)}
 		{renderMarkdown}
 	/>
 {/snippet}
@@ -130,7 +127,7 @@
 	<div class="pp-plan-main">
 		<div class="pp-plan-head">
 			<h2>{t('tabPlan')}</h2>
-			<span class="pp-muted">{t('planCount', { n: all.length, late, blocked })}</span>
+			<span class="pp-muted">{t('planCount', { n: all.length, late })}</span>
 		</div>
 
 		{#if waiting.length}

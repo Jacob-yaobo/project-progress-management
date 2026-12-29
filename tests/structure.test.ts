@@ -82,7 +82,8 @@ describe('entries', () => {
 	it('finds the first and last logged day, open to-dos left out', () => {
 		const r = rec('A', { status: '受阻' }, [
 			{ date: '2026-12-30', note: 'plan', checked: false },
-			{ date: '', note: 'wait', status: '受阻', checked: false, logged: { date: '2026-12-15' } },
+			{ date: '2026-12-15', note: 'wait', status: '受阻' },
+			{ date: '2026-12-20', note: 'blocked plan', status: '受阻', checked: false },
 			{ date: '2026-12-05', end: '2026-12-09', note: 'work' },
 			{ date: '2026-12-03', note: 'old wait', status: '受阻' },
 		]);

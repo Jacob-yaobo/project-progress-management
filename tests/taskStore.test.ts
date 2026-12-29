@@ -143,9 +143,18 @@ describe('progress counted from the log (0.17.0)', () => {
 		expect(vault.notes.get(`${F}/A.md`)!.body).not.toContain('30%');
 	});
 
-	it('takes a blocked task as going again once progress is made', async () => {
+	it('does not take the status of a plan item an older note gave one (v0.12)', async () => {
+		const { vault, store } = setup((v) => v.add(`${F}/A.md`, task({ title: 'A', status: '进行中' }), '## 进度记录\n\n- [ ] 2026-12-25 · 受阻 · 送印\n- 2026-12-01 · 开始\n'));
+		await store.recordProgress(`${F}/A.md`, { date: '', note: '订场地', checked: false });
+		expect(vault.fm(`${F}/A.md`)?.status).toBe('进行中');
+		expect(vault.notes.get(`${F}/A.md`)!.body).toContain('- [ ] 2026-12-25 · 受阻 · 送印');
+	});
+
+	it('keeps a blocked task blocked when progress is made, until an entry says otherwise (v0.12)', async () => {
 		const { vault, store } = setup((v) => v.add(`${F}/A.md`, task({ title: 'A', status: '受阻' })));
-		await store.recordProgress(`${F}/A.md`, { date: '2026-12-20', note: '等到了' });
+		await store.recordProgress(`${F}/A.md`, { date: '2026-12-20', note: '先写方法' });
+		expect(vault.fm(`${F}/A.md`)?.status).toBe('受阻');
+		await store.recordProgress(`${F}/A.md`, { date: '2026-12-21', status: '进行中', note: '等到了' });
 		expect(vault.fm(`${F}/A.md`)?.status).toBe('进行中');
 	});
 });

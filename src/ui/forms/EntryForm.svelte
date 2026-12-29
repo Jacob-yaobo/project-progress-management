@@ -16,7 +16,7 @@
 
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
-	import { finishPlan, joinPlan, loggedLine, PLAN_STATUSES, planStatus, splitPlan, stuckSinceDay, type PlanStatus } from '../../data/plans';
+	import { finishPlan, joinPlan, splitPlan, stuckSinceDay } from '../../data/plans';
 	import { isProblem, joinDetails, problemNote, problemText, refLine, splitDetails } from '../../data/problems';
 	import { detailsFromText, detailsToText, isOpenTodo } from '../../data/progressLog';
 	import { TASK_STATUSES, type TaskStatus } from '../../data/types';
@@ -36,8 +36,6 @@
 		today: string;
 		/** Status of a task, the default for a problem. */
 		statusOf?: (path: string) => TaskStatus;
-		/** Status a plan item is about to get, when that is why it was opened. */
-		planned?: PlanStatus;
 		/** People named before as waiting for something, to pick from. */
 		people?: string[];
 		/** Language of the note it goes in. */
@@ -57,7 +55,6 @@
 		tasks = [],
 		today,
 		statusOf = () => '进行中',
-		planned,
 		people = [],
 		langOf = () => 'zh',
 		ideasOf = () => [],
@@ -82,8 +79,6 @@
 	let text = $state(untrack(() => (was === 'problem' ? problemText(old!.note) : (old?.note ?? ''))));
 	let details = $state(detailsToText(free.plain));
 	let due = $state(untrack(() => (was === 'plan' ? old!.date : (plan.origin?.date ?? ''))));
-	let itemStatus = $state<PlanStatus>(untrack(() => planned ?? (was === 'plan' ? planStatus(old!) : (plan.origin?.status ?? '未开始'))));
-	let why = $state(plan.reason ?? '');
 	let who = $state(plan.deliver?.to ?? '');
 	let stuck = $state(untrack(() => !plan.deliver || !!plan.deliver.since || !!plan.deliver.waited));
 	let since = $state(untrack(() => plan.deliver?.since ?? (plan.deliver?.waited && old ? stuckSinceDay(old.date, plan.deliver.waited) : today)));
@@ -135,13 +130,10 @@
 			return set(entry, joinDetails({ plain, kept: free.kept }));
 		}
 		if (kind === 'plan') {
-			const reason = itemStatus === '受阻' ? why : undefined;
-			// An older line keeps the day it was logged for until it gets a planned date.
-			const logged = was === 'plan' && !due ? old?.logged : undefined;
-			const rest = [old && !logged ? loggedLine(old, lang) : undefined, joinDetails({ ref, plain })].filter(Boolean).join('\n');
-			return set({ date: due, status: itemStatus, note, checked: false, ...(logged && { logged }) }, joinPlan({ reason, rest, deliver: who.trim() ? { to: who, ...(stuck && since && { since }) } : undefined }, lang));
+			// A plan item has no status of its own: one an older note gave it is not written back.
+			return set({ date: due, note, checked: false }, joinPlan({ rest: joinDetails({ ref, plain }), deliver: who.trim() ? { to: who, ...(stuck && since && { since }) } : undefined }, lang));
 		}
-		if (was === 'plan') return finishPlan(set({ ...old!, note, details: undefined }, joinPlan({ reason: plan.reason, deliver: plan.deliver, rest: plain }, lang)), date, lang);
+		if (was === 'plan') return finishPlan(set({ ...old!, note, details: undefined }, joinPlan({ deliver: plan.deliver, rest: plain }, lang)), date, lang);
 		const entry: ProgressEntry = { date, note };
 		if (end && end > date) entry.end = end;
 		// A status or a box an older entry has stays with it.
@@ -242,19 +234,7 @@
 				<span>{who.trim() ? t('waitDue') : t('planDate')}</span>
 				<input type="date" bind:value={due} />
 			</label>
-			<label class="pp-form-field">
-				<span>{t('status')}</span>
-				<select bind:value={itemStatus}>
-					{#each PLAN_STATUSES as s (s)}<option value={s}>{statusLabel(s)}</option>{/each}
-				</select>
-			</label>
 		</div>
-		{#if itemStatus === '受阻'}
-			<label class="pp-form-field">
-				<span>{t('blockedWhy')}</span>
-				<input type="text" bind:value={why} placeholder={t('blockedWhyPlaceholder')} />
-			</label>
-		{/if}
 	{:else}
 		<div class="pp-form-row">
 			<label class="pp-form-field">

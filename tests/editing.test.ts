@@ -411,7 +411,7 @@ describe('detail beside the timeline (0.9.0)', () => {
 		flushSync();
 		target.querySelector<HTMLButtonElement>('.pp-ov-plans .pp-plan-check')!.click();
 		await settle();
-		const done = { date: '2026-12-12', note: '下一步', checked: true, details: '- 原定：2026-12-14 · 未开始' };
+		const done = { date: '2026-12-12', note: '下一步', checked: true, details: '- 原定：2026-12-14' };
 		expect(actions.moveEntry).toHaveBeenCalledWith('T/子.md', 0, 'T/子.md', done, false);
 
 		menuItem(target, '项目颜色');
@@ -434,7 +434,7 @@ describe('detail beside the timeline (0.9.0)', () => {
 		flushSync();
 		type(field(form, '要做什么'), '下周补实验');
 		await submit(form);
-		expect(actions.recordProgress).toHaveBeenCalledWith('T/父.md', { date: '', status: '未开始', note: '下周补实验', checked: false });
+		expect(actions.recordProgress).toHaveBeenCalledWith('T/父.md', { date: '', note: '下周补实验', checked: false });
 		destroy();
 	});
 
