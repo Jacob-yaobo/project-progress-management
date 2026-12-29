@@ -213,6 +213,7 @@
 		{#each items as item (item.key)}
 			<EntryRow
 				{item}
+				{today}
 				dated
 				color={colors.get(item.record.task.path)}
 				place={isProject && hasBranches ? item.record.task.title : undefined}

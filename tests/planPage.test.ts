@@ -240,3 +240,28 @@ describe('marking a task done (v0.12)', () => {
 		expect(body('文献')).toContain('- 2026-12-12 · 进行中\n');
 	});
 });
+
+describe('waiting on somebody else (v0.12)', () => {
+	it('says who has it when progress is logged, lists it, and takes it back with one click', async () => {
+		await click('.pp-tabs button', '时间线');
+		await click('.pp-row .pp-label', '文献');
+		await click('.pp-ov-record');
+		type(find('.pp-modal textarea'), '初稿发给李老师');
+		type(find('.pp-form-await'), '李老师');
+		(find('.pp-modal input[type="date"]') as HTMLInputElement).value = '2026-12-09';
+		find('.pp-modal input[type="date"]').dispatchEvent(new Event('input', { bubbles: true }));
+		await submit('.pp-modal form');
+		expect(body('文献')).toContain('- 2026-12-09 · 初稿发给李老师\n\t- 在等：李老师\n');
+		expect(find('.pp-wait-strip').textContent).toContain('李老师');
+		expect(find('.pp-await-chip').textContent).toContain('在李老师那儿 3 天');
+
+		await click('.pp-tabs button', '计划');
+		expect(find('.pp-await').textContent).toContain('1 件还没回来');
+		await click('.pp-await-back');
+		expect(body('文献')).toContain('\t- 在等：李老师 · 回来了 2026-12-12\n');
+		expect(target.querySelector('.pp-await')).toBeNull();
+		await click('.pp-toast button', '撤销');
+		expect(body('文献')).toContain('\t- 在等：李老师\n');
+		expect(find('.pp-await').textContent).toContain('李老师');
+	});
+});

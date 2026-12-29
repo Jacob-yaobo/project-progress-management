@@ -4611,6 +4611,25 @@
 	color: color-mix(in srgb, var(--pp-red) 80%, var(--text-normal));
 }
 
+/* What I wait for from somebody else: how long it has been with them. */
+.pp-await-days {
+	flex: none;
+	min-width: 48px;
+	text-align: right;
+	font-size: var(--font-ui-smaller);
+	font-variant-numeric: tabular-nums;
+	color: var(--text-muted);
+}
+
+.pp-view button.pp-await-back {
+	flex: none;
+	white-space: nowrap;
+}
+
+.pp-wait + .pp-await {
+	margin-top: 12px;
+}
+
 .pp-wait-strip-more {
 	flex: none;
 	display: inline-flex;

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { finishedFromPlan, finishPlan, joinPlan, readEntries, splitPlan, statusFromLog, stuckSinceDay, withStuck } from '../src/data/plans';
+import { finishedFromPlan, finishPlan, joinPlan, readEntries, splitPlan, statusFromLog, stuckSinceDay, withBack, withStuck, awaitDays } from '../src/data/plans';
 import { formatEntryLines, parseProgressLog, type ProgressEntry } from '../src/data/progressLog';
 import { TaskStore } from '../src/data/taskStore';
 import { FakeVault } from './fakeVault';
-import { deliveryOf, planBuckets, planItems, waitingItems } from '../src/ui/timeline/plans';
+import { awaitingItems, deliveryOf, planBuckets, planItems, waitingItems } from '../src/ui/timeline/plans';
 import type { TaskRecord } from '../src/data/types';
 
 const F = 'Projects/tasks';
@@ -184,5 +184,36 @@ describe('plan items somebody waits for', () => {
 			record('c', '已完成', [to('不算', '2026-12-13', '2026-12-01')]),
 		]);
 		expect(items.map((i) => deliveryOf(i.entry)?.to)).toEqual(['停三天', '停一天', '早', '晚']);
+	});
+});
+
+describe('progress that is with somebody else (v0.12)', () => {
+	const sent = (o: Partial<ProgressEntry> = {}): ProgressEntry => ({ date: '2026-12-18', note: '初稿发给李老师', details: '- 在等：李老师\n- 附了图 1', ...o });
+
+	it('reads and writes who has it and the day it came back, in both languages', () => {
+		expect(splitPlan('- 在等：李老师\n- 附了图 1')).toEqual({ awaiting: { on: '李老师' }, rest: '- 附了图 1' });
+		expect(splitPlan('- 在等：科研处 · 回来了 2026-12-12')).toEqual({ awaiting: { on: '科研处', back: '2026-12-12' } });
+		expect(splitPlan('- Waiting on: Prof. Lee · back 2026-12-12')).toEqual({ awaiting: { on: 'Prof. Lee', back: '2026-12-12' } });
+		expect(joinPlan({ awaiting: { on: 'Prof. Lee', back: '2026-12-12' } }, 'en')).toBe('- Waiting on: Prof. Lee · back 2026-12-12');
+		expect(joinPlan(splitPlan(sent().details))).toBe(sent().details);
+	});
+
+	it('counts the days from the entry to the day it came back, or to today', () => {
+		expect(awaitDays(sent(), '2026-12-21')).toBe(3);
+		expect(awaitDays(sent({ date: '2026-12-15', end: '2026-12-18' }), '2026-12-21')).toBe(3);
+		const back = withBack(sent(), '2026-12-20');
+		expect(back.details).toBe('- 在等：李老师 · 回来了 2026-12-20\n- 附了图 1');
+		expect(awaitDays(back, '2026-12-30')).toBe(2);
+		expect(withBack(back, undefined)).toEqual(sent());
+		expect(withBack({ date: '2026-12-18', note: 'x' }, '2026-12-20')).toEqual({ date: '2026-12-18', note: 'x' });
+	});
+
+	it('lists what is still out, the longest first, and skips plan items and finished tasks', () => {
+		const record = (path: string, status: string, log: ProgressEntry[]) => ({ task: { path, status }, log }) as unknown as TaskRecord;
+		const items = awaitingItems([
+			record('a', '进行中', [sent({ note: '新' }), sent({ note: '旧', date: '2026-12-05' }), withBack(sent({ note: '回来了' }), '2026-12-19'), { ...sent({ note: '计划' }), checked: false }]),
+			record('b', '已完成', [sent({ note: '不算' })]),
+		]);
+		expect(items.map((i) => i.entry.note)).toEqual(['旧', '新']);
 	});
 });

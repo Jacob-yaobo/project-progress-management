@@ -1,14 +1,15 @@
 <script lang="ts">
-	import { splitPlan } from '../data/plans';
+	import { awaitDays, splitPlan } from '../data/plans';
 	import { isProblem, problemKey, problemText, splitDetails } from '../data/problems';
 	import { statusLabel, t } from '../i18n';
 	import EntryNotes from './EntryNotes.svelte';
 	import Icon from './Icon.svelte';
 	import { shortDate } from './timeline/dates';
-	import { entryText, type LogItem } from './timeline/plans';
+	import { awaitingOf, entryText, type LogItem } from './timeline/plans';
 
 	interface Props {
 		item: LogItem;
+		today: string;
 		color?: string;
 		/** Shows its date. */
 		dated?: boolean;
@@ -21,7 +22,7 @@
 		onProblem?: (key: string) => void;
 		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
 	}
-	let { item, color, dated = false, place, fresh = false, onEdit, onProblem, renderMarkdown }: Props = $props();
+	let { item, today, color, dated = false, place, fresh = false, onEdit, onProblem, renderMarkdown }: Props = $props();
 
 	const entry = $derived(item.entry);
 	const problem = $derived(isProblem(entry));
@@ -30,6 +31,8 @@
 	const text = $derived(problem ? problemText(entry.note) : entryText(entry));
 	const origin = $derived(problem ? undefined : splitPlan(entry.details).origin);
 	const deliver = $derived(problem ? undefined : splitPlan(entry.details).deliver);
+	const awaiting = $derived(problem ? undefined : awaitingOf(entry));
+	const days = $derived(awaiting ? awaitDays(entry, today) : 0);
 	const when = $derived(dated ? shortDate(entry.date) + (entry.end && entry.end > entry.date ? `–${shortDate(entry.end)}` : '') : '');
 </script>
 
@@ -44,6 +47,13 @@
 		{#if !problem && entry.note}{#if entry.status && entry.status !== '已完成'}<span class="pp-ov-chip-s">{statusLabel(entry.status)}</span>{:else}<span class="pp-ov-chip-s is-done">{statusLabel('已完成')}</span>{/if}{/if}
 		{#if when || place}<span class="pp-entry-place">{[when, place].filter(Boolean).join(' · ')}</span>{/if}
 		{#if deliver}<span class="pp-entry-given"><Icon name="user-round-check" size={12} />{deliver.waited ? t('waitDoneDays', { who: deliver.to, n: deliver.waited }) : t('waitDone', { who: deliver.to })}</span>{/if}
+		{#if awaiting}
+			{#if awaiting.back}
+				<span class="pp-entry-given"><Icon name="user-round-check" size={12} />{t('awaitWas', { who: awaiting.on, n: days })}</span>
+			{:else}
+				<span class="pp-wait-chip is-stuck pp-await-chip"><Icon name="hourglass" size={12} />{days ? t('awaitChip', { who: awaiting.on, n: days }) : t('awaitChipToday', { who: awaiting.on })}</span>
+			{/if}
+		{/if}
 		{#if origin}<span class="pp-entry-origin">{origin.date ? t('fromPlan', { date: shortDate(origin.date) }) : t('fromPlanNoDate')}</span>{/if}
 		{#if notes}<EntryNotes text={notes} path={item.record.task.path} startOpen={fresh} {renderMarkdown} />{/if}
 	</div>

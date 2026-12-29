@@ -80,6 +80,9 @@
 	let details = $state(detailsToText(free.plain));
 	let due = $state(untrack(() => (was === 'plan' ? old!.date : (plan.origin?.date ?? ''))));
 	let who = $state(plan.deliver?.to ?? '');
+	/** On progress: who it went to, and the day it came back. */
+	let waitOn = $state(plan.awaiting?.on ?? '');
+	let back = $state(plan.awaiting?.back ?? '');
 	let stuck = $state(untrack(() => !plan.deliver || !!plan.deliver.since || !!plan.deliver.waited));
 	let since = $state(untrack(() => plan.deliver?.since ?? (plan.deliver?.waited && old ? stuckSinceDay(old.date, plan.deliver.waited) : today)));
 	const uid = $props.id();
@@ -133,13 +136,14 @@
 			// A plan item has no status of its own: one an older note gave it is not written back.
 			return set({ date: due, note, checked: false }, joinPlan({ rest: joinDetails({ ref, plain }), deliver: who.trim() ? { to: who, ...(stuck && since && { since }) } : undefined }, lang));
 		}
-		if (was === 'plan') return finishPlan(set({ ...old!, note, details: undefined }, joinPlan({ deliver: plan.deliver, rest: plain }, lang)), date, lang);
+		const awaiting = waitOn.trim() ? { on: waitOn, ...(back && { back }) } : undefined;
+		if (was === 'plan') return finishPlan(set({ ...old!, note, details: undefined }, joinPlan({ deliver: plan.deliver, awaiting, rest: plain }, lang)), date, lang);
 		const entry: ProgressEntry = { date, note };
 		if (end && end > date) entry.end = end;
 		// A status or a box an older entry has stays with it.
 		if (was === 'progress' && old?.status) entry.status = old.status;
 		if (was === 'progress' && old?.checked) entry.checked = true;
-		return set(entry, joinPlan({ ...plan, rest: plain }, lang));
+		return set(entry, joinPlan({ ...plan, awaiting, rest: plain }, lang));
 	}
 
 	async function submit(event: SubmitEvent) {
@@ -254,6 +258,21 @@
 					<select bind:value={status}>
 						{#each TASK_STATUSES as s (s)}<option value={s}>{statusLabel(s)}</option>{/each}
 					</select>
+				</label>
+			{/if}
+		</div>
+	{/if}
+	{#if kind === 'progress'}
+		<div class="pp-form-row">
+			<label class="pp-form-field">
+				<span>{t('awaitWho')}</span>
+				<input type="text" class="pp-form-await" list="{uid}-await" bind:value={waitOn} placeholder={t('awaitWhoPlaceholder')} />
+				<datalist id="{uid}-await">{#each people as p (p)}<option value={p}></option>{/each}</datalist>
+			</label>
+			{#if waitOn.trim() && old}
+				<label class="pp-form-field">
+					<span>{t('awaitBackOn')}</span>
+					<input type="date" class="pp-form-back" bind:value={back} min={date} max={today} />
 				</label>
 			{/if}
 		</div>

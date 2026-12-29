@@ -9,6 +9,7 @@
 	import Icon from './Icon.svelte';
 	import PlanRow from './PlanRow.svelte';
 	import StatusMark from './StatusMark.svelte';
+	import AwaitingBoard from './AwaitingBoard.svelte';
 	import WaitingBoard from './WaitingBoard.svelte';
 	import { shortDate } from './timeline/dates';
 	import { projectOverview, type OverviewRow } from './timeline/overview';
@@ -27,6 +28,9 @@
 		waitPlace: (path: string) => string;
 		onStuck: (item: LogItem, stuck: boolean) => void;
 		onAddWaiting: () => void;
+		/** Progress that is with somebody else and not back yet. */
+		awaiting: LogItem[];
+		onBack: (item: LogItem) => void;
 		/** The project whose progress shows beside the plan. */
 		selected?: string;
 		today: string;
@@ -42,7 +46,7 @@
 		onAim: (path: string, aim: string, by: string) => Promise<void>;
 		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
 	}
-	let { records, roots, group, waiting, waitPlace, onStuck, onAddWaiting, selected, today, colors, fresh, onSelect, onFinish, onEdit, onAdd, onAddBranch, onTaskDone, onAim, renderMarkdown }: Props = $props();
+	let { records, roots, group, waiting, waitPlace, onStuck, onAddWaiting, awaiting, onBack, selected, today, colors, fresh, onSelect, onFinish, onEdit, onAdd, onAddBranch, onTaskDone, onAim, renderMarkdown }: Props = $props();
 
 	const isFinished = (r: TaskRecord) => FINISHED_STATUSES.includes(r.task.status);
 	const projects = $derived(
@@ -132,6 +136,9 @@
 
 		{#if waiting.length}
 			<WaitingBoard items={waiting} {today} {colors} placeOf={waitPlace} onDeliver={onFinish} onEdit={(item) => onEdit(item)} {onStuck} onAdd={onAddWaiting} />
+		{/if}
+		{#if awaiting.length}
+			<AwaitingBoard items={awaiting} {today} {colors} placeOf={waitPlace} {onBack} onEdit={(item) => onEdit(item)} />
 		{/if}
 
 		{#if group === 'date'}
@@ -226,6 +233,7 @@
 						{#each day.items as item (item.key)}
 							<EntryRow
 								{item}
+								{today}
 								color={colors.get(item.record.task.path)}
 								place={item.record.task.title}
 								fresh={fresh?.path === item.record.task.path && sameEntry(fresh.entry, item.entry)}
