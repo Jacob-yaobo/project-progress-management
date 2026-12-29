@@ -56,8 +56,8 @@ export type EntryKind = 'todo' | 'log';
 
 export const entryKind = (entry: ProgressEntry): EntryKind => (isOpenTodo(entry) ? 'todo' : 'log');
 
-/** Whether something was logged at the time: progress, or unfinished work written before 0.23.0. */
-const wasLogged = (entry: ProgressEntry): boolean => !isOpenTodo(entry) || !!entry.logged;
+/** Whether something was logged at the time: progress, not a plan item. */
+const wasLogged = (entry: ProgressEntry): boolean => !isOpenTodo(entry);
 
 /**
  * A task with branches and no log of its own (open to-dos aside) only groups
@@ -75,7 +75,7 @@ export const readyToFinish = (status: TaskStatus, count: BranchCount | undefined
 const lastDay = (e: { date: string; end?: string }) => (e.end && e.end > e.date ? e.end : e.date);
 
 export interface Activity {
-	/** Day of the first entry that is not an open to-do. Work logged before 0.23.0 counts, finished or not. */
+	/** Day of the first entry that is not an open to-do. */
 	first?: string;
 	/** Last day covered by an entry that is not an open to-do. */
 	last?: string;
@@ -88,7 +88,7 @@ export interface Activity {
 export function activityOf(record: TaskRecord): Activity {
 	const out: Activity = {};
 	for (const e of record.log) {
-		const { date, end } = e.logged ?? e;
+		const { date, end } = e;
 		if (!wasLogged(e) || !isDate(date)) continue;
 		if (!out.first || date < out.first) out.first = date;
 		const l = lastDay({ date, end });

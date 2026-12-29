@@ -9,7 +9,7 @@
 	import { isProblem, problemKey } from '../data/problems';
 	import { sameEntry } from '../data/plans';
 	import { isOpenTodo, latestEntry, type ProgressEntry } from '../data/progressLog';
-	import { isBlockedPlan, isLate } from './timeline/plans';
+	import { isLate } from './timeline/plans';
 	import { stuckDays } from '../data/plans';
 	import { clampLabel, labelMax, LABEL_LIMITS } from './viewState';
 	import { priorityLabel, statusLabel, t } from '../i18n';
@@ -125,7 +125,7 @@
 
 	/** Marks a plan item that is late or blocked; an entry just logged stands out too. */
 	function dotState(entry: ProgressEntry, path: string): string {
-		if (isOpenTodo(entry)) return isBlockedPlan(entry) ? 'is-stuck' : isLate(entry, today) ? 'is-late' : '';
+		if (isOpenTodo(entry)) return isLate(entry, today) ? 'is-late' : '';
 		return fresh?.path === path && sameEntry(fresh.entry, entry) ? 'is-fresh' : '';
 	}
 

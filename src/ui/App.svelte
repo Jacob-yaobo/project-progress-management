@@ -19,7 +19,7 @@
 		type Outcome,
 		type Problem,
 	} from '../data/problems';
-	import { finishPlan, sameEntry, splitPlan, withPlanStatus, withStuck, type PlanStatus } from '../data/plans';
+	import { finishPlan, sameEntry, splitPlan, withStuck } from '../data/plans';
 	import { taskColors } from './timeline/colors';
 	import { FINISHED_STATUSES, type TaskRecord, type TaskStatus } from '../data/types';
 	import type { TaskActions, TaskFormValues } from './actions';
@@ -194,7 +194,7 @@
 		| { kind: 'settleProblem' }
 		| { kind: 'edit'; path: string }
 		| { kind: 'deleteTask'; path: string }
-		| { kind: 'editEntry'; path: string; entry: ProgressEntry; planned?: PlanStatus };
+		| { kind: 'editEntry'; path: string; entry: ProgressEntry };
 	let dialog = $state<Dialog | undefined>(undefined);
 
 	const compact = $derived(width > 0 && width < 600);
@@ -454,15 +454,6 @@
 		);
 	}
 
-	function setItemStatus({ record, entry }: LogItem, status: PlanStatus) {
-		void quick(() =>
-			inTurn(async () => {
-				const index = await find(record.task.path, entry);
-				if (index >= 0) await actions.editProgress(record.task.path, index, withPlanStatus(entry, status, langOf(record.task.path)));
-			}),
-		);
-	}
-
 	function finishTask(path: string) {
 		const restore = statusBefore([path]);
 		const title = titleOf(path);
@@ -534,7 +525,7 @@
 			.filter(({ record: { task } }) => task.path === current || !FINISHED_STATUSES.includes(task.status))
 			.map(({ record: { task }, depth }) => ({ path: task.path, label: '\u3000'.repeat(depth) + task.title }));
 
-	const editItem = (item: LogItem, planned?: PlanStatus) => (dialog = { kind: 'editEntry', path: item.record.task.path, entry: item.entry, planned });
+	const editItem = (item: LogItem) => (dialog = { kind: 'editEntry', path: item.record.task.path, entry: item.entry });
 
 	/** Writes a changed problem entry. */
 	const saveProblem = (p: Problem, entry: ProgressEntry) => run(() => actions.editProgress(p.record.task.path, p.index, entry));
@@ -905,9 +896,8 @@
 			onSelect={(path) => (planPath = path)}
 			onFinish={finishItem}
 			onEdit={editItem}
-			onStatus={setItemStatus}
 			onAdd={async (path, note, date) => {
-				await inTurn(() => actions.recordProgress(path, { date, note, status: '未开始', checked: false }));
+				await inTurn(() => actions.recordProgress(path, { date, note, checked: false }));
 				await refresh();
 			}}
 			onAddBranch={async (path, title) => {
@@ -1088,12 +1078,11 @@
 			onCancel={() => (dialog = undefined)}
 		/>
 	{:else if dialog?.kind === 'editEntry'}
-		{@const { path, entry, planned } = dialog}
+		{@const { path, entry } = dialog}
 		<Modal title={isOpenTodo(entry) ? t('editPlan') : isProblem(entry) ? t('problemEdit') : t('editProgress')} onClose={() => (dialog = undefined)}>
 			<EntryForm
 				{entry}
 				{path}
-				{planned}
 				{people}
 				tasks={isProblem(entry) ? [] : entryTasks(path)}
 				today={todayDate}

@@ -39,7 +39,7 @@ const submit = async (selector: string) => {
 beforeEach(async () => {
 	vault = new FakeVault()
 		.add('T/论文.md', { type: 'task', title: '论文', status: '进行中', start: '2026-12-01', aim: '投出去', aim_by: '2027-01-10' })
-		.add('T/文献.md', { type: 'task', title: '文献', status: '进行中', start: '2026-12-01', parent: '[[论文]]' }, `${LOG}- [ ] 2026-12-10 · 未开始 · 写综述\n\t- 先列表\n- 2026-12-05 · 读完 18 篇\n`);
+		.add('T/文献.md', { type: 'task', title: '文献', status: '进行中', start: '2026-12-01', parent: '[[论文]]' }, `${LOG}- [ ] 2026-12-10 · 写综述\n\t- 先列表\n- 2026-12-05 · 读完 18 篇\n`);
 	const store = new TaskStore(vault.app(), () => 'T');
 	const saved =
 		<A extends unknown[], R>(write: (...args: A) => Promise<R>) =>
@@ -80,7 +80,7 @@ describe('the plan page', () => {
 	it('finishes an item with one click, with its notes, and undoes it', async () => {
 		const before = body('文献');
 		await click('.pp-plan-check');
-		expect(body('文献')).toBe(`${LOG}- [x] 2026-12-12 · 写综述\n\t- 原定：2026-12-10 · 未开始\n\t- 先列表\n- 2026-12-05 · 读完 18 篇\n`);
+		expect(body('文献')).toBe(`${LOG}- [x] 2026-12-12 · 写综述\n\t- 原定：2026-12-10\n\t- 先列表\n- 2026-12-05 · 读完 18 篇\n`);
 		expect(target.querySelector('.pp-plan-row')).toBeNull();
 		expect(find('.pp-entry-row.is-fresh').textContent).toContain('来自计划');
 		expect(find('.pp-plan-lane-head button', '标为完成')).toBeTruthy();
@@ -99,24 +99,19 @@ describe('the plan page', () => {
 		await click('.pp-kind button', '放回计划');
 		expect((find('.pp-modal input[type="date"]') as HTMLInputElement).value).toBe('2026-12-10');
 		await submit('.pp-modal form');
-		expect(body('文献')).toContain('- [ ] 2026-12-10 · 未开始 · 写综述\n\t- 先列表\n');
+		expect(body('文献')).toContain('- [ ] 2026-12-10 · 写综述\n\t- 先列表\n');
 		expect(status('文献')).toBe('进行中');
 		await click('.pp-toast button', '撤销');
 		expect(status('文献')).toBe('已完成');
-		expect(body('文献')).toContain('- [x] 2026-12-12 · 写综述\n\t- 原定：2026-12-10 · 未开始\n\t- 先列表\n');
+		expect(body('文献')).toContain('- [x] 2026-12-12 · 写综述\n\t- 原定：2026-12-10\n\t- 先列表\n');
 	});
 
-	it('asks for a reason before an item is blocked', async () => {
-		const before = body('文献');
-		type(find('.pp-plan-status'), '受阻');
-		expect(body('文献')).toBe(before);
-		type(find('.pp-modal input[type="text"]:not(.pp-form-who)'), '等签字');
-		await submit('.pp-modal form');
-		expect(body('文献')).toContain('- [ ] 2026-12-10 · 受阻 · 写综述\n\t- 受阻原因：等签字\n\t- 先列表\n');
-		expect(status('文献')).toBe('受阻');
-		type(find('.pp-plan-status'), '进行中');
-		await settle();
-		expect(body('文献')).toContain('- [ ] 2026-12-10 · 进行中 · 写综述\n\t- 先列表\n');
+	it('gives a plan item no status of its own (v0.12)', async () => {
+		expect(target.querySelector('.pp-plan-row .pp-plan-status')).toBeNull();
+		await click('.pp-plan-plus', '文献');
+		type(find('.pp-plan-add input'), '投稿');
+		await submit('.pp-plan-add');
+		expect(body('文献')).toContain('- [ ] 投稿\n');
 		expect(status('文献')).toBe('进行中');
 	});
 
@@ -124,7 +119,7 @@ describe('the plan page', () => {
 		await click('.pp-plan-plus', '论文');
 		type(find('.pp-plan-add input'), '定投稿期刊');
 		await submit('.pp-plan-add');
-		expect(body('论文')).toContain('- [ ] 未开始 · 定投稿期刊\n');
+		expect(body('论文')).toContain('- [ ] 定投稿期刊\n');
 
 		await click('.pp-plan-quiet', '添加分支');
 		type(find('.pp-plan-add input'), '写作');
@@ -143,7 +138,7 @@ describe('the plan page', () => {
 		type(find('.pp-form-who'), '小王');
 		type(find('.pp-form-wait input[type="date"]'), '2026-12-09');
 		await submit('.pp-modal form');
-		const stuck = '- [ ] 2026-12-10 · 未开始 · 写综述\n\t- 交付给：小王 · 停住 2026-12-09\n\t- 先列表\n';
+		const stuck = '- [ ] 2026-12-10 · 写综述\n\t- 交付给：小王 · 停住 2026-12-09\n\t- 先列表\n';
 		expect(body('文献')).toContain(stuck);
 		expect(find('.pp-wait-row').textContent).toContain('小王');
 		expect(find('.pp-wait-row').textContent).toContain('3 天');
@@ -156,7 +151,7 @@ describe('the plan page', () => {
 		expect(body('文献')).toContain('\t- 交付给：小王 · 停住 2026-12-12\n');
 
 		await click('.pp-wait-give');
-		expect(body('文献')).toContain('- [x] 2026-12-12 · 写综述\n\t- 原定：2026-12-10 · 未开始\n\t- 交付给：小王\n\t- 先列表\n');
+		expect(body('文献')).toContain('- [x] 2026-12-12 · 写综述\n\t- 原定：2026-12-10\n\t- 交付给：小王\n\t- 先列表\n');
 		expect(target.querySelector('.pp-wait')).toBeNull();
 		await click('.pp-toast button', '撤销');
 		expect(find('.pp-wait-row').textContent).toContain('小王');

@@ -4011,17 +4011,12 @@
 }
 
 .pp-plan-place,
-.pp-plan-why,
 .pp-entry-place,
 .pp-entry-origin {
 	font-size: var(--font-ui-smaller);
 	line-height: 18px;
 	color: var(--text-muted);
 	overflow-wrap: anywhere;
-}
-
-.pp-plan-why {
-	color: color-mix(in srgb, var(--pp-red) 80%, var(--text-normal));
 }
 
 .pp-entry-origin {
