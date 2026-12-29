@@ -19,7 +19,7 @@
 		type Outcome,
 		type Problem,
 	} from '../data/problems';
-	import { finishPlan, sameEntry, splitPlan, withStuck } from '../data/plans';
+	import { awaitDays, finishPlan, sameEntry, splitPlan, withBack, withStuck } from '../data/plans';
 	import { taskColors } from './timeline/colors';
 	import { FINISHED_STATUSES, type TaskRecord, type TaskStatus } from '../data/types';
 	import type { TaskActions, TaskFormValues } from './actions';
@@ -63,7 +63,7 @@
 	import { projectMap } from './timeline/projectMap';
 	import { projectOverview, projectRootOf } from './timeline/overview';
 	import { projectMarkdown } from './timeline/projectExport';
-	import { deliveryOf, entryText, finishBlockers, planItems, waitingItems, type LogItem } from './timeline/plans';
+	import { awaitingItems, awaitingOf, deliveryOf, entryText, finishBlockers, planItems, waitingItems, type LogItem } from './timeline/plans';
 	import WaitingStrip from './WaitingStrip.svelte';
 	import { clampSide, DEFAULT_DISPLAY, SIDE_MAX, SIDE_MIN, type DisplayPrefs, type MapDensity, type ViewState } from './viewState';
 	import type { FilterSwitch } from './timeline/tree';
@@ -429,8 +429,10 @@
 
 	// ----- somebody waits for it -----
 	const waiting = $derived(waitingItems(records));
+	/** What I handed to somebody else and wait for. */
+	const awaiting = $derived(awaitingItems(records));
 	/** Everyone named so far as waiting for something, now or before. */
-	const people = $derived([...new Set(records.flatMap((r) => r.log.flatMap((e) => splitPlan(e.details).deliver?.to ?? [])))].sort());
+	const people = $derived([...new Set(records.flatMap((r) => r.log.flatMap((e) => [splitPlan(e.details).deliver?.to, splitPlan(e.details).awaiting?.on].filter((x): x is string => !!x))))].sort());
 	/** Since when somebody stands still, per task shown; a folded task answers for its branches. */
 	const stuckSince = $derived.by(() => {
 		const out = new Map<string, string>();
@@ -452,6 +454,30 @@
 			inTurn(async () => {
 				const index = await find(record.task.path, entry);
 				if (index >= 0) await actions.editProgress(record.task.path, index, withStuck(entry, stuck ? todayDate : undefined, langOf(record.task.path)));
+			}),
+		);
+	}
+
+	/** What I waited for is back today; undoing puts it out again. */
+	function markBack({ record, entry }: LogItem) {
+		const { path } = record.task;
+		const next = withBack(entry, todayDate, langOf(path));
+		void quick(() =>
+			inTurn(async () => {
+				const index = await find(path, entry);
+				if (index < 0) return;
+				await actions.editProgress(path, index, next);
+				toast = {
+					text: t('toastBack', { who: awaitingOf(entry)?.on ?? '', n: awaitDays(next, todayDate) }),
+					actions: [
+						undoing(async () => {
+							const at = await find(path, next);
+							if (at < 0) return false;
+							await actions.editProgress(path, at, entry);
+							return true;
+						}),
+					],
+				};
 			}),
 		);
 	}
@@ -940,6 +966,8 @@
 			{waitPlace}
 			onStuck={setStuck}
 			onAddWaiting={recordOnPlan}
+			{awaiting}
+			onBack={markBack}
 			selected={planRoot}
 			today={todayDate}
 			{colors}
@@ -968,7 +996,7 @@
 	{:else}
 		<div class="pp-main" class:has-side={overview && !sheet} class:is-resizing={!!resizing} style:--pp-side-width="{shownSide}px">
 		<div class="pp-main-col">
-		<WaitingStrip items={waiting} today={todayDate} limit={compact ? 1 : overview && !sheet ? 2 : 3} onOpen={() => openPlan()} />
+		<WaitingStrip items={waiting} {awaiting} today={todayDate} limit={compact ? 1 : overview && !sheet ? 2 : 3} onOpen={() => openPlan()} />
 		<TimelineGrid
 			{rows}
 			{colors}

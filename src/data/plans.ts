@@ -43,7 +43,24 @@ export const stuckSinceDay = (date: string, waited: number): string => new Date(
 /** Days somebody has stood still on `today`, 0 on the first day. */
 export const stuckDays = (since: string, today: string): number => Math.max(0, dayNumber(today) - dayNumber(since));
 
+/** Somebody a piece of progress went to, whose answer is waited for. */
+export interface Awaiting {
+	on: string;
+	/** Day it came back; undefined while it is still with them. */
+	back?: string;
+}
+
+const AWAIT_RE = /^[-*+]\s+(?:在等|waiting on)\s*[：:]\s*(.+?)(?:\s+·\s+(?:回来了|back)\s+(\d{4}-\d{2}-\d{2}))?\s*$/i;
+
+/** Days it has been with them: from the day of the entry to the day it came back, or to `today`. */
+export function awaitDays(entry: ProgressEntry, today: string): number {
+	const from = entry.end && entry.end > entry.date ? entry.end : entry.date;
+	return stuckDays(from, splitPlan(entry.details).awaiting?.back ?? today);
+}
+
 export interface PlanDetails {
+	/** On progress: who has it now. */
+	awaiting?: Awaiting;
 	/** Who is waiting for it. */
 	deliver?: Delivery;
 	/** The details without the lines below. */
@@ -59,6 +76,7 @@ export function splitPlan(details: string | undefined): PlanDetails {
 	for (const line of (details ?? '').split('\n')) {
 		const origin = ORIGIN_RE.exec(line);
 		const deliver = DELIVER_RE.exec(line);
+		const awaiting = AWAIT_RE.exec(line);
 		if (origin && !out.origin) {
 			out.origin = {};
 			if (/^\d/.test(origin[1]!)) out.origin.date = origin[1];
@@ -66,6 +84,9 @@ export function splitPlan(details: string | undefined): PlanDetails {
 			out.deliver = { to: deliver[1]!.trim() };
 			if (deliver[2]) out.deliver.since = deliver[2];
 			if (deliver[3]) out.deliver.waited = Number(deliver[3]);
+		} else if (awaiting && !out.awaiting) {
+			out.awaiting = { on: awaiting[1]!.trim() };
+			if (awaiting[2]) out.awaiting.back = awaiting[2];
 		} else rest.push(line);
 	}
 	const text = rest.join('\n').trim();
@@ -74,7 +95,7 @@ export function splitPlan(details: string | undefined): PlanDetails {
 }
 
 /** The reverse of splitPlan. */
-export function joinPlan({ rest, origin, deliver }: PlanDetails, lang: NoteLang = 'zh'): string | undefined {
+export function joinPlan({ rest, origin, deliver, awaiting }: PlanDetails, lang: NoteLang = 'zh'): string | undefined {
 	const en = lang === 'en';
 	const lines: string[] = [];
 	if (origin) lines.push(`- ${en ? 'Planned for: ' : '原定：'}${origin.date ?? (en ? 'no date' : '未定')}`);
@@ -83,6 +104,8 @@ export function joinPlan({ rest, origin, deliver }: PlanDetails, lang: NoteLang 
 		const state = deliver.since ? ` · ${en ? 'stuck since' : '停住'} ${deliver.since}` : deliver.waited ? (en ? ` · waited ${deliver.waited} ${deliver.waited === 1 ? 'day' : 'days'}` : ` · 等了 ${deliver.waited} 天`) : '';
 		lines.push(`- ${en ? 'Deliver to: ' : '交付给：'}${to}${state}`);
 	}
+	const on = awaiting?.on.replace(/\s+/g, ' ').trim();
+	if (awaiting && on) lines.push(`- ${en ? 'Waiting on: ' : '在等：'}${on}${awaiting.back ? ` · ${en ? 'back' : '回来了'} ${awaiting.back}` : ''}`);
 	if (rest) lines.push(rest);
 	return lines.join('\n') || undefined;
 }
@@ -107,6 +130,13 @@ export function withStuck(plan: ProgressEntry, since: string | undefined, lang: 
 	const parts = splitPlan(plan.details);
 	if (!parts.deliver) return plan;
 	return withDetails({ ...plan }, joinPlan({ ...parts, deliver: { to: parts.deliver.to, ...(since && { since }) } }, lang));
+}
+
+/** The progress with what it waited for back on `date`, or still out without one. */
+export function withBack(entry: ProgressEntry, date: string | undefined, lang: NoteLang = 'zh'): ProgressEntry {
+	const parts = splitPlan(entry.details);
+	if (!parts.awaiting) return entry;
+	return withDetails({ ...entry }, joinPlan({ ...parts, awaiting: { on: parts.awaiting.on, ...(date && { back: date }) } }, lang));
 }
 
 /** Two entries that would be written the same. */

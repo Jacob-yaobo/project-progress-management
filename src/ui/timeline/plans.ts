@@ -57,6 +57,14 @@ export function waitingItems(records: TaskRecord[]): LogItem[] {
 		.sort((a, b) => since(a).localeCompare(since(b)));
 }
 
+export const awaitingOf = (entry: ProgressEntry) => (isOpenTodo(entry) ? undefined : splitPlan(entry.details).awaiting);
+
+/** Progress that is with somebody else and has not come back, the longest out first. Finished tasks no longer remind. */
+export function awaitingItems(records: TaskRecord[]): LogItem[] {
+	const open = records.filter((r) => !FINISHED_STATUSES.includes(r.task.status));
+	return logItems(open, (e) => !!awaitingOf(e) && !awaitingOf(e)!.back).sort((a, b) => lastDay(a.entry).localeCompare(lastDay(b.entry)));
+}
+
 /** `已停 3 天`, `今天停住`. */
 export function stuckLabel(since: string, today: string): string {
 	const n = stuckDays(since, today);
