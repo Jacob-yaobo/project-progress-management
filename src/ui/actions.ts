@@ -32,7 +32,9 @@ export interface TaskActions {
 	deleteProgress: (path: string, index: number) => Promise<void>;
 	/** Takes an entry out of one task's log and puts `entry` in another's, or in the same one. `reopen` opens a finished task again. */
 	moveEntry: (from: string, index: number, to: string, entry: ProgressEntry, reopen: boolean) => Promise<void>;
-	/** Sets a task's status; `done` is the finish date of a finished one. */
+	/** Gives a task another status on `date` and writes an entry for it in its log. */
+	changeStatus: (path: string, status: TaskStatus, date: string) => Promise<void>;
+	/** Sets a task's status without a word in its log, to put back what it was; `done` is the finish date of a finished one. */
 	setStatus: (path: string, status: TaskStatus, done?: string) => Promise<void>;
 	/** Saves what a task is meant to achieve and by when; '' clears either. */
 	setAim: (path: string, aim: string, by: string) => Promise<void>;

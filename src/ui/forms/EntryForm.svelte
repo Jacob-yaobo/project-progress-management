@@ -145,7 +145,8 @@
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
 		error = '';
-		if (!text.trim()) error = t(LABEL[kind][2]);
+		// An entry that only says what the task became needs no text.
+		if (!text.trim() && !(kind === 'progress' && was === 'progress' && old?.status)) error = t(LABEL[kind][2]);
 		else if (kind !== 'plan' && !date) error = t('errPickDate');
 		else if (kind !== 'plan' && end && end < date) error = t('errDueBeforeStart');
 		if (error) return;

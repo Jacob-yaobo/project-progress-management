@@ -54,6 +54,7 @@ beforeEach(async () => {
 		editProgress: saved(store.editProgress.bind(store)),
 		deleteProgress: saved(store.deleteProgress.bind(store)),
 		moveEntry: saved(store.moveEntry.bind(store)),
+		changeStatus: saved(store.changeStatus.bind(store)),
 		setStatus: saved((path: string, s: Parameters<TaskActions['setStatus']>[1], done?: string) => store.updateTask(path, { status: s, done })),
 		setAim: saved((path: string, aim: string, aimBy: string) => store.updateTask(path, { aim, aimBy })),
 	} as unknown as TaskActions;
@@ -171,5 +172,71 @@ describe('the plan page', () => {
 		await click('.pp-row-plan');
 		expect(find('.pp-tabs .is-active').textContent).toContain('计划');
 		expect(find('.pp-plan-card.is-selected').textContent).toContain('论文');
+	});
+});
+
+describe('marking a task done (v0.12)', () => {
+	/** Selects a task on the timeline and picks "标为完成" from the menu of its panel. */
+	const finish = async (title: string) => {
+		await click('.pp-tabs button', '时间线');
+		await click('.pp-row .pp-label', title);
+		await click('.pp-ov-more');
+		await click('.pp-ov-pop button', '标为完成');
+	};
+
+	it('stops at plan items that are not done, and writes the day into the log once they are', async () => {
+		await finish('文献');
+		expect(find('.pp-modal').textContent).toContain('还有 1 条计划没做');
+		expect((find('.pp-gate-finish') as HTMLButtonElement).disabled).toBe(true);
+		expect(status('文献')).toBe('进行中');
+
+		await click('.pp-gate-tick');
+		expect(body('文献')).toContain('- [x] 2026-12-12 · 写综述\n\t- 原定：2026-12-10\n\t- 先列表\n');
+		expect((find('.pp-gate-finish') as HTMLButtonElement).disabled).toBe(false);
+		await click('.pp-gate-finish');
+		expect(status('文献')).toBe('已完成');
+		expect(vault.fm('T/文献.md')?.done).toBe('2026-12-12');
+		expect(body('文献').startsWith(`${LOG}- 2026-12-12 · 已完成\n`)).toBe(true);
+		expect(target.querySelector('.pp-modal')).toBeNull();
+
+		await click('.pp-toast button', '撤销');
+		expect(status('文献')).toBe('进行中');
+		expect(body('文献')).not.toContain('- 2026-12-12 · 已完成');
+	});
+
+	it('lets a plan item go to another branch or be dropped', async () => {
+		await finish('文献');
+		type(find('.pp-gate-move'), 'T/论文.md');
+		await settle();
+		expect(body('文献')).not.toContain('写综述');
+		expect(body('论文')).toContain('- [ ] 2026-12-10 · 写综述\n\t- 先列表\n');
+		expect((find('.pp-gate-finish') as HTMLButtonElement).disabled).toBe(false);
+		await click('.pp-modal button', '取消');
+
+		await finish('论文');
+		expect(find('.pp-modal').textContent).toContain('还有 1 个分支没完成');
+		await click('.pp-gate-drop');
+		expect(body('论文')).not.toContain('写综述');
+		// The branch is still open, so the task cannot be done yet.
+		expect((find('.pp-gate-finish') as HTMLButtonElement).disabled).toBe(true);
+		expect(status('论文')).toBe('进行中');
+	});
+
+	it('asks whether a finished task opens again when something is planned for it', async () => {
+		await click('.pp-plan-check');
+		await click('.pp-plan-lane-head button', '标为完成');
+		expect(status('文献')).toBe('已完成');
+		await click('.pp-tabs button', '时间线');
+		await click('.pp-row .pp-label', '文献');
+		await click('.pp-ov-record');
+		await click('.pp-kind button', '计划');
+		type(find('.pp-modal textarea'), '补一张图');
+		await submit('.pp-modal form');
+		expect(body('文献')).toContain('- [ ] 补一张图\n');
+		expect(status('文献')).toBe('已完成');
+		await click('.pp-toast button', '重新打开');
+		expect(status('文献')).toBe('进行中');
+		expect(vault.fm('T/文献.md')?.done).toBeUndefined();
+		expect(body('文献')).toContain('- 2026-12-12 · 进行中\n');
 	});
 });

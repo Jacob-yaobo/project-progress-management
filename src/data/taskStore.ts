@@ -227,6 +227,17 @@ export class TaskStore {
 	}
 
 	/**
+	 * Gives the task another status and says so in its log: an entry that is
+	 * nothing but the date and the status (`- 2026-12-29 · 暂停中`), so the
+	 * log shows when it changed. Nothing is written when the status is the same.
+	 */
+	async changeStatus(path: string, status: TaskStatus, date: string = today()): Promise<void> {
+		if (this.getTask(path)?.status === status) return;
+		await this.app.vault.process(this.requireFile(path), (content) => insertProgressEntry(content, { date, status, note: '' }, this.noteLang(path)));
+		await this.updateTask(path, status === '已完成' ? { status, done: date } : { status });
+	}
+
+	/**
 	 * Adds an entry to the top of the progress log, then updates the
 	 * frontmatter from the log.
 	 */

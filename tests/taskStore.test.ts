@@ -150,6 +150,24 @@ describe('progress counted from the log (0.17.0)', () => {
 		expect(vault.notes.get(`${F}/A.md`)!.body).toContain('- [ ] 2026-12-25 · 受阻 · 送印');
 	});
 
+	it('writes a change of status into the log, with nothing but the day and the status (v0.12)', async () => {
+		const { vault, store } = setup((v) => v.add(`${F}/A.md`, task({ title: 'A', status: '进行中' }), '## 进度记录\n\n- 2026-12-01 · 开始\n'));
+		const body = () => vault.notes.get(`${F}/A.md`)!.body;
+		await store.changeStatus(`${F}/A.md`, '暂停中', '2026-12-20');
+		vault.settle();
+		expect(body()).toBe('## 进度记录\n\n- 2026-12-20 · 暂停中\n- 2026-12-01 · 开始\n');
+		expect(vault.fm(`${F}/A.md`)?.status).toBe('暂停中');
+		// The same status again says nothing new.
+		await store.changeStatus(`${F}/A.md`, '暂停中', '2026-12-21');
+		expect(body()).not.toContain('2026-12-21');
+		await store.changeStatus(`${F}/A.md`, '已完成', '2026-12-22');
+		vault.settle();
+		expect(vault.fm(`${F}/A.md`)).toMatchObject({ status: '已完成', done: '2026-12-22' });
+		await store.changeStatus(`${F}/A.md`, '进行中', '2026-12-23');
+		expect(vault.fm(`${F}/A.md`)?.done).toBeUndefined();
+		expect(body().startsWith('## 进度记录\n\n- 2026-12-23 · 进行中\n- 2026-12-22 · 已完成\n')).toBe(true);
+	});
+
 	it('keeps a blocked task blocked when progress is made, until an entry says otherwise (v0.12)', async () => {
 		const { vault, store } = setup((v) => v.add(`${F}/A.md`, task({ title: 'A', status: '受阻' })));
 		await store.recordProgress(`${F}/A.md`, { date: '2026-12-20', note: '先写方法' });

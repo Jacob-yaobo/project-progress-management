@@ -369,7 +369,7 @@ describe('a task that has work of its own and branches', () => {
 
 	it('offers to finish it once its branches are done', async () => {
 		const set: unknown[] = [];
-		const { target, destroy } = await app([own, kid('O.md', '已完成')], { setStatus: (...args: unknown[]) => (set.push(args), Promise.resolve()) });
+		const { target, destroy } = await app([own, kid('O.md', '已完成')], { changeStatus: (...args: unknown[]) => (set.push(args), Promise.resolve()) });
 		expect(target.querySelector('[data-row="O.md"] .pp-ready')?.textContent).toBe('可标完成');
 		expect(target.querySelector('[data-row="O.md"] .pp-status')?.classList.contains('is-active')).toBe(true);
 		target.querySelector<HTMLElement>('[data-row="O.md"] .pp-label')!.click();
