@@ -40,6 +40,11 @@ export interface TaskActions {
 	setAim: (path: string, aim: string, by: string) => Promise<void>;
 	/** Sets a top-level task's colour; null goes back to the automatic one. */
 	setColor: (path: string, color: string | null) => Promise<void>;
+	/** Writes a problem as a note of its own under a task; `entry` is the problem as a log entry would hold it. Returns the note's path. */
+	createProblem: (parent: string, entry: ProgressEntry) => Promise<string>;
+	/** Makes a problem note say what `entry` says. Returns its path, which changes with the title. */
+	saveProblem: (path: string, entry: ProgressEntry) => Promise<string>;
+	deleteProblem: (path: string) => Promise<void>;
 	/** With `withBranches`, its branches (and theirs) are deleted too. */
 	deleteTask: (path: string, withBranches: boolean) => Promise<void>;
 	setPriority: (path: string, priority: Priority | null) => Promise<void>;

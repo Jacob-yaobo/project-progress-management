@@ -1,0 +1,174 @@
+// @vitest-environment jsdom
+import { flushSync, mount, unmount } from 'svelte';
+import { afterEach, describe, expect, it } from 'vitest';
+import { TaskStore } from '../src/data/taskStore';
+import { problemsOf } from '../src/data/problems';
+import type { TaskActions } from '../src/ui/actions';
+import App from '../src/ui/App.svelte';
+import { FakeVault } from './fakeVault';
+
+const LOG = '## 进度记录\n\n';
+let cleanup = () => {};
+afterEach(() => cleanup());
+
+function open(vault: FakeVault) {
+	const store = new TaskStore(vault.app(), () => 'T');
+	const saved =
+		<A extends unknown[], R>(write: (...args: A) => Promise<R>) =>
+		async (...args: A) => {
+			const result = await write(...args);
+			vault.settle();
+			return result;
+		};
+	const actions = {
+		recordProgress: saved(store.recordProgress.bind(store)),
+		editProgress: saved(store.editProgress.bind(store)),
+		deleteProgress: saved(store.deleteProgress.bind(store)),
+		createProblem: saved((parent: string, entry: Parameters<TaskStore['createProblem']>[1]) => store.createProblem(parent, entry)),
+		saveProblem: saved(store.saveProblem.bind(store)),
+		deleteProblem: saved(store.deleteProblem.bind(store)),
+	} as unknown as TaskActions;
+	const target = document.createElement('div');
+	document.body.appendChild(target);
+	const app = mount(App, { target, props: { load: () => store.loadAll(), subscribe: () => () => {}, openNote: () => {}, today: () => '2026-12-12', actions } });
+	cleanup = () => {
+		void unmount(app);
+		target.remove();
+	};
+	const settle = async () => {
+		for (let i = 0; i < 6; i++) await new Promise((resolve) => setTimeout(resolve));
+		flushSync();
+	};
+	const find = (selector: string, text = '') => {
+		const el = [...target.querySelectorAll<HTMLElement>(selector)].find((e) => e.textContent?.includes(text) || e.getAttribute('aria-label')?.includes(text));
+		if (!el) throw new Error(`No ${selector} with "${text}"`);
+		return el;
+	};
+	const click = async (selector: string, text = '') => {
+		find(selector, text).click();
+		await settle();
+	};
+	const type = (index: number, value: string) => {
+		const box = target.querySelectorAll<HTMLTextAreaElement>('.pp-modal textarea')[index]!;
+		box.value = value;
+		box.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+	};
+	const save = () => click('.pp-modal button[type="submit"]');
+	return { store, target, settle, find, click, type, save };
+}
+
+const body = (vault: FakeVault, path: string) => vault.notes.get(path)!.body;
+
+describe('a problem as a note of its own', () => {
+	it('is written under its task, takes ideas and attempts, and tells the task how it ended', async () => {
+		const vault = new FakeVault().add('T/分割.md', { type: 'task', title: '分割', project: '实验A', status: '进行中', start: '2026-12-01' }, `${LOG}- 2026-12-05 · 跑通了\n`);
+		const v = open(vault);
+		await v.settle();
+		await v.click('.pp-row[data-row="T/分割.md"] .pp-label');
+		await v.click('.pp-ov-record');
+		await v.click('.pp-kind button', '问题');
+		v.type(0, '边界不准');
+		await v.save();
+
+		// A note of its own, named after the task and the problem; the task's log is not touched.
+		const path = 'T/分割-边界不准.md';
+		expect(vault.fm(path)).toMatchObject({ type: 'problem', title: '边界不准', project: '实验A', parent: '[[分割]]', status: '还在想', start: '2026-12-12' });
+		expect(body(vault, 'T/分割.md')).toBe(`${LOG}- 2026-12-05 · 跑通了\n`);
+		expect(v.find('.pp-window-title').textContent).toBe('边界不准');
+
+		// It shows on the timeline and in the task's panel like any problem, and opens from both.
+		await v.click('.pp-window-close');
+		expect(v.find('.pp-ov-problems').textContent).toContain('边界不准');
+		await v.click('.pp-ask-dot');
+		expect(v.find('.pp-window-title').textContent).toBe('边界不准');
+
+		await v.click('.pp-window-foot button', '提出 idea');
+		v.type(0, '用 CT');
+		await v.save();
+		expect(body(vault, path)).toMatch(/^## idea\n\n- 用 CT · 在试 · 2026-12-12 \^idea-[a-z0-9]{6}\n\n## 进度记录\n$/);
+
+		// What was tried goes in the problem's own log, tied to its idea.
+		await v.click('.pp-window-idea-actions button', '记一次尝试');
+		v.type(0, '重画 5 例');
+		await v.save();
+		expect(body(vault, path)).toMatch(/## 进度记录\n\n- 2026-12-12 · 重画 5 例\n\t- idea：\[\[#\^idea-[a-z0-9]{6}\|用 CT\]\]/);
+		expect(body(vault, 'T/分割.md')).not.toContain('重画');
+		expect(v.find('.pp-window-tries').textContent).toContain('重画 5 例');
+
+		// Editing the attempt writes to the problem note too.
+		await v.click('.pp-window-tries button');
+		v.type(0, '重画 6 例');
+		await v.save();
+		expect(body(vault, path)).toContain('- 2026-12-12 · 重画 6 例\n\t- idea：[[#^idea-');
+		expect(vault.fm(path)?.status).toBe('还在想');
+
+		// Renaming it renames the note and keeps it open.
+		await v.click('.pp-window-title button');
+		v.type(0, '边界怎么定');
+		await v.save();
+		const renamed = 'T/分割-边界怎么定.md';
+		expect(vault.fm(renamed)?.title).toBe('边界怎么定');
+		expect(vault.notes.has(path)).toBe(false);
+		expect(v.find('.pp-window-title').textContent).toBe('边界怎么定');
+		expect(v.find('.pp-window-tries').textContent).toContain('重画 6 例');
+
+		// Settled: the note's status and log say so, and the task gets one ordinary entry.
+		await v.click('.pp-window-foot button', '收束问题');
+		v.type(0, 'CT 边界够用');
+		await v.save();
+		expect(vault.fm(renamed)).toMatchObject({ status: '解决', done: '2026-12-12' });
+		expect(body(vault, renamed)).toContain('- 2026-12-12 · 解决 · CT 边界够用\n- 2026-12-12 · 重画 6 例');
+		expect(body(vault, 'T/分割.md')).toBe(`${LOG}- 2026-12-12 · 问题解决：[[分割-边界怎么定|边界怎么定]]，CT 边界够用\n- 2026-12-05 · 跑通了\n`);
+		expect(vault.fm('T/分割.md')?.status).toBe('进行中');
+
+		await v.click('.pp-window-foot button', '重新打开');
+		expect(vault.fm(renamed)?.status).toBe('还在想');
+		expect(vault.fm(renamed)?.done).toBeUndefined();
+	});
+
+	it('reads a problem note written by hand', async () => {
+		const vault = new FakeVault()
+			.add('T/分割.md', { type: 'task', title: '分割', project: '实验A', status: '进行中', start: '2026-12-01' })
+			.add(
+				'T/分割-边界不准.md',
+				{ type: 'problem', title: '边界不准', parent: '[[分割]]', status: '解决', start: '2026-12-18', done: '2026-12-22' },
+				`和人工勾画差距大。\n\n## idea\n\n- 换一个阈值 · 关闭 · 2026-12-18~2026-12-19 · 小病灶全丢了 ^idea-81kd0x\n- 用 CT 确认边界\n\n${LOG}- 2026-12-22 · 解决 · CT 边界够用\n- [ ] 换一批病例再验证\n- 2026-12-19 · 阈值调到 0.3\n\t- idea：[[#^idea-81kd0x|换一个阈值]]\n`,
+			);
+		const store = new TaskStore(vault.app(), () => 'T');
+		const [p] = problemsOf(await store.loadAll());
+		expect(p).toMatchObject({ title: '边界不准', note: 'T/分割-边界不准.md', notes: '和人工勾画差距大。', outcome: { result: '解决', date: '2026-12-22', text: 'CT 边界够用' } });
+		expect(p!.record.task.path).toBe('T/分割.md');
+		expect(p!.ideas.map((i) => [i.text, i.state, i.date, i.attempts.map((a) => a.entry.note)])).toEqual([
+			['换一个阈值', '关闭', '2026-12-18', ['阈值调到 0.3']],
+			['用 CT 确认边界', '在试', '2026-12-18', []],
+		]);
+	});
+
+	it('moves problems out of the tasks’ logs into notes, with their ideas, attempts and outcome', async () => {
+		const vault = new FakeVault()
+			.add(
+				'T/分割.md',
+				{ type: 'task', title: '分割', project: '实验A', status: '进行中', start: '2026-12-01' },
+				`${LOG}- 2026-12-21 · 接着做\n- 2026-12-20 · 进行中 · 边界改用 CT 重画了 5 例\n\t- 属于：[[分割#^idea-3f9a2c|用 CT 确认边界]]\n\t- 很顺\n- 2026-12-18 · 进行中 · 问题：病灶边界不准\n\t- 和人工勾画差距大\n\t- idea：换一个阈值 · 关闭 · 2026-12-18~2026-12-19 · 小病灶全丢了 ^idea-81kd0x\n\t- idea：用 CT 确认边界 · 在试 · 2026-12-19 ^idea-3f9a2c\n\t- 结论：解决 · 2026-12-22 · CT 边界够用\n- 2026-12-10 · 问题：样本够吗\n`,
+			);
+		const store = new TaskStore(vault.app(), () => 'T');
+		expect((await store.inlineProblems()).map((p) => p.note)).toEqual(['分割-病灶边界不准', '分割-样本够吗']);
+		const live = store;
+		expect(await live.moveProblemsToNotes()).toBe(2);
+		vault.settle();
+
+		expect(body(vault, 'T/分割.md')).toBe(`${LOG}- 2026-12-21 · 接着做\n- 2026-12-18 · 进行中 · 提出问题：[[分割-病灶边界不准|病灶边界不准]]\n- 2026-12-10 · 提出问题：[[分割-样本够吗|样本够吗]]\n`);
+		expect(vault.fm('T/分割-病灶边界不准.md')).toMatchObject({ type: 'problem', status: '解决', start: '2026-12-18', done: '2026-12-22', parent: '[[分割]]' });
+		expect(body(vault, 'T/分割-病灶边界不准.md')).toBe(
+			`- 和人工勾画差距大\n\n## idea\n\n- 换一个阈值 · 关闭 · 2026-12-18~2026-12-19 · 小病灶全丢了 ^idea-81kd0x\n- 用 CT 确认边界 · 在试 · 2026-12-19 ^idea-3f9a2c\n\n${LOG}- 2026-12-20 · 边界改用 CT 重画了 5 例\n\t- idea：[[#^idea-3f9a2c|用 CT 确认边界]]\n\t- 很顺\n- 2026-12-22 · 解决 · CT 边界够用`,
+		);
+		expect(vault.fm('T/分割-样本够吗.md')?.status).toBe('还在想');
+		const all = problemsOf(await live.loadAll());
+		expect(all.map((p) => [p.title, !!p.note, p.ideas.map((i) => i.attempts.length)])).toEqual([
+			['病灶边界不准', true, [0, 1]],
+			['样本够吗', true, []],
+		]);
+		expect(await live.inlineProblems()).toEqual([]);
+	});
+});

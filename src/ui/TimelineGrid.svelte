@@ -6,7 +6,7 @@
 	import { activityOf, entryKind, isGroupOnly, readyToFinish, type BranchCount } from './timeline/structure';
 	import type { Row } from './timeline/tree';
 	import { PRIORITIES } from '../data/types';
-	import { isProblem, problemKey } from '../data/problems';
+	import { isProblem, noteKey, problemKey } from '../data/problems';
 	import { sameEntry } from '../data/plans';
 	import { isOpenTodo, latestEntry, type ProgressEntry } from '../data/progressLog';
 	import { entryText, isLate } from './timeline/plans';
@@ -582,6 +582,18 @@
 								>
 							{:else if entry.date >= span[0] && entry.date <= span[1]}
 								<span class="pp-dot is-{entryKind(entry)} {dotState(entry, task.path)}" style:left="{scale.x(entry.date) + scale.dayWidth / 2 - 5}px" title="{entry.date}{entry.end ? ` → ${entry.end}` : ''} {isOpenTodo(entry) ? `${t('planDot')} ` : ''}{entryText(entry)}"></span>
+							{/if}
+						{/each}
+						{#each row.record.problems ?? [] as note (note.path)}
+							{#if onProblem && note.start >= span[0] && note.start <= span[1]}
+								<button
+									class="pp-ask-dot"
+									class:is-settled={note.status !== '还在想'}
+									style:left="{scale.x(note.start) + scale.dayWidth / 2 - 8}px"
+									title="{note.start} {note.title}"
+									aria-label={t('problemOpenPage', { title: note.title })}
+									onclick={() => onProblem(noteKey(note.path))}>?</button
+								>
 							{/if}
 						{/each}
 						{#if !compact}

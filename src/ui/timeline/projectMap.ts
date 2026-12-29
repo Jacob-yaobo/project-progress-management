@@ -4,7 +4,7 @@
  * that starts on the day it began; every log entry is a leaf on that day.
  * Pure functions, so they can be unit tested.
  */
-import { detailLines, isProblem, problemKey, problemsOf, type Problem } from '../../data/problems';
+import { detailLines, isProblem, noteKey, problemKey, problemsOf, type Problem } from '../../data/problems';
 import { splitPlan } from '../../data/plans';
 import type { ProgressEntry } from '../../data/progressLog';
 import type { TaskRecord, TaskStatus } from '../../data/types';
@@ -93,6 +93,14 @@ function leavesOf(record: TaskRecord, today: string, problems: ReadonlyMap<strin
 				problem,
 			};
 		});
+	// Problems kept as notes of their own are leaves too, on the day they were raised.
+	for (const note of record.problems ?? []) {
+		const problem = problems.get(noteKey(note.path));
+		if (!problem || !isDate(note.start)) continue;
+		const day = note.start > today ? today : note.start;
+		const at = leaves.findIndex((l) => l.day <= day);
+		leaves.splice(at < 0 ? leaves.length : at, 0, { day, kind: 'problem', entry: note.entry, index: -1, lines: detailLines(problem.notes).filter((l) => l !== problem.title), generic: false, problem });
+	}
 	const { done } = task;
 	if (task.status === '已完成' && isDate(done) && done <= today && !leaves.some((l) => l.kind === 'done')) {
 		const at = leaves.findIndex((l) => l.day <= done);

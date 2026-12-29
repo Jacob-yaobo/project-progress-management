@@ -9,7 +9,7 @@
 	import { PALETTE } from './timeline/colors';
 	import { shortDate } from './timeline/dates';
 	import { attentionScore, STALE_DAYS, type Overview, type OverviewRow } from './timeline/overview';
-	import { loggedItems, planItems, type LogItem } from './timeline/plans';
+	import { problemItems, loggedItems, planItems, type LogItem } from './timeline/plans';
 	import { readyToFinish, type BranchCount } from './timeline/structure';
 	import { priorityLabel, statusLabel, t } from '../i18n';
 
@@ -109,7 +109,7 @@
 	/** Plan items of the task itself that are not done: worth a word once the task is. */
 	const ownPlans = $derived(planItems([record]).length);
 	const progress = $derived(loggedItems(scope, (e) => !isProblem(e)));
-	const problems = $derived(loggedItems(scope, isProblem));
+	const problems = $derived(problemItems(scope, isProblem));
 	let allEntries = $state(false);
 	const planned = $derived(isProject ? plans.slice(0, PLAN_LIMIT) : plans);
 	const logged = $derived(isProject && !allEntries ? progress.slice(0, ENTRY_LIMIT) : progress);

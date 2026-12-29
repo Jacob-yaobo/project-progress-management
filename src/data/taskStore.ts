@@ -9,12 +9,14 @@ import {
 	removeProgressEntry,
 	replaceDescription,
 	replaceProgressEntry,
+	splitFrontmatter,
 	type ProgressEntry,
 	type ProgressLog,
 } from './progressLog';
 import { readEntries, statusFromLog } from './plans';
-import { parseColor, parsePriority, type Priority, type Task, type TaskRecord, type TaskStatus } from './types';
-import { readStatus, statusLang, writePriority, writeStatus, type NoteLang } from './words';
+import { noteEntry, noteFromEntry, problemsOf, settledBack, settledIndex, settledNote, splitDetails, joinDetails, ideaRef } from './problems';
+import { parseColor, parsePriority, type Priority, type ProblemNote, type Task, type TaskRecord, type TaskStatus } from './types';
+import { readProblemStatus, readStatus, statusLang, writePriority, writeProblemStatus, writeStatus, type NoteLang } from './words';
 import { getLang } from '../i18n';
 
 export interface NewTask {
@@ -100,13 +102,42 @@ export class TaskStore {
 	/** All tasks with their description and progress log, read from the notes. */
 	async loadAll(): Promise<TaskRecord[]> {
 		const tasks = this.listTasks();
-		return Promise.all(
+		const records: TaskRecord[] = await Promise.all(
 			tasks.map(async (task) => {
 				const file = this.app.vault.getFileByPath(task.path);
 				const content = file ? await this.app.vault.cachedRead(file) : '';
 				return { task, description: extractDescription(content), log: readEntries(content), lang: logLang(content) ?? this.noteLang(task.path) };
 			}),
 		);
+		// Problem notes hang under the task their `parent` names; one whose parent is gone is left out.
+		const byPath = new Map(records.map((r) => [r.task.path, r]));
+		for (const file of this.app.vault.getMarkdownFiles()) {
+			const note = await this.toProblem(file);
+			const owner = note && byPath.get(note.parent);
+			if (note && owner) (owner.problems ??= []).push(note.problem);
+		}
+		return records;
+	}
+
+	private isProblemNote(file: TFile): boolean {
+		return this.isInFolder(file) && this.app.metadataCache.getFileCache(file)?.frontmatter?.type === 'problem';
+	}
+
+	private async toProblem(file: TFile): Promise<{ parent: string; problem: ProblemNote } | null> {
+		if (!this.isProblemNote(file)) return null;
+		const fm = this.app.metadataCache.getFileCache(file)!.frontmatter!;
+		const linkText = parseLinkTarget(fm.parent);
+		const parent = linkText ? this.app.metadataCache.getFirstLinkpathDest(linkText, file.path)?.path : undefined;
+		if (!parent) return null;
+		const content = await this.app.vault.cachedRead(file);
+		const log = readEntries(content);
+		const lang: NoteLang = logLang(content) ?? (typeof fm.status === 'string' && /^[a-z]/i.test(fm.status.trim()) ? 'en' : this.noteLang(parent));
+		const title = parseTitle(fm.title) ?? file.basename;
+		const status = readProblemStatus(fm.status);
+		const start = String(fm.start ?? '');
+		const done = status !== '还在想' && fm.done ? String(fm.done) : undefined;
+		const entry = noteEntry({ title, status, start, due: fm.due ? String(fm.due) : undefined, done, body: splitFrontmatter(content)[1], log }, lang);
+		return { parent, problem: { path: file.path, title, status, start, done, entry, log, lang } };
 	}
 
 	/** Direct branches of a task. */
@@ -283,11 +314,15 @@ export class TaskStore {
 	private async writeLog(path: string, change: (content: string) => string, reopen = false): Promise<void> {
 		let before = '';
 		let after = '';
-		await this.app.vault.process(this.requireFile(path), (content) => {
+		const file = this.requireFile(path);
+		// A problem note's status is not a task's: its log never changes it.
+		const problem = this.isProblemNote(file);
+		await this.app.vault.process(file, (content) => {
 			before = content;
 			after = change(content);
 			return after;
 		});
+		if (problem) return;
 		const log = readEntries(after);
 		const current = this.getTask(path)?.status ?? '未开始';
 		const status = statusFromLog(readEntries(before), log, current, reopen);
@@ -296,6 +331,156 @@ export class TaskStore {
 		const latest = latestEntry(log);
 		if (status === '已完成' && latest) patch.done = latest.end ?? latest.date;
 		await this.updateTask(path, patch);
+	}
+
+	// ----- problem notes -----
+
+	/**
+	 * Writes a problem as a note of its own under the task at `parent`.
+	 * `entry` is the problem the way a task's log would hold it (`问题：…`
+	 * with ideas and an outcome as details). Returns the note's path.
+	 */
+	async createProblem(parent: string, entry: ProgressEntry, back = true): Promise<string> {
+		const owner = this.getTask(parent);
+		if (!owner) throw new Error(`Task note not found: ${parent}`);
+		const lang = this.noteLang(parent);
+		const write = noteFromEntry(entry, '', lang);
+		if (!sanitizeTitle(write.title)) throw new Error('Problem title is empty.');
+		await this.ensureFolder(this.folder);
+		const path = this.freePath(this.folder, taskNoteName(write.title, owner.title));
+		const file = await this.app.vault.create(path, `---\ntype: problem\n---\n${write.body}`);
+		await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+			fm.type = 'problem';
+			fm.title = write.title;
+			fm.project = owner.project;
+			fm.parent = this.linkTo(parent, path);
+			fm.status = writeProblemStatus(write.status, lang);
+			fm.start = write.start || today();
+			if (write.due) fm.due = write.due;
+			if (write.done) fm.done = write.done;
+		});
+		if (write.outcome) await this.writeSettled(path, back ? parent : undefined, write, lang, true);
+		return path;
+	}
+
+	/**
+	 * Makes a problem note say what `entry` says: title, day, free text, ideas
+	 * and outcome. Its log is kept. Settling it adds a line to its log and one
+	 * to the log of the task it belongs to. Returns its path, which changes
+	 * with the title.
+	 */
+	async saveProblem(path: string, entry: ProgressEntry): Promise<string> {
+		const file = this.requireFile(path);
+		const fm = this.app.metadataCache.getFileCache(file)?.frontmatter ?? {};
+		const linkText = parseLinkTarget(fm.parent);
+		const parent = linkText ? this.app.metadataCache.getFirstLinkpathDest(linkText, path)?.path : undefined;
+		const was = readProblemStatus(fm.status);
+		const lang: NoteLang = (parent && this.noteLang(parent)) || getLang();
+		let write = noteFromEntry(entry, '', lang);
+		await this.app.vault.process(file, (content) => {
+			const [front, body] = splitFrontmatter(content);
+			write = noteFromEntry(entry, body, logLang(content) ?? lang);
+			return front + write.body;
+		});
+		await this.app.fileManager.processFrontMatter(file, (f: Record<string, unknown>) => {
+			f.title = write.title;
+			if (readProblemStatus(f.status) !== write.status || typeof f.status !== 'string') f.status = writeProblemStatus(write.status, lang);
+			if (write.start) f.start = write.start;
+			if (write.due) f.due = write.due;
+			else delete f.due;
+			if (write.done) f.done = write.done;
+			else delete f.done;
+		});
+		if (write.outcome) await this.writeSettled(path, parent, write, lang, was === '还在想');
+		const parentTitle = parent ? this.getTask(parent)?.title : undefined;
+		const name = taskNoteName(write.title, parentTitle);
+		if (!name || isNameOrNumbered(file.basename, name)) return path;
+		const target = this.freePath(file.parent?.path ?? this.folder, name);
+		await this.app.fileManager.renameFile(file, target);
+		return target;
+	}
+
+	/** The line in the problem's own log that says how it ended; the first time, also a line in its task's log. */
+	private async writeSettled(path: string, parent: string | undefined, write: ReturnType<typeof noteFromEntry>, lang: NoteLang, first: boolean): Promise<void> {
+		const { outcome } = write;
+		if (!outcome) return;
+		const said: ProgressEntry = { date: outcome.date ?? today(), note: settledNote(outcome.result, outcome.text, lang) };
+		await this.app.vault.process(this.requireFile(path), (content) => {
+			const at = first ? -1 : settledIndex(readEntries(content));
+			return at >= 0 ? replaceProgressEntry(content, at, said) : insertProgressEntry(content, said, lang);
+		});
+		if (first && parent) await this.recordProgress(parent, { date: said.date, note: settledBack(outcome.result, path, write.title, outcome.text, this.noteLang(parent)) });
+	}
+
+	/** Moves a problem note to the trash, following the user's trash setting. */
+	async deleteProblem(path: string): Promise<void> {
+		const file = this.requireFile(path);
+		if (!this.isProblemNote(file)) throw new Error(`Not a problem note: ${path}`);
+		await this.app.fileManager.trashFile(file);
+	}
+
+	/**
+	 * Copies every note of the task folder to `.project-progress-backup/<name>/`
+	 * in the vault, as it is on disk. Returns the folder.
+	 */
+	async backupNotes(name: string): Promise<string> {
+		const { adapter } = this.app.vault;
+		const root = normalizePath('.project-progress-backup');
+		const dir = normalizePath(`${root}/${name}`);
+		if (!(await adapter.exists(root))) await adapter.mkdir(root);
+		if (!(await adapter.exists(dir))) await adapter.mkdir(dir);
+		for (const file of this.app.vault.getMarkdownFiles().filter((f) => this.isInFolder(f))) {
+			const to = normalizePath(`${dir}/${file.path.slice(this.folder.length + 1).replace(/\//g, '__')}`);
+			await adapter.write(to, await this.app.vault.read(file));
+		}
+		return dir;
+	}
+
+	/** Problems still written inside tasks' logs (the way before v0.13), with the name each would get as a note. */
+	async inlineProblems(): Promise<{ task: string; title: string; note: string }[]> {
+		const records = (await this.loadAll()).map((r) => ({ ...r, problems: undefined }));
+		return problemsOf(records).map((p) => ({ task: p.record.task.path, title: p.title, note: taskNoteName(p.title, p.record.task.title) }));
+	}
+
+	/**
+	 * Moves every problem written inside a task's log into a note of its own:
+	 * ideas keep their ids, entries marked as attempts move into the note's
+	 * log, and the task keeps one ordinary entry that says the problem was
+	 * raised. Returns how many were moved. The caller backs the folder up first.
+	 */
+	async moveProblemsToNotes(): Promise<number> {
+		let moved = 0;
+		// One at a time, from the notes as they are then: every move changes positions in the logs.
+		for (;;) {
+			const records = (await this.loadAll()).map((r) => ({ ...r, problems: undefined }));
+			const p = problemsOf(records)[0];
+			if (!p) return moved;
+			const taskPath = p.record.task.path;
+			const lang = this.noteLang(taskPath);
+			const path = await this.createProblem(taskPath, p.entry, false);
+			// What was tried, oldest first so the newest ends on top.
+			const tries = p.ideas.flatMap((i) => i.attempts.map((a) => ({ a, i }))).sort((x, y) => x.a.entry.date.localeCompare(y.a.entry.date));
+			for (const { a, i } of tries) {
+				const plain = splitDetails(a.entry).plain;
+				const entry: ProgressEntry = { ...a.entry, details: joinDetails({ ref: i.id ? ideaRef(path, i.id, i.text, lang, true) : undefined, plain }) };
+				delete entry.status;
+				await this.app.vault.process(this.requireFile(path), (content) => insertProgressEntry(content, entry, lang));
+			}
+			// Out of the tasks' logs, last positions first so the others stay where they are.
+			const gone = [...tries.map(({ a }) => ({ path: a.record.task.path, index: a.index })), { path: taskPath, index: p.index }].sort((x, y) => y.index - x.index);
+			const name = (path.split('/').pop() ?? path).replace(/\.md$/, '');
+			for (const g of gone) {
+				await this.app.vault.process(this.requireFile(g.path), (content) => {
+					if (g.path !== taskPath || g.index !== p.index) return removeProgressEntry(content, g.index);
+					const raised: ProgressEntry = { date: p.entry.date, note: `${lang === 'en' ? 'Problem raised: ' : '提出问题：'}[[${name}|${p.title.replace(/[[\]|]/g, ' ')}]]` };
+					if (p.entry.status) raised.status = p.entry.status;
+					if (p.entry.end) raised.end = p.entry.end;
+					return replaceProgressEntry(content, g.index, raised);
+				});
+			}
+			moved++;
+			if (moved > 500) throw new Error('Too many problems to move.');
+		}
 	}
 
 	/** Saves a new order for siblings: the given paths get order 0, 10, 20, … */
