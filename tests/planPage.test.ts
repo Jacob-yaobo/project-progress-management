@@ -204,6 +204,37 @@ describe('marking a task done (v0.12)', () => {
 		expect(body('文献')).not.toContain('- 2026-12-12 · 已完成');
 	});
 
+	it('changes the status from the circle, with a record of it, and checks plans before done', async () => {
+		const lane = '[data-lane="T/文献.md"] .pp-status-hit';
+		await click(lane);
+		expect([...target.querySelectorAll('.pp-status-pop button')].map((b) => b.textContent?.replace('!', ''))).toEqual(['未开始', '进行中', '暂停中', '受阻', '已完成', '已取消']);
+		expect(find('.pp-status-pop .is-current').textContent).toBe('进行中');
+		await click('.pp-status-pop button', '暂停中');
+		expect(target.querySelector('.pp-status-pop')).toBeNull();
+		expect(status('文献')).toBe('暂停中');
+		expect(body('文献').startsWith(`${LOG}- 2026-12-12 · 暂停中\n`)).toBe(true);
+		await click('.pp-toast button', '撤销');
+		expect(status('文献')).toBe('进行中');
+		expect(body('文献')).not.toContain('暂停中');
+
+		// Done goes through the same check as the button.
+		await click(lane);
+		await click('.pp-status-pop button', '已完成');
+		expect(find('.pp-modal').textContent).toContain('还有 1 条计划没做');
+		expect(status('文献')).toBe('进行中');
+		await click('.pp-modal button', '取消');
+
+		// A click elsewhere closes the list; the current status changes nothing.
+		await click(lane);
+		document.body.click();
+		flushSync();
+		expect(target.querySelector('.pp-status-pop')).toBeNull();
+		const before = body('文献');
+		await click(lane);
+		await click('.pp-status-pop button', '进行中');
+		expect(body('文献')).toBe(before);
+	});
+
 	it('lets a plan item go to another branch or be dropped', async () => {
 		await finish('文献');
 		type(find('.pp-gate-move'), 'T/论文.md');

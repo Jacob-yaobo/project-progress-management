@@ -40,6 +40,7 @@
 		onFinish: (item: LogItem) => void;
 		/** Marks a task done. */
 		onTaskDone: (path: string) => void;
+		onStatus?: (path: string, at: HTMLElement) => void;
 		/** Opens the plan page at a task. */
 		onPlan: (path: string) => void;
 		/** Picks a colour for the project; null goes back to the automatic one. */
@@ -71,6 +72,7 @@
 		onEditEntry,
 		onFinish,
 		onTaskDone,
+		onStatus,
 		onPlan,
 		onColor = () => {},
 		renderMarkdown,
@@ -249,7 +251,9 @@
 	</div>
 
 	<div class="pp-detail-pills">
-		<span class="pp-pill {dotClass(task.status)}">{statusLabel(task.status)}</span>
+{#if onStatus}
+		<button type="button" class="pp-pill pp-pill-status {dotClass(task.status)}" aria-haspopup="menu" title={t('statusChange', { status: statusLabel(task.status) })} onclick={(e) => { e.stopPropagation(); onStatus?.(task.path, e.currentTarget); }}>{statusLabel(task.status)}<Icon name="chevron-down" size={12} /></button>
+		{:else}<span class="pp-pill {dotClass(task.status)}">{statusLabel(task.status)}</span>{/if}
 		{#if task.status === '已完成' && ownPlans}<span class="pp-pill is-blocked pp-done-left">{t('doneWithPlans', { n: ownPlans })}</span>{/if}
 		{#if task.priority}<span class="pp-pill is-prio-{PRIORITIES.indexOf(task.priority)}">{t('priorityPill', { p: priorityLabel(task.priority) })}</span>{/if}
 		<span class="pp-muted pp-small"
