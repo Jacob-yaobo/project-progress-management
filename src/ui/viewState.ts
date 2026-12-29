@@ -27,7 +27,8 @@ export interface ViewState {
 }
 
 /** Titles only, titles with the main points, or everything. */
-export const MAP_DENSITIES = ['titles', 'points', 'all'] as const;
+/** How much a leaf of the project map shows; `dots` is the bare structure. */
+export const MAP_DENSITIES = ['dots', 'titles', 'points', 'all'] as const;
 export type MapDensity = (typeof MAP_DENSITIES)[number];
 
 export const SIDE_MIN = 300;

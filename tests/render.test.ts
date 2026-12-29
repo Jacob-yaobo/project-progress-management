@@ -416,7 +416,7 @@ describe('project home', () => {
 		expect(target.querySelector('.pp-map-next')?.textContent).toContain('写方法');
 		expect(target.querySelectorAll('.pp-leaf-line')).toHaveLength(2);
 
-		target.querySelectorAll<HTMLButtonElement>('.pp-home-density button')[0]!.click();
+		target.querySelectorAll<HTMLButtonElement>('.pp-home-density button')[1]!.click();
 		flushSync();
 		expect([...target.querySelectorAll('.pp-leaf-line')].map((e) => e.textContent)).toEqual(['第一点']);
 		expect(saved[saved.length - 1]).toMatchObject({ mapDensity: 'titles' });
@@ -425,9 +425,29 @@ describe('project home', () => {
 		flushSync();
 		expect(target.querySelector('.pp-leaf-details')?.textContent).toContain('第二点');
 		// Picking a density, even the current one, closes leaves opened one by one.
-		target.querySelectorAll<HTMLButtonElement>('.pp-home-density button')[0]!.click();
+		target.querySelectorAll<HTMLButtonElement>('.pp-home-density button')[1]!.click();
 		flushSync();
 		expect(target.querySelector('.pp-leaf-details')).toBeNull();
+
+		// The bare structure: a dot per record, no text; zooming changes the map only.
+		target.querySelector<HTMLButtonElement>('.pp-home-fit')!.click();
+		await new Promise((resolve) => setTimeout(resolve));
+		flushSync();
+		expect(saved[saved.length - 1]).toMatchObject({ mapDensity: 'dots' });
+		expect(target.querySelector('.pp-leaf-title')).toBeNull();
+		expect(target.querySelectorAll('.pp-leaf.is-dot').length).toBeGreaterThan(0);
+		const zoomButtons = target.querySelectorAll<HTMLButtonElement>('.pp-home-zoom button');
+		zoomButtons[0]!.click();
+		flushSync();
+		expect(zoomButtons[1]!.textContent).toBe('90%');
+		expect(target.querySelector<HTMLElement>('.pp-map')!.style.zoom).toBe('0.9');
+		zoomButtons[1]!.click();
+		flushSync();
+		expect(zoomButtons[1]!.textContent).toBe('100%');
+		// A dot opens the titles, where the record can be read.
+		target.querySelector<HTMLButtonElement>('.pp-leaf.is-dot .pp-leaf-main')!.click();
+		flushSync();
+		expect(saved[saved.length - 1]).toMatchObject({ mapDensity: 'titles' });
 
 		target.querySelector<HTMLButtonElement>('.pp-map-name')!.click();
 		flushSync();
