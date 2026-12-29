@@ -104,11 +104,21 @@
 	// svelte-ignore state_referenced_locally
 	let sideWidth = $state<number | undefined>(initialView.sideWidth);
 	// svelte-ignore state_referenced_locally
+	let labelWidth = $state<number | undefined>(initialView.labelWidth);
+	// svelte-ignore state_referenced_locally
+	let labelWidthCompact = $state<number | undefined>(initialView.labelWidthCompact);
+	// svelte-ignore state_referenced_locally
 	let feedCollapsed = $state(initialView.feedCollapsed ?? false);
 	// svelte-ignore state_referenced_locally
 	let mapDensity = $state<MapDensity>(initialView.mapDensity ?? 'points');
 	function storeView() {
-		saveView({ filters: { ...filters }, sideWidth, feedCollapsed, mapDensity });
+		saveView({ filters: { ...filters }, sideWidth, labelWidth, labelWidthCompact, feedCollapsed, mapDensity });
+	}
+	/** The task name column was dragged; undefined goes back to the default. */
+	function setLabelWidth(next: number | undefined) {
+		if (compact) labelWidthCompact = next;
+		else labelWidth = next;
+		storeView();
 	}
 	function setFilter(key: FilterSwitch, on: boolean) {
 		filters = { ...filters, [key]: on };
@@ -931,6 +941,8 @@
 			onOpen={(path) => openDetail(path)}
 			{compact}
 			{short}
+			labelWidth={compact ? labelWidthCompact : labelWidth}
+			onLabelWidth={setLabelWidth}
 			{tapOpens}
 			{spans}
 			{below}

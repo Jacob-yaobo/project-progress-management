@@ -7,7 +7,7 @@ import TimelineGrid from '../src/ui/TimelineGrid.svelte';
 import { taskSpans } from '../src/ui/timeline/scale';
 import { setLanguage } from '../src/i18n';
 import { ALL_PROJECTS, buildRows } from '../src/ui/timeline/tree';
-import { clampSide, parseViewState, type ViewState } from '../src/ui/viewState';
+import { clampLabel, clampSide, parseViewState, type ViewState } from '../src/ui/viewState';
 
 function rec(path: string, fields: Partial<TaskRecord['task']> = {}): TaskRecord {
 	return {
@@ -52,6 +52,14 @@ describe('view state', () => {
 		expect(clampSide(900)).toBe(640);
 		expect(clampSide(500, 900)).toBe(420);
 		expect(clampSide(450.4)).toBe(450);
+	});
+
+	it('keeps the task name column in range and leaves room for the bars', () => {
+		expect(clampLabel(50)).toBe(180);
+		expect(clampLabel(2000)).toBe(800);
+		expect(clampLabel(700, 800)).toBe(600);
+		expect(clampLabel(300, 360, true)).toBe(240);
+		expect(parseViewState({ labelWidth: 9999, labelWidthCompact: 1 })).toEqual({ filters: {}, labelWidth: 800, labelWidthCompact: 100 });
 	});
 
 	it('reads only what it knows from storage', () => {
@@ -181,5 +189,50 @@ describe('priority on the timeline', () => {
 		expect(marks.map((m) => m.querySelectorAll('i.on').length)).toEqual([3, 2, 1, 0]);
 		expect(target.querySelectorAll('.pp-prio-up')).toHaveLength(0);
 		destroy();
+	});
+});
+
+describe('task name column', () => {
+	it('is dragged wider, stored once at the end, and reset by a double click', () => {
+		const stored: (number | undefined)[] = [];
+		const records = [rec('root')];
+		const target = document.createElement('div');
+		document.body.appendChild(target);
+		const app = mount(TimelineGrid, {
+			target,
+			props: {
+				rows: buildRows(records, { project: ALL_PROJECTS, today: '2026-12-12' }, new Set()),
+				spans: taskSpans(records, '2026-12-12'),
+				zoom: 'day',
+				today: '2026-12-12',
+				collapsed: new Set<string>(),
+				selectedPath: undefined,
+				jumpToken: 0,
+				onToggle: () => {},
+				onSelect: () => {},
+				onOpen: () => {},
+				onLabelWidth: (n: number | undefined) => stored.push(n),
+			},
+		});
+		flushSync();
+		const edge = target.querySelector<HTMLElement>('.pp-label-splitter')!;
+		// jsdom has no real pointer to capture for made-up events.
+		edge.setPointerCapture = () => {};
+		const fire = (type: string, clientX: number) => {
+			edge.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0, clientX }));
+			flushSync();
+		};
+		fire('pointerdown', 300);
+		fire('pointerup', 300);
+		expect(stored).toEqual([]);
+		fire('pointerdown', 300);
+		fire('pointermove', 420);
+		expect(target.querySelector<HTMLElement>('.pp-grid')!.style.getPropertyValue('--pp-label-width')).toBe('420px');
+		fire('pointermove', 450);
+		fire('pointerup', 450);
+		expect(stored).toEqual([450]);
+		fire('dblclick', 450);
+		expect(stored).toEqual([450, undefined]);
+		void unmount(app);
 	});
 });

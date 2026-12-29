@@ -11,6 +11,7 @@
 	import { isOpenTodo, latestEntry, type ProgressEntry } from '../data/progressLog';
 	import { isBlockedPlan, isLate } from './timeline/plans';
 	import { stuckDays } from '../data/plans';
+	import { clampLabel, labelMax, LABEL_LIMITS } from './viewState';
 	import { priorityLabel, statusLabel, t } from '../i18n';
 
 	interface Props {
@@ -29,6 +30,10 @@
 		compact?: boolean;
 		/** Phone held sideways: a narrower label column leaves more room for bars. */
 		short?: boolean;
+		/** Task name column as dragged earlier; unset means the default width. */
+		labelWidth?: number;
+		/** Called when a drag of the column's edge ends; undefined restores the default. */
+		onLabelWidth?: (width: number | undefined) => void;
 		/** Touch screens: one tap opens the detail, since double-tap is unreliable. */
 		tapOpens?: boolean;
 		/** Bar span per task path (taskSpans). */
@@ -68,6 +73,8 @@
 		onOpen,
 		compact = false,
 		short = false,
+		labelWidth,
+		onLabelWidth,
 		tapOpens = false,
 		spans,
 		onReorder,
@@ -122,7 +129,41 @@
 		return fresh?.path === path && sameEntry(fresh.entry, entry) ? 'is-fresh' : '';
 	}
 
-	const LABEL_WIDTH = $derived(compact ? 132 : short ? 240 : 300);
+	const DEFAULT_LABEL = $derived(compact ? 132 : short ? 240 : 300);
+	/** Room for names and bars together; 0 until measured. */
+	let gridWidth = $state(0);
+	const fitLabel = (width: number) => clampLabel(width, gridWidth || Infinity, compact);
+	// The edge of the task name column can be dragged; the width is stored when the drag ends.
+	let sizing = $state<{ x: number; start: number; width: number } | undefined>(undefined);
+	const chosenLabel = $derived(sizing?.width ?? labelWidth);
+	const LABEL_WIDTH = $derived(chosenLabel === undefined ? DEFAULT_LABEL : fitLabel(chosenLabel));
+
+	function startSizing(e: PointerEvent) {
+		if (e.button !== 0) return;
+		e.preventDefault();
+		(e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+		sizing = { x: e.clientX, start: LABEL_WIDTH, width: LABEL_WIDTH };
+	}
+	function moveSizing(e: PointerEvent) {
+		if (sizing) sizing.width = fitLabel(sizing.start + e.clientX - sizing.x);
+	}
+	function endSizing() {
+		if (!sizing) return;
+		const { start, width } = sizing;
+		sizing = undefined;
+		// A plain click changes nothing.
+		if (width !== start) onLabelWidth?.(width);
+	}
+	function keySizing(e: KeyboardEvent) {
+		const step = e.shiftKey ? 40 : 10;
+		if (e.key === 'ArrowLeft') onLabelWidth?.(fitLabel(LABEL_WIDTH - step));
+		else if (e.key === 'ArrowRight') onLabelWidth?.(fitLabel(LABEL_WIDTH + step));
+		else if (e.key === 'Home') onLabelWidth?.(fitLabel(0));
+		else if (e.key === 'End') onLabelWidth?.(fitLabel(Infinity));
+		else if (e.key === 'Enter') onLabelWidth?.(undefined);
+		else return;
+		e.preventDefault();
+	}
 	/** Grip (wide screens) and the priority mark come first, so the tree indents after them. */
 	const LEAD = $derived((compact ? 6 : 20) + (showPriority ? 20 : 0));
 
@@ -275,6 +316,7 @@
 {/snippet}
 
 <div class="pp-card pp-grid-card">
+<div class="pp-grid-wrap" class:is-sizing={!!sizing} bind:clientWidth={gridWidth}>
 <div class="pp-grid" class:is-compact={compact} style:--pp-label-width="{LABEL_WIDTH}px" bind:this={scroller}>
 	<div class="pp-grid-inner" style:width="{LABEL_WIDTH + scale.width}px">
 		<div class="pp-row pp-row-head">
@@ -532,6 +574,28 @@
 			</div>
 		{/each}
 	</div>
+</div>
+{#if onLabelWidth && !legendOpen}
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+	<div
+		class="pp-label-splitter"
+		role="separator"
+		aria-orientation="vertical"
+		aria-label={t('resizeNames')}
+		aria-valuemin={LABEL_LIMITS[compact ? 'compact' : 'wide'].min}
+		aria-valuemax={labelMax(gridWidth || Infinity, compact)}
+		aria-valuenow={LABEL_WIDTH}
+		tabindex="0"
+		title={t('resizeNames')}
+		style:left="{LABEL_WIDTH}px"
+		onpointerdown={startSizing}
+		onpointermove={moveSizing}
+		onpointerup={endSizing}
+		onpointercancel={endSizing}
+		ondblclick={() => onLabelWidth(undefined)}
+		onkeydown={keySizing}
+	></div>
+{/if}
 </div>
 <div class="pp-legend-strip">
 	<span><i class="pp-legend-dot"></i>{t('legendDone')}</span>
