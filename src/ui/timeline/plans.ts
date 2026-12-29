@@ -2,7 +2,7 @@
 import { splitPlan, stuckDays } from '../../data/plans';
 import { formatEntryLines, isOpenTodo, type ProgressEntry } from '../../data/progressLog';
 import { FINISHED_STATUSES, type TaskRecord } from '../../data/types';
-import { t } from '../../i18n';
+import { statusLabel, t } from '../../i18n';
 import { isDate, shortDate, toDay } from './dates';
 
 /** One line of a task's log, with a key that stays the same while the line does. */
@@ -37,6 +37,15 @@ export const planItems = (records: TaskRecord[]): LogItem[] => logItems(records,
 /** What is logged in these tasks and passes `keep`, newest first. */
 export const loggedItems = (records: TaskRecord[], keep: (entry: ProgressEntry) => boolean = () => true): LogItem[] =>
 	logItems(records, (e) => !isOpenTodo(e) && keep(e)).sort((a, b) => lastDay(b.entry).localeCompare(lastDay(a.entry)));
+
+/** What an entry says; one that is nothing but a status says which, e.g. `改为暂停中`. */
+export const entryText = (entry: ProgressEntry): string => entry.note || (entry.status ? t('statusSet', { status: statusLabel(entry.status) }) : '');
+
+/** What keeps a task from being marked done: its own open plan items, and branches right below it that are still open. */
+export function finishBlockers(records: TaskRecord[], path: string): { plans: LogItem[]; branches: TaskRecord[] } {
+	const own = records.filter((r) => r.task.path === path);
+	return { plans: planItems(own), branches: records.filter((r) => r.task.parent === path && !FINISHED_STATUSES.includes(r.task.status)) };
+}
 
 export const deliveryOf = (entry: ProgressEntry) => splitPlan(entry.details).deliver;
 

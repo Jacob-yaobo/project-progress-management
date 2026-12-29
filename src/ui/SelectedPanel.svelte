@@ -2,6 +2,7 @@
 	import Icon from './Icon.svelte';
 	import type { TaskRecord } from '../data/types';
 	import { statusLabel, t } from '../i18n';
+	import { entryText } from './timeline/plans';
 	import {
 		allItems,
 		byBranch,
@@ -91,7 +92,7 @@
 							{#each branch.items as { entry, finishes }, i (i)}
 								<li>
 									{#if showDate}<span class="pp-muted pp-period-date">{numericDate(entry.date)} <span class="pp-period-wd">{weekdayOf(entry.date)}</span></span>{/if}
-									<span class="pp-period-text">{entry.note}</span>
+									<span class="pp-period-text">{entryText(entry)}</span>
 									{#if finishes}<span class="pp-change is-finish">{t('changeDone')}</span>{/if}
 									<span class="pp-change is-done">{statusLabel('已完成')}</span>
 								</li>

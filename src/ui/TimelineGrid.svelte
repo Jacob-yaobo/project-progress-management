@@ -9,7 +9,7 @@
 	import { isProblem, problemKey } from '../data/problems';
 	import { sameEntry } from '../data/plans';
 	import { isOpenTodo, latestEntry, type ProgressEntry } from '../data/progressLog';
-	import { isLate } from './timeline/plans';
+	import { entryText, isLate } from './timeline/plans';
 	import { stuckDays } from '../data/plans';
 	import { clampLabel, labelMax, LABEL_LIMITS } from './viewState';
 	import { priorityLabel, statusLabel, t } from '../i18n';
@@ -121,7 +121,10 @@
 	}
 
 	/** The note beside a bar comes from the latest entry that is not a plan item. */
-	const lastNote = (log: ProgressEntry[]) => latestEntry(log)?.note ?? '';
+	const lastNote = (log: ProgressEntry[]) => {
+		const last = latestEntry(log);
+		return last ? entryText(last) : '';
+	};
 
 	/** Marks a plan item that is late or blocked; an entry just logged stands out too. */
 	function dotState(entry: ProgressEntry, path: string): string {
@@ -558,7 +561,7 @@
 									onclick={() => onProblem(problemKey(task.path, entry))}>?</button
 								>
 							{:else if entry.date >= span[0] && entry.date <= span[1]}
-								<span class="pp-dot is-{entryKind(entry)} {dotState(entry, task.path)}" style:left="{scale.x(entry.date) + scale.dayWidth / 2 - 5}px" title="{entry.date}{entry.end ? ` → ${entry.end}` : ''} {isOpenTodo(entry) ? `${t('planDot')} ` : ''}{entry.note}"></span>
+								<span class="pp-dot is-{entryKind(entry)} {dotState(entry, task.path)}" style:left="{scale.x(entry.date) + scale.dayWidth / 2 - 5}px" title="{entry.date}{entry.end ? ` → ${entry.end}` : ''} {isOpenTodo(entry) ? `${t('planDot')} ` : ''}{entryText(entry)}"></span>
 							{/if}
 						{/each}
 						{#if !compact}

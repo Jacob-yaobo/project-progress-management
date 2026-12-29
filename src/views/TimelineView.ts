@@ -162,6 +162,8 @@ export class TimelineView extends ItemView {
 				}),
 			saveTask: (path, v) =>
 				guard('actSave', async () => {
+					// A status picked in the form is a change like any other: the log says when.
+					if (v.status !== store.getTask(path)?.status) await store.changeStatus(path, v.status, (v.status === '已完成' && v.done) || today());
 					await store.updateTask(path, {
 						project: v.project,
 						parent: v.parent || null,
@@ -178,6 +180,7 @@ export class TimelineView extends ItemView {
 			editProgress: (path, index, entry) => guard('actEditEntry', () => store.editProgress(path, index, entry)),
 			deleteProgress: (path, index) => guard('actDeleteEntry', () => store.deleteProgress(path, index)),
 			moveEntry: (from, index, to, entry, reopen) => guard('actEditEntry', () => store.moveEntry(from, index, to, entry, reopen)),
+			changeStatus: (path, status, date) => guard('actSave', () => store.changeStatus(path, status, date)),
 			setStatus: (path, status, done) => guard('actSave', () => store.updateTask(path, { status, done })),
 			setAim: (path, aim, aimBy) => guard('actSave', () => store.updateTask(path, { aim, aimBy })),
 			setColor: (path, color) => guard('actSave', () => store.updateTask(path, { color })),

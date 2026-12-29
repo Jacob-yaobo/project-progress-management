@@ -24,10 +24,11 @@
 	import { FINISHED_STATUSES, type TaskRecord, type TaskStatus } from '../data/types';
 	import type { TaskActions, TaskFormValues } from './actions';
 	import ConfirmDialog from './forms/ConfirmDialog.svelte';
+	import FinishGate from './forms/FinishGate.svelte';
 	import Modal from './forms/Modal.svelte';
 	import EntryForm, { type EntryKind, type EntryResult } from './forms/EntryForm.svelte';
 	import TaskForm from './forms/TaskForm.svelte';
-	import { getLang, onLanguageChange, t, type Lang } from '../i18n';
+	import { getLang, onLanguageChange, statusLabel, t, type Lang } from '../i18n';
 	import type { Zoom } from './timeline/scale';
 	import { taskSpans } from './timeline/scale';
 	import { branchCounts } from './timeline/structure';
@@ -62,7 +63,7 @@
 	import { projectMap } from './timeline/projectMap';
 	import { projectOverview, projectRootOf } from './timeline/overview';
 	import { projectMarkdown } from './timeline/projectExport';
-	import { deliveryOf, planItems, waitingItems, type LogItem } from './timeline/plans';
+	import { deliveryOf, entryText, finishBlockers, planItems, waitingItems, type LogItem } from './timeline/plans';
 	import WaitingStrip from './WaitingStrip.svelte';
 	import { clampSide, DEFAULT_DISPLAY, SIDE_MAX, SIDE_MIN, type DisplayPrefs, type MapDensity, type ViewState } from './viewState';
 	import type { FilterSwitch } from './timeline/tree';
@@ -194,6 +195,7 @@
 		| { kind: 'settleProblem' }
 		| { kind: 'edit'; path: string }
 		| { kind: 'deleteTask'; path: string }
+		| { kind: 'finishGate'; path: string }
 		| { kind: 'editEntry'; path: string; entry: ProgressEntry };
 	let dialog = $state<Dialog | undefined>(undefined);
 
@@ -350,7 +352,7 @@
 	/** The entry just logged, pointed out where it shows. */
 	let fresh = $state<{ path: string; entry: ProgressEntry } | undefined>(undefined);
 	const titleOf = (path: string) => byPath.get(path)?.task.title ?? '';
-	const textOf = (entry: ProgressEntry) => (isProblem(entry) ? problemText(entry.note) : entry.note);
+	const textOf = (entry: ProgressEntry) => (isProblem(entry) ? problemText(entry.note) : entryText(entry));
 
 	// Writes run one after another, and each finds its entry in the notes as they
 	// are then: after a write, the positions known here may be out of date.
@@ -454,13 +456,52 @@
 		);
 	}
 
-	function finishTask(path: string) {
+	/** Gives a task another status, with an entry in its log that says so; undoing takes the entry out again. */
+	async function changeStatus(path: string, status: TaskStatus, text: string) {
 		const restore = statusBefore([path]);
-		const title = titleOf(path);
+		const mark: ProgressEntry = { date: todayDate, status, note: '' };
+		await actions.changeStatus(path, status, todayDate);
+		toast = {
+			text,
+			actions: [
+				undoing(async () => {
+					const at = await find(path, mark);
+					if (at >= 0) await actions.deleteProgress(path, at);
+					await restore();
+					return true;
+				}),
+			],
+		};
+	}
+
+	/** Marks a task done. Open plan items of its own and open branches come first: the check lists them. */
+	function finishTask(path: string) {
+		const { plans, branches } = finishBlockers(records, path);
+		if (plans.length || branches.length) {
+			dialog = { kind: 'finishGate', path };
+			return;
+		}
+		dialog = undefined;
+		void quick(() => inTurn(() => changeStatus(path, '已完成', t('toastTaskDone', { title: titleOf(path) }))));
+	}
+
+	/** In the check before a task is done: a plan item goes to another task. */
+	function moveItem({ record, entry }: LogItem, to: string) {
 		void quick(() =>
 			inTurn(async () => {
-				await actions.setStatus(path, '已完成', todayDate);
-				toast = { text: t('toastTaskDone', { title }), actions: [undoing(async () => (await restore(), true))] };
+				const from = record.task.path;
+				const index = await find(from, entry);
+				if (index >= 0) await actions.moveEntry(from, index, to, entry, false);
+			}),
+		);
+	}
+
+	/** In the check before a task is done: a plan item is dropped. */
+	function dropItem({ record, entry }: LogItem) {
+		void quick(() =>
+			inTurn(async () => {
+				const index = await find(record.task.path, entry);
+				if (index >= 0) await actions.deleteProgress(record.task.path, index);
 			}),
 		);
 	}
@@ -473,6 +514,11 @@
 				await actions.recordProgress(path, entry);
 				fresh = kind === 'plan' ? undefined : { path, entry };
 				toast = { text: t(kind === 'plan' ? 'toastPlanned' : kind === 'progress' ? 'toastLogged' : 'toastProblem', { title: titleOf(path) }) };
+				// Something new to do on a finished task: it may have to be opened again.
+				const status = byPath.get(path)?.task.status;
+				if (kind === 'plan' && (status === '已完成' || status === '已取消')) {
+					toast = { text: t('toastPlannedClosed', { title: titleOf(path), status: statusLabel(status) }), actions: [{ label: t('reopenTask'), run: () => void quick(() => inTurn(() => changeStatus(path, '进行中', t('toastReopened', { title: titleOf(path) })))) }] };
+				}
 			}),
 		);
 	}
@@ -652,7 +698,12 @@
 	}
 
 	async function saveTask(oldPath: string, values: TaskFormValues) {
-		const path = await run(() => actions.saveTask(oldPath, values));
+		// Marked done in the form while plan items or branches are open: everything else is saved, then the check comes up.
+		const was = byPath.get(oldPath)?.task;
+		const { plans, branches } = finishBlockers(records, oldPath);
+		const held = values.status === '已完成' && was && was.status !== '已完成' && plans.length + branches.length > 0;
+		const path = await run(() => actions.saveTask(oldPath, held ? { ...values, status: was.status, done: '' } : values));
+		if (held) dialog = { kind: 'finishGate', path };
 		if (detailPath === oldPath) detailPath = path;
 		if (selectedPath === oldPath) selectedPath = path;
 	}
@@ -1075,6 +1126,22 @@
 			onConfirm={() => deleteTask(path, below > 0)}
 			altLabel={below ? t('deleteOnlyThis') : undefined}
 			onAlt={below ? () => deleteTask(path, false) : undefined}
+			onCancel={() => (dialog = undefined)}
+		/>
+	{:else if dialog?.kind === 'finishGate'}
+		{@const { path } = dialog}
+		{@const blockers = finishBlockers(records, path)}
+		<FinishGate
+			title={titleOf(path)}
+			plans={blockers.plans}
+			branches={blockers.branches}
+			targets={entryTasks(path).filter((x) => x.path !== path)}
+			today={todayDate}
+			onTick={finishItem}
+			onMove={moveItem}
+			onDelete={dropItem}
+			onOpen={(branch) => ((dialog = undefined), (selectedPath = branch))}
+			onFinish={() => finishTask(path)}
 			onCancel={() => (dialog = undefined)}
 		/>
 	{:else if dialog?.kind === 'editEntry'}

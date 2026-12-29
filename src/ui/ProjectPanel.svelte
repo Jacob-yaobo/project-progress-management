@@ -104,6 +104,8 @@
 
 	const scope = $derived(isProject ? overview.rows.map((r) => r.record) : [record]);
 	const plans = $derived(planItems(scope));
+	/** Plan items of the task itself that are not done: worth a word once the task is. */
+	const ownPlans = $derived(planItems([record]).length);
 	const progress = $derived(loggedItems(scope, (e) => !isProblem(e)));
 	const problems = $derived(loggedItems(scope, isProblem));
 	let allEntries = $state(false);
@@ -247,6 +249,7 @@
 
 	<div class="pp-detail-pills">
 		<span class="pp-pill {dotClass(task.status)}">{statusLabel(task.status)}</span>
+		{#if task.status === '已完成' && ownPlans}<span class="pp-pill is-blocked pp-done-left">{t('doneWithPlans', { n: ownPlans })}</span>{/if}
 		{#if task.priority}<span class="pp-pill is-prio-{PRIORITIES.indexOf(task.priority)}">{t('priorityPill', { p: priorityLabel(task.priority) })}</span>{/if}
 		<span class="pp-muted pp-small"
 			>{[task.start ? shortDate(task.start) : '', task.done ? shortDate(task.done) : task.due ? shortDate(task.due) : ''].filter(Boolean).join(' → ')}{dueText
