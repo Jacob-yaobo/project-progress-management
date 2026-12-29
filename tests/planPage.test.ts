@@ -245,6 +245,19 @@ describe('marking a task done (v0.12)', () => {
 		expect(body('文献')).toBe(before);
 	});
 
+	it('reminds of problems still open when a task is marked done, without stopping it', async () => {
+		vault.notes.get('T/文献.md')!.body = `${LOG}- [ ] 2026-12-10 · 写综述\n\t- 先列表\n- 2026-12-06 · 进行中 · 问题：检索词不全\n`;
+		await finish('文献');
+		await click('.pp-gate-tick');
+		expect(find('.pp-gate-problems').textContent).toContain('还有 1 个问题没收束');
+		expect((find('.pp-gate-finish') as HTMLButtonElement).disabled).toBe(false);
+		await click('.pp-gate-finish');
+		expect(status('文献')).toBe('已完成');
+		expect(find('.pp-toast').textContent).toContain('还有 1 个问题没收束');
+		await click('.pp-toast button', '看问题');
+		expect(find('.pp-window-title').textContent).toBe('检索词不全');
+	});
+
 	it('lets a plan item go to another branch or be dropped', async () => {
 		await finish('文献');
 		type(find('.pp-gate-move'), 'T/论文.md');

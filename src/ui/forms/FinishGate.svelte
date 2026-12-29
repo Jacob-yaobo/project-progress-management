@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Modal from './Modal.svelte';
 	import { statusLabel, t } from '../../i18n';
+	import type { Problem } from '../../data/problems';
 	import type { TaskRecord } from '../../data/types';
 	import { planDateLabel, type LogItem } from '../timeline/plans';
 
@@ -10,6 +11,9 @@
 		plans: LogItem[];
 		/** Branches right below it that are neither done nor cancelled. */
 		branches: TaskRecord[];
+		/** Problems of the task with no outcome yet: a reminder, they do not stop it. */
+		problems?: Problem[];
+		onProblem?: (key: string) => void;
 		/** Other open tasks of the project a plan item can go to. */
 		targets: { path: string; label: string }[];
 		today: string;
@@ -20,7 +24,7 @@
 		onFinish: () => void;
 		onCancel: () => void;
 	}
-	let { title, plans, branches, targets, today, onTick, onMove, onDelete, onOpen, onFinish, onCancel }: Props = $props();
+	let { title, plans, branches, problems = [], onProblem, targets, today, onTick, onMove, onDelete, onOpen, onFinish, onCancel }: Props = $props();
 	const clear = $derived(plans.length === 0 && branches.length === 0);
 
 	function move(item: LogItem, select: HTMLSelectElement) {
@@ -66,6 +70,17 @@
 				{/each}
 			</ul>
 			<p class="pp-muted pp-small">{t('gateBranchesHint')}</p>
+		{/if}
+		{#if problems.length}
+			<p class="pp-gate-head pp-gate-problems">{t('gateProblems', { n: problems.length })}</p>
+			<ul class="pp-gate-list">
+				{#each problems as p (p.key + p.index)}
+					<li class="pp-gate-row">
+						<span class="pp-gate-text">{p.title}</span>
+						{#if onProblem}<span class="pp-gate-acts"><button type="button" class="pp-btn is-small" onclick={() => onProblem(p.key)}>{t('gateOpen')}</button></span>{/if}
+					</li>
+				{/each}
+			</ul>
 		{/if}
 	</div>
 	<div class="pp-form-actions">
