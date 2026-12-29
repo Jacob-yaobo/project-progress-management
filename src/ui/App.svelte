@@ -496,7 +496,7 @@
 	}
 
 	/** Gives a task another status, with an entry in its log that says so; undoing takes the entry out again. */
-	async function changeStatus(path: string, status: TaskStatus, text: string) {
+	async function changeStatus(path: string, status: TaskStatus, text: string, more: NonNullable<ToastMessage['actions']> = []) {
 		const restore = statusBefore([path]);
 		const mark: ProgressEntry = { date: todayDate, status, note: '' };
 		await actions.changeStatus(path, status, todayDate);
@@ -509,6 +509,7 @@
 					await restore();
 					return true;
 				}),
+				...more,
 			],
 		};
 	}
@@ -533,6 +534,8 @@
 		void quick(() => inTurn(() => changeStatus(path, status, `${titleOf(path)}${t('colon')}${t('statusSet', { status: statusLabel(status) })}`)));
 	}
 
+	const openProblemsOf = (path: string) => problems.filter((p) => p.record.task.path === path && !p.outcome);
+
 	/** Marks a task done. Open plan items of its own and open branches come first: the check lists them. */
 	function finishTask(path: string) {
 		const { plans, branches } = finishBlockers(records, path);
@@ -541,7 +544,10 @@
 			return;
 		}
 		dialog = undefined;
-		void quick(() => inTurn(() => changeStatus(path, '已完成', t('toastTaskDone', { title: titleOf(path) }))));
+		// Problems still open do not stop it; the message says so and leads to the first.
+		const open = openProblemsOf(path);
+		const text = t('toastTaskDone', { title: titleOf(path) }) + (open.length ? t('toastOpenProblems', { n: open.length }) : '');
+		void quick(() => inTurn(() => changeStatus(path, '已完成', text, open.length ? [{ label: t('toastSeeProblem'), run: () => openProblem(open[0]!.key) }] : [])));
 	}
 
 	/** In the check before a task is done: a plan item goes to another task. */
@@ -1201,6 +1207,8 @@
 			title={titleOf(path)}
 			plans={blockers.plans}
 			branches={blockers.branches}
+			problems={openProblemsOf(path)}
+			onProblem={(key) => ((dialog = undefined), openProblem(key))}
 			targets={entryTasks(path).filter((x) => x.path !== path)}
 			today={todayDate}
 			onTick={finishItem}
