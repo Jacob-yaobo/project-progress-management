@@ -17,6 +17,9 @@ export interface ViewState {
 	filters: Partial<Record<FilterSwitch, boolean>>;
 	/** Panel width after dragging the divider; unset means the default from the settings. */
 	sideWidth?: number;
+	/** Task name column after dragging its edge; unset means the default. Narrow panes (phones) keep their own. */
+	labelWidth?: number;
+	labelWidthCompact?: number;
 	/** Whether the activity list under the timeline is folded away. */
 	feedCollapsed?: boolean;
 	/** How much of each entry the project home page shows. */
@@ -38,6 +41,24 @@ export function clampSide(width: number, viewWidth = Infinity): number {
 	return Math.round(Math.max(SIDE_MIN, Math.min(width, max)));
 }
 
+/** Range of the task name column; `lane` is the room the bars always keep. */
+export const LABEL_LIMITS = {
+	wide: { min: 180, max: 800, lane: 200 },
+	compact: { min: 100, max: 400, lane: 120 },
+};
+
+/** The widest the task name column can get in a timeline this wide. */
+export function labelMax(gridWidth = Infinity, compact = false): number {
+	const { min, max, lane } = LABEL_LIMITS[compact ? 'compact' : 'wide'];
+	return Math.max(min, Math.min(max, gridWidth - lane));
+}
+
+/** Clamps the task name column to its range and to what the timeline can spare. */
+export function clampLabel(width: number, gridWidth = Infinity, compact = false): number {
+	const { min } = LABEL_LIMITS[compact ? 'compact' : 'wide'];
+	return Math.round(Math.max(min, Math.min(width, labelMax(gridWidth, compact))));
+}
+
 /** Reads a stored view state, dropping anything that is not as expected. */
 export function parseViewState(raw: unknown): ViewState {
 	const state: ViewState = { filters: {} };
@@ -50,6 +71,10 @@ export function parseViewState(raw: unknown): ViewState {
 		}
 	}
 	if (typeof r.sideWidth === 'number' && Number.isFinite(r.sideWidth)) state.sideWidth = clampSide(r.sideWidth);
+	if (typeof r.labelWidth === 'number' && Number.isFinite(r.labelWidth)) state.labelWidth = clampLabel(r.labelWidth);
+	if (typeof r.labelWidthCompact === 'number' && Number.isFinite(r.labelWidthCompact)) {
+		state.labelWidthCompact = clampLabel(r.labelWidthCompact, Infinity, true);
+	}
 	if (typeof r.feedCollapsed === 'boolean') state.feedCollapsed = r.feedCollapsed;
 	if ((MAP_DENSITIES as readonly unknown[]).includes(r.mapDensity)) state.mapDensity = r.mapDensity as MapDensity;
 	return state;
