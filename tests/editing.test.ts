@@ -588,13 +588,22 @@ describe('problems and ideas', () => {
 		await v.save();
 		expect(v.notes.get('T/A.md')).toContain('- 2026-12-12 · 进行中 · 问题：边界不准\n');
 
+		// The problem opens as a small window over the timeline.
 		v.click('.pp-ask-dot');
-		v.click('.pp-topbar button', '提出 idea');
+		expect(v.target.querySelector('.pp-window-title')?.textContent).toBe('边界不准');
+		expect(v.target.querySelector('.pp-grid')).not.toBeNull();
+		v.click('.pp-window-foot button', '提出 idea');
 		await v.save();
 		expect(v.target.querySelector('.pp-form-error')?.textContent).toBe('请写下这个 idea。');
 		v.type(0, '用 CT');
 		await v.save();
 		expect(v.notes.get('T/A.md')).toMatch(/\t- idea：用 CT · 在试 · 2026-12-12 \^idea-[a-z0-9]{6}\n/);
+		expect(v.target.querySelector('.pp-window-idea')?.textContent).toContain('用 CT');
+
+		// Expanded, it is the problem page.
+		v.click('.pp-window-expand');
+		expect(v.target.querySelector('.pp-window')).toBeNull();
+		expect(v.target.querySelector('.pp-grid')).toBeNull();
 
 		v.click('.pp-idea-actions button', '记一次尝试');
 		v.type(0, '重画 5 例');

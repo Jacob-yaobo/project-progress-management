@@ -4912,3 +4912,201 @@
 	margin-top: 8px;
 	font-size: var(--font-ui-smaller);
 }
+
+/* A problem in a small window: ideas as branches, each with what was tried. */
+.pp-window-backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: calc(var(--layer-modal, 50) - 1);
+	display: flex;
+	align-items: flex-start;
+	justify-content: center;
+	padding: 8vh 16px 16px;
+	overflow-y: auto;
+	background: rgba(11, 20, 48, 0.25);
+}
+
+.pp-window {
+	width: min(520px, 100%);
+	padding: 16px 22px 18px;
+	box-shadow: var(--pp-shadow-pop);
+}
+
+.pp-window-head {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin: 0 -8px 6px 0;
+}
+
+.pp-window-kind {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: var(--font-ui-smaller);
+	color: var(--pp-c, var(--text-muted));
+}
+
+.pp-window-kind i {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	background: var(--pp-primary);
+	color: #fff;
+	font-style: normal;
+	font-size: 11px;
+	font-weight: 700;
+}
+
+.pp-window-title {
+	margin: 0 0 2px;
+	font-size: 18px;
+	font-weight: 600;
+	line-height: 1.35;
+}
+
+.pp-view .pp-window-title button,
+.pp-view button.pp-window-idea-name {
+	display: inline;
+	height: auto;
+	padding: 0;
+	border: 0;
+	background: none;
+	box-shadow: none;
+	font: inherit;
+	color: inherit;
+	text-align: left;
+	white-space: normal;
+	cursor: text;
+}
+
+.pp-view .pp-window-title button:hover,
+.pp-view button.pp-window-idea-name:hover {
+	background: var(--background-modifier-hover);
+}
+
+.pp-window-note {
+	margin: 6px 0 0;
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+}
+
+.pp-window-ideas {
+	margin: 14px 0 0;
+	border-left: 2px solid var(--pp-c, var(--pp-primary));
+}
+
+.pp-window-idea {
+	position: relative;
+	padding: 6px 0 8px 18px;
+}
+
+/* The twig from the problem's line to the idea. */
+.pp-window-idea::before {
+	content: '';
+	position: absolute;
+	left: 0;
+	top: 15px;
+	width: 12px;
+	border-top: 2px solid var(--pp-c, var(--pp-primary));
+}
+
+.pp-window-idea.is-closed::before {
+	border-top-style: dotted;
+	opacity: 0.6;
+}
+
+.pp-window-idea-head {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+}
+
+.pp-window-idea-head .pp-idea-mark {
+	flex: none;
+	align-self: center;
+}
+
+.pp-view button.pp-window-idea-name {
+	flex: 1;
+	min-width: 0;
+	font-weight: 600;
+}
+
+.pp-window-idea.is-closed .pp-window-idea-name {
+	font-weight: 400;
+	color: var(--text-muted);
+}
+
+.pp-window-state {
+	flex: none;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+
+.pp-window-idea.is-adopted .pp-window-state {
+	color: var(--text-success);
+	font-weight: 600;
+}
+
+.pp-window-reason {
+	margin: 2px 0 0 22px;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+
+.pp-window-tries {
+	margin: 2px 0 0 22px;
+	padding: 0;
+	list-style: none;
+}
+
+.pp-view .pp-window-tries button {
+	display: flex;
+	justify-content: flex-start;
+	gap: 10px;
+	width: 100%;
+	height: auto;
+	padding: 2px 4px;
+	margin-left: -4px;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	box-shadow: none;
+	font-size: var(--font-ui-small);
+	font-weight: 400;
+	text-align: left;
+	white-space: normal;
+}
+
+.pp-view .pp-window-tries button:hover {
+	background: var(--background-modifier-hover);
+}
+
+.pp-window-tries button span {
+	flex: none;
+	min-width: 52px;
+	color: var(--text-muted);
+}
+
+.pp-window-idea-actions {
+	display: flex;
+	gap: 14px;
+	margin: 4px 0 0 22px;
+	font-size: var(--font-ui-smaller);
+}
+
+.pp-view .pp-window-idea-actions button {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+}
+
+.pp-window-foot {
+	display: flex;
+	gap: 8px;
+	margin-top: 14px;
+}
