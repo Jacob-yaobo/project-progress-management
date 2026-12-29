@@ -32,6 +32,7 @@
 	const POINTS = 3;
 	const STATUS_ORDER: TaskStatus[] = ['进行中', '受阻', '暂停中', '未开始', '已完成', '已取消'];
 	const DENSITY_LABEL: Record<MapDensity, () => string> = {
+		dots: () => t('homeDots'),
 		titles: () => t('homeTitles'),
 		points: () => t('homePoints'),
 		all: () => t('homeAll'),
@@ -39,10 +40,35 @@
 
 	const root = $derived(map.root.task);
 	const trunkWide = $derived(hasContent(map.columns[0]!) || map.columns.length === 1);
+	/** The bare structure needs room for a name only, so many branches fit side by side. */
+	const dotsOnly = $derived(density === 'dots');
+	const colWidth = (c: MapColumn, i: number) => (i === 0 && !trunkWide ? 36 : dotsOnly ? 140 : hasContent(c) ? 236 : 176);
 	const template = $derived(
-		['var(--pp-map-date)', ...map.columns.map((c, i) => (i === 0 && !trunkWide ? '36px' : hasContent(c) ? 'minmax(236px, 1fr)' : 'minmax(176px, 0.7fr)'))].join(' '),
+		['var(--pp-map-date)', ...map.columns.map((c, i) => (i === 0 && !trunkWide ? '36px' : `minmax(${colWidth(c, i)}px, ${dotsOnly ? '140px' : hasContent(c) ? '1fr' : '0.7fr'})`))].join(' '),
 	);
-	const minWidth = $derived(92 + map.columns.reduce((n, c, i) => n + (i === 0 && !trunkWide ? 36 : hasContent(c) ? 236 : 176), 0));
+	const minWidth = $derived((dotsOnly ? 64 : 92) + map.columns.reduce((n, c, i) => n + colWidth(c, i), 0));
+
+	// ---- Zoom. Only a view state: the map opens at its natural size. ----
+	const ZOOM_MIN = 0.4;
+	const ZOOM_MAX = 1.5;
+	let zoom = $state(1);
+	const setZoom = (z: number) => (zoom = Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z)) * 20) / 20);
+	let scroller = $state<HTMLElement | undefined>(undefined);
+
+	/** The whole project on one screen: the bare structure, as small as it takes. */
+	async function fit() {
+		opened = {};
+		onDensity('dots');
+		zoom = 1;
+		await tick();
+		if (!grid || !scroller) return;
+		const view = scroller.closest<HTMLElement>('.pp-view') ?? document.documentElement;
+		const room = { width: scroller.clientWidth - 4, height: view.clientHeight - 96 };
+		const need = { width: grid.scrollWidth, height: grid.scrollHeight };
+		if (need.width > 0 && need.height > 0 && room.width > 0 && room.height > 0) setZoom(Math.min(1, room.width / need.width, room.height / need.height));
+		await tick();
+		scroller.scrollIntoView?.({ block: 'start' });
+	}
 
 	function hasContent(c: MapColumn): boolean {
 		return c.leaves.length > 0 || c.todos.length > 0;
@@ -118,9 +144,10 @@
 	function draw() {
 		if (!grid) return;
 		const o = grid.getBoundingClientRect();
+		// Measured on screen, drawn inside the zoomed map: back to its own scale.
 		const box = (el: Element | null | undefined) => {
 			const b = el?.getBoundingClientRect();
-			return b ? { left: b.left - o.left, top: b.top - o.top, bottom: b.bottom - o.top } : undefined;
+			return b ? { left: (b.left - o.left) / zoom, top: (b.top - o.top) / zoom, bottom: (b.bottom - o.top) / zoom } : undefined;
 		};
 		const cards = map.columns.map((_, i) => grid!.querySelector(`[data-card="${i}"]`));
 		const xs = cards.map((el, i) => (box(el)?.left ?? 0) + (i === 0 ? 16 : 13));
@@ -134,9 +161,9 @@
 			const x = xs[i]!;
 			const y = floor(c.start);
 			const color = colorOf(c);
-			const leaves = [...grid!.querySelectorAll(`[data-col="${i}"] .pp-leaf`)].map((el) => ({ y: box(el)!.top + 25, kind: el.getAttribute('data-kind') as MapLeaf['kind'] }));
+			const leaves = [...grid!.querySelectorAll(`[data-col="${i}"] .pp-leaf`)].map((el) => ({ y: box(el)!.top + (dotsOnly ? 10 : 25), kind: el.getAttribute('data-kind') as MapLeaf['kind'] }));
 			for (const l of leaves) {
-				stems.push({ d: `M${x} ${l.y}Q${x + 2} ${l.y - 10} ${x + 19} ${l.y - 21}`, cls: `is-twig is-${l.kind}`, color, width: 2.5 });
+				if (!dotsOnly) stems.push({ d: `M${x} ${l.y}Q${x + 2} ${l.y - 10} ${x + 19} ${l.y - 21}`, cls: `is-twig is-${l.kind}`, color, width: 2.5 });
 				marks.push({ x, y: l.y, kind: l.kind, color });
 			}
 			if (i === 0) {
@@ -172,7 +199,7 @@
 
 	// Redraw when the content or the amount shown changes, and whenever the cells change size.
 	$effect(() => {
-		void [map, density, dark];
+		void [map, density, dark, zoom];
 		void tick().then(draw);
 	});
 	$effect(() => {
@@ -189,6 +216,11 @@
 	{@const range = l.entry?.end && l.entry.end > l.entry.date ? `${shortDate(l.entry.date)} – ${shortDate(l.entry.end)}` : ''}
 	{@const shown = density === 'all' ? l.lines : density === 'points' ? l.lines.slice(0, POINTS) : l.generic ? l.lines.slice(0, 1) : []}
 	{@const more = canOpen(l) && density === 'points' && (l.lines.length > POINTS || l.lines.some((s) => s.length > 60))}
+	{#if dotsOnly}
+		<div class="pp-leaf is-{l.kind} is-dot" data-kind={l.kind}>
+			<button class="pp-leaf-main" title="{shortDate(l.day)} {leafTitle(l)}" aria-label={l.problem ? t('problemOpenPage', { title: l.problem.title }) : leafTitle(l)} onclick={() => (l.problem ? onProblem(l.problem.key) : pickDensity('titles'))}></button>
+		</div>
+	{:else}
 	<div class="pp-leaf is-{l.kind}" data-kind={l.kind}>
 		<svelte:element
 			this={canOpen(l) || l.problem ? 'button' : 'div'}
@@ -210,6 +242,7 @@
 			<div class="pp-leaf-details markdown-rendered" use:markdown={{ text: l.entry.details, path: c.record.task.path }}></div>
 		{/if}
 	</div>
+	{/if}
 {/snippet}
 
 <header class="pp-topbar pp-home-bar">
@@ -223,6 +256,12 @@
 			<button class:is-active={density === d} aria-pressed={density === d} onclick={() => pickDensity(d)}>{DENSITY_LABEL[d]()}</button>
 		{/each}
 	</div>
+	<div class="pp-segmented pp-home-zoom" role="group" aria-label={t('homeZoom')}>
+		<button aria-label={t('homeZoomOut')} title={t('homeZoomOut')} disabled={zoom <= ZOOM_MIN} onclick={() => setZoom(zoom - 0.1)}><Icon name="minus" size={14} /></button>
+		<button class="pp-home-zoom-now" title={t('homeZoomReset')} onclick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
+		<button aria-label={t('homeZoomIn')} title={t('homeZoomIn')} disabled={zoom >= ZOOM_MAX} onclick={() => setZoom(zoom + 0.1)}><Icon name="plus" size={14} /></button>
+	</div>
+	<button class="pp-btn pp-home-fit" title={t('homeFitHint')} onclick={fit}><Icon name="maximize-2" size={14} />{t('homeFit')}</button>
 </header>
 
 <section class="pp-home" aria-label={root.title}>
@@ -245,8 +284,8 @@
 		{/if}
 	</div>
 
-	<div class="pp-map-scroll">
-		<div class="pp-map is-{density}" bind:this={grid} style:grid-template-columns={template} style:min-width="{minWidth}px">
+	<div class="pp-map-scroll" bind:this={scroller}>
+		<div class="pp-map is-{density}" bind:this={grid} style:grid-template-columns={template} style:min-width="{minWidth}px" style:zoom={zoom === 1 ? undefined : zoom} style:width={zoom === 1 ? undefined : zoom < 1 ? `${minWidth}px` : `${100 / zoom}%`}>
 			<svg class="pp-map-lines" aria-hidden="true">
 				{#each strokes as s, i (i)}<path class={s.cls} d={s.d} style:--pp-c={s.color} stroke-width={s.width} />{/each}
 				{#each dots as d, i (i)}<circle class="is-{d.kind}" cx={d.x} cy={d.y} r={d.kind === 'problem' ? 7 : 5.5} style:--pp-c={d.color} />{/each}

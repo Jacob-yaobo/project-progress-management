@@ -3250,6 +3250,75 @@
 	line-height: 24px;
 }
 
+/* The bare structure: lines and dots, a name per branch. */
+.pp-map.is-dots {
+	--pp-map-date: 64px;
+}
+
+.pp-map.is-dots .pp-map-day {
+	padding-top: 3px;
+	font-size: 0;
+	line-height: 0;
+}
+
+.pp-map.is-dots .pp-map-day strong {
+	font-size: var(--pp-fs-xs);
+	font-weight: 500;
+	line-height: 18px;
+	color: var(--text-muted);
+}
+
+.pp-map.is-dots .pp-map-day.is-now strong {
+	font-size: var(--pp-fs-s);
+	color: var(--pp-primary);
+}
+
+.pp-map.is-dots .pp-map-cell:not(.is-now) {
+	min-height: 24px;
+	padding: 2px 4px 2px 0;
+}
+
+.pp-map.is-dots .pp-map-cell.is-now {
+	padding: 8px 6px 14px 30px;
+}
+
+.pp-map.is-dots .pp-map-tip {
+	padding: 6px 10px;
+}
+
+.pp-map.is-dots .pp-map-next,
+.pp-map.is-dots .pp-map-tip p:not(.is-blocked) {
+	display: none;
+}
+
+.pp-map.is-dots .pp-map-gap {
+	height: 14px;
+	font-size: 0;
+}
+
+.pp-leaf.is-dot {
+	width: 26px;
+	height: 20px;
+	margin: 0;
+	border-radius: 50%;
+	background: none;
+	box-shadow: none;
+}
+
+.pp-view .pp-leaf.is-dot .pp-leaf-main {
+	height: 20px;
+	padding: 0;
+}
+
+.pp-home-zoom button:disabled {
+	opacity: 0.4;
+}
+
+.pp-view .pp-home-zoom .pp-home-zoom-now {
+	min-width: 52px;
+	font-variant-numeric: tabular-nums;
+}
+
 .is-compact .pp-topbar > .pp-segmented.pp-home-density {
 	display: flex;
 	order: 9;
