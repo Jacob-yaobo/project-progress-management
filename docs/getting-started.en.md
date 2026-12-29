@@ -50,6 +50,7 @@ Switch to **Plan** in the top bar, or click **Plan n** on a timeline row. The ti
 - **Goals.** Each project and branch can have a goal in one line and a day to reach it. Click **Set a goal**, or a goal to change it.
 - **Add an item.** Click **＋** beside a branch and write one line; the date is optional. For notes, a status or the reason it is blocked, use **Add entry** at the top right.
 - **Finish an item.** Click its circle. It becomes today's progress with its notes, and keeps the date it was planned for. You can undo this or edit the notes from the message at the bottom.
+- **Somebody waits for it.** When you add or change an item, name who gets the result. Say whether they are stuck, and since when, or can still go on. These items are listed at the top of the plan for all projects, the longest standstill first, and the timeline tells you when someone is stuck. Once you hand it over it becomes today's progress and keeps how many days they waited.
 - **Put it back.** Click the pencil on a progress entry and choose **Back to plan**.
 - **Unfinished entries from before.** What you logged as in progress, blocked, not started or paused before this version is on the plan by itself, without a date. Your notes stay as they are until you act on an item; click its circle when it is done.
 - **Status.** Not started, in progress or blocked. Blocked asks for the reason. The task's status follows; when everything planned is done, you decide whether to mark the task done.

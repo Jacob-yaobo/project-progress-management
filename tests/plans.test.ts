@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { finishedFromPlan, finishPlan, joinPlan, readEntries, splitPlan, statusFromLog, withPlanStatus } from '../src/data/plans';
+import { finishedFromPlan, finishPlan, joinPlan, readEntries, splitPlan, statusFromLog, stuckSinceDay, withPlanStatus, withStuck } from '../src/data/plans';
 import { formatEntryLines, parseProgressLog, type ProgressEntry } from '../src/data/progressLog';
 import { TaskStore } from '../src/data/taskStore';
 import { FakeVault } from './fakeVault';
-import { planBuckets, planItems } from '../src/ui/timeline/plans';
+import { deliveryOf, planBuckets, planItems, waitingItems } from '../src/ui/timeline/plans';
 import type { TaskRecord } from '../src/data/types';
 
 const F = 'Projects/tasks';
@@ -157,5 +157,43 @@ describe('writing plans to notes', () => {
 		expect(store.getTask(`${F}/A.md`)).toMatchObject({ aim: '投出去', aimBy: '2027-01-10' });
 		await store.updateTask(`${F}/A.md`, { aim: '', aimBy: '' });
 		expect(vault.fm(`${F}/A.md`)).toEqual({ type: 'task', status: '进行中' });
+	});
+});
+
+describe('plan items somebody waits for', () => {
+	const stuck = '- 交付给：小王 · 停住 2026-12-15\n- 说明';
+
+	it('reads and writes who waits, in both languages', () => {
+		expect(splitPlan(stuck)).toEqual({ deliver: { to: '小王', since: '2026-12-15' }, rest: '- 说明' });
+		expect(joinPlan(splitPlan(stuck))).toBe(stuck);
+		expect(joinPlan(splitPlan(stuck), 'en')).toBe('- Deliver to: 小王 · stuck since 2026-12-15\n- 说明');
+		expect(splitPlan('- deliver to: Ann Lee · stuck since 2026-12-15')).toEqual({ deliver: { to: 'Ann Lee', since: '2026-12-15' } });
+		expect(splitPlan('- 交付给：李老师')).toEqual({ deliver: { to: '李老师' } });
+		for (const waited of [1, 3]) expect(splitPlan(joinPlan({ deliver: { to: 'Ann', waited } }, 'en'))).toEqual({ deliver: { to: 'Ann', waited } });
+	});
+
+	it('keeps how long they waited once it is handed over', () => {
+		expect(finishPlan(plan({ details: stuck }), '2026-12-18').details).toBe('- 原定：2026-12-20 · 未开始\n- 交付给：小王 · 等了 3 天\n- 说明');
+		expect(finishPlan(plan({ details: stuck }), '2026-12-15').details).toBe('- 原定：2026-12-20 · 未开始\n- 交付给：小王\n- 说明');
+		expect(stuckSinceDay('2026-12-18', 3)).toBe('2026-12-15');
+		expect(stuckSinceDay('2027-01-01', 2)).toBe('2026-12-30');
+	});
+
+	it('changes only the standstill, and keeps the receiver when the status changes', () => {
+		expect(withStuck(plan({ details: stuck }), undefined).details).toBe('- 交付给：小王\n- 说明');
+		expect(withStuck(plan({ details: '- 交付给：小王' }), '2026-12-16').details).toBe('- 交付给：小王 · 停住 2026-12-16');
+		expect(withStuck(plan({ details: '- 说明' }), '2026-12-16').details).toBe('- 说明');
+		expect(withPlanStatus(plan({ details: stuck }), '进行中').details).toBe(stuck);
+	});
+
+	it('lists those at a standstill first, the longest on top, and skips finished tasks', () => {
+		const record = (path: string, status: string, log: ProgressEntry[]) => ({ task: { path, status }, log }) as unknown as TaskRecord;
+		const to = (who: string, date: string, since?: string) => plan({ note: who, date, details: `- 交付给：${who}${since ? ` · 停住 ${since}` : ''}` });
+		const items = waitingItems([
+			record('a', '进行中', [to('晚', '2026-12-30'), to('早', '2026-12-13'), to('停一天', '2026-12-20', '2026-12-17'), plan()]),
+			record('b', '受阻', [to('停三天', '2026-12-28', '2026-12-15')]),
+			record('c', '已完成', [to('不算', '2026-12-13', '2026-12-01')]),
+		]);
+		expect(items.map((i) => deliveryOf(i.entry)?.to)).toEqual(['停三天', '停一天', '早', '晚']);
 	});
 });

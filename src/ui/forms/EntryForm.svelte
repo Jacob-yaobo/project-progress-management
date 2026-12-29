@@ -16,7 +16,7 @@
 
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
-	import { finishPlan, joinPlan, loggedLine, PLAN_STATUSES, planStatus, splitPlan, type PlanStatus } from '../../data/plans';
+	import { finishPlan, joinPlan, loggedLine, PLAN_STATUSES, planStatus, splitPlan, stuckSinceDay, type PlanStatus } from '../../data/plans';
 	import { isProblem, joinDetails, problemNote, problemText, refLine, splitDetails } from '../../data/problems';
 	import { detailsFromText, detailsToText, isOpenTodo } from '../../data/progressLog';
 	import { TASK_STATUSES, type TaskStatus } from '../../data/types';
@@ -38,6 +38,8 @@
 		statusOf?: (path: string) => TaskStatus;
 		/** Status a plan item is about to get, when that is why it was opened. */
 		planned?: PlanStatus;
+		/** People named before as waiting for something, to pick from. */
+		people?: string[];
 		/** Language of the note it goes in. */
 		langOf?: (path: string) => NoteLang;
 		/** Ideas an entry of this task can be an attempt for, and the one it is for. */
@@ -56,6 +58,7 @@
 		today,
 		statusOf = () => '进行中',
 		planned,
+		people = [],
 		langOf = () => 'zh',
 		ideasOf = () => [],
 		idea = '',
@@ -81,6 +84,10 @@
 	let due = $state(untrack(() => (was === 'plan' ? old!.date : (plan.origin?.date ?? ''))));
 	let itemStatus = $state<PlanStatus>(untrack(() => planned ?? (was === 'plan' ? planStatus(old!) : (plan.origin?.status ?? '未开始'))));
 	let why = $state(plan.reason ?? '');
+	let who = $state(plan.deliver?.to ?? '');
+	let stuck = $state(untrack(() => !plan.deliver || !!plan.deliver.since || !!plan.deliver.waited));
+	let since = $state(untrack(() => plan.deliver?.since ?? (plan.deliver?.waited && old ? stuckSinceDay(old.date, plan.deliver.waited) : today)));
+	const uid = $props.id();
 	let date = $state(untrack(() => (was && was !== 'plan' ? old!.date : today)));
 	let end = $state(untrack(() => (was === 'plan' ? '' : (old?.end ?? ''))));
 	let status = $state<TaskStatus>(untrack(() => (was === 'problem' && old?.status) || (start.status === '未开始' ? '进行中' : start.status)));
@@ -132,9 +139,9 @@
 			// An older line keeps the day it was logged for until it gets a planned date.
 			const logged = was === 'plan' && !due ? old?.logged : undefined;
 			const rest = [old && !logged ? loggedLine(old, lang) : undefined, joinDetails({ ref, plain })].filter(Boolean).join('\n');
-			return set({ date: due, status: itemStatus, note, checked: false, ...(logged && { logged }) }, joinPlan({ reason, rest }, lang));
+			return set({ date: due, status: itemStatus, note, checked: false, ...(logged && { logged }) }, joinPlan({ reason, rest, deliver: who.trim() ? { to: who, ...(stuck && since && { since }) } : undefined }, lang));
 		}
-		if (was === 'plan') return finishPlan(set({ ...old!, note, details: undefined }, joinPlan({ reason: plan.reason, rest: plain }, lang)), date, lang);
+		if (was === 'plan') return finishPlan(set({ ...old!, note, details: undefined }, joinPlan({ reason: plan.reason, deliver: plan.deliver, rest: plain }, lang)), date, lang);
 		const entry: ProgressEntry = { date, note };
 		if (end && end > date) entry.end = end;
 		// A status or a box an older entry has stays with it.
@@ -206,9 +213,33 @@
 		<span class="pp-muted pp-small">{t('detailsHint')}</span>
 	</label>
 	{#if kind === 'plan'}
+		<div class="pp-form-wait" class:is-on={!!who.trim()}>
+			<label class="pp-form-field">
+				<span>{t('waitWho')}</span>
+				<input type="text" class="pp-form-who" list="{uid}-people" bind:value={who} placeholder={t('waitWhoPlaceholder')} />
+				<datalist id="{uid}-people">{#each people as p (p)}<option value={p}></option>{/each}</datalist>
+			</label>
+			{#if who.trim()}
+				<div class="pp-form-row">
+					<div class="pp-form-field">
+						<span>{t('waitNow')}</span>
+						<div class="pp-segmented" role="group" aria-label={t('waitNow')}>
+							<button type="button" class:is-active={stuck} aria-pressed={stuck} onclick={() => (stuck = true)}>{t('waitStuckOption')}</button>
+							<button type="button" class:is-active={!stuck} aria-pressed={!stuck} onclick={() => (stuck = false)}>{t('waitNoRush')}</button>
+						</div>
+					</div>
+					{#if stuck}
+						<label class="pp-form-field">
+							<span>{t('waitSince')}</span>
+							<input type="date" bind:value={since} max={today} />
+						</label>
+					{/if}
+				</div>
+			{/if}
+		</div>
 		<div class="pp-form-row">
 			<label class="pp-form-field">
-				<span>{t('planDate')}</span>
+				<span>{who.trim() ? t('waitDue') : t('planDate')}</span>
 				<input type="date" bind:value={due} />
 			</label>
 			<label class="pp-form-field">

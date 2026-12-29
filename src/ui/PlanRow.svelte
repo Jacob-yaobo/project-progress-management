@@ -3,7 +3,8 @@
 	import { splitDetails } from '../data/problems';
 	import { statusLabel, t } from '../i18n';
 	import EntryNotes from './EntryNotes.svelte';
-	import { isLate, planDateLabel, type LogItem } from './timeline/plans';
+	import Icon from './Icon.svelte';
+	import { isLate, planDateLabel, stuckLabel, type LogItem } from './timeline/plans';
 
 	interface Props {
 		item: LogItem;
@@ -41,6 +42,10 @@
 	<div class="pp-plan-body">
 		<button type="button" class="pp-link pp-plan-text" aria-label={t('editFor', { text: entry.note })} onclick={() => onEdit()}>{entry.note}</button>
 		{#if place}<span class="pp-plan-place">{place}</span>{/if}
+		{#if parts.deliver}
+			{@const { to, since } = parts.deliver}
+			<span class="pp-wait-chip" class:is-stuck={!!since}><Icon name={since ? 'hourglass' : 'user-round'} size={12} />{since ? t('waitChipStuck', { who: to, state: stuckLabel(since, today) }) : t('waitChip', { who: to })}</span>
+		{/if}
 		{#if status === '受阻'}<span class="pp-plan-why">{t('planBlockedBy', { why: parts.reason || t('planNoReason') })}</span>{/if}
 		{#if notes}<EntryNotes text={notes} path={item.record.task.path} {renderMarkdown} />{/if}
 	</div>

@@ -29,6 +29,7 @@
 	const notes = $derived(splitDetails({ ...entry, details: parts.rest }).plain);
 	const text = $derived(problem ? problemText(entry.note) : entry.note);
 	const origin = $derived(problem ? undefined : splitPlan(entry.details).origin);
+	const deliver = $derived(problem ? undefined : splitPlan(entry.details).deliver);
 	const when = $derived(dated ? shortDate(entry.date) + (entry.end && entry.end > entry.date ? `–${shortDate(entry.end)}` : '') : '');
 </script>
 
@@ -42,6 +43,7 @@
 		{/if}
 		{#if !problem}{#if entry.status === '已取消'}<span class="pp-ov-chip-s">{statusLabel(entry.status)}</span>{:else}<span class="pp-ov-chip-s is-done">{statusLabel('已完成')}</span>{/if}{/if}
 		{#if when || place}<span class="pp-entry-place">{[when, place].filter(Boolean).join(' · ')}</span>{/if}
+		{#if deliver}<span class="pp-entry-given"><Icon name="user-round-check" size={12} />{deliver.waited ? t('waitDoneDays', { who: deliver.to, n: deliver.waited }) : t('waitDone', { who: deliver.to })}</span>{/if}
 		{#if origin}<span class="pp-entry-origin">{origin.date ? t('fromPlan', { date: shortDate(origin.date) }) : t('fromPlanNoDate')}</span>{/if}
 		{#if notes}<EntryNotes text={notes} path={item.record.task.path} startOpen={fresh} {renderMarkdown} />{/if}
 	</div>

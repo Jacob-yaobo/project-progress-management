@@ -4383,3 +4383,210 @@
 		height: 30px;
 	}
 }
+
+/* ---------- somebody waits for it (0.24.0) ---------- */
+.pp-wait {
+	overflow: hidden;
+}
+
+.pp-wait.has-stuck {
+	box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--pp-red) 55%, transparent);
+}
+
+.pp-wait-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 10px;
+	padding: 12px 14px 6px;
+}
+
+.pp-wait-head h3 {
+	font-size: 16px;
+	font-weight: 600;
+	line-height: 1.3;
+}
+
+.pp-wait ul {
+	padding: 0 0 6px;
+	list-style: none;
+}
+
+.pp-wait-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 48px;
+	padding: 4px 14px;
+	border-top: 1px solid var(--pp-hairline);
+}
+
+.pp-wait-who {
+	flex: none;
+	width: 64px;
+	font-size: var(--pp-fs-s);
+	font-weight: 600;
+	color: var(--text-normal);
+	overflow-wrap: anywhere;
+}
+
+.pp-wait-what {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+}
+
+.pp-wait-dot {
+	display: inline-block;
+	width: 8px;
+	height: 8px;
+	margin-right: 6px;
+	border-radius: 2px;
+	background: var(--pp-c, var(--pp-primary));
+}
+
+.pp-wait-row .pp-plan-status {
+	flex: none;
+}
+
+.pp-view button.pp-wait-give {
+	flex: none;
+	white-space: nowrap;
+}
+
+/* Under a plan item. */
+.pp-wait-chip,
+.pp-entry-given {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	font-size: var(--font-ui-smaller);
+	line-height: 18px;
+	color: var(--text-muted);
+	overflow-wrap: anywhere;
+}
+
+.pp-wait-chip.is-stuck {
+	font-weight: 500;
+	color: color-mix(in srgb, var(--pp-red) 80%, var(--text-normal));
+}
+
+/* Above the timeline. */
+.pp-view button.pp-wait-strip {
+	display: flex;
+	align-items: center;
+	gap: 18px;
+	width: 100%;
+	height: 40px;
+	min-height: 40px;
+	margin: 0;
+	padding: 0 12px 0 14px;
+	border: 0;
+	border-radius: var(--pp-radius-l);
+	background: var(--background-primary);
+	box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--pp-red) 55%, transparent);
+	font-size: var(--pp-fs-s);
+	font-weight: 400;
+	text-align: left;
+	color: var(--text-normal);
+	cursor: pointer;
+}
+
+.pp-wait-strip-title {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-weight: 600;
+	color: color-mix(in srgb, var(--pp-red) 80%, var(--text-normal));
+}
+
+.pp-wait-strip-item {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 6px;
+	min-width: 0;
+}
+
+.pp-wait-strip-item b {
+	flex: none;
+	font-weight: 600;
+}
+
+.pp-wait-strip-text {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.pp-wait-days {
+	flex: none;
+	color: color-mix(in srgb, var(--pp-red) 80%, var(--text-normal));
+}
+
+.pp-wait-strip-more {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	color: var(--text-muted);
+}
+
+/* On a task's row. */
+.pp-view button.pp-row-wait {
+	border: 0;
+	background: var(--pp-red-soft);
+	line-height: 20px;
+	color: color-mix(in srgb, var(--pp-red) 80%, var(--text-normal));
+}
+
+/* In the form. */
+.pp-form-wait {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.pp-form-wait.is-on {
+	padding: 12px;
+	border-radius: var(--pp-radius-m);
+	background: var(--background-secondary);
+}
+
+.pp-form-wait .pp-segmented {
+	align-self: flex-start;
+}
+
+.is-compact .pp-wait-row {
+	flex-wrap: wrap;
+	gap: 4px 10px;
+	padding: 10px 12px;
+}
+
+.is-compact .pp-wait-who {
+	width: 52px;
+}
+
+.is-compact .pp-wait-what {
+	flex: 1 1 calc(100% - 62px);
+}
+
+.is-compact .pp-wait-row .pp-plan-status {
+	margin-left: 62px;
+}
+
+.is-compact .pp-wait-row .pp-plan-date {
+	flex: 1;
+	min-width: 0;
+	text-align: left;
+}
+
+.is-compact button.pp-wait-strip {
+	gap: 10px;
+}
+
+.is-compact button.pp-row-wait {
+	padding: 0 5px;
+}
