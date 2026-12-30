@@ -4098,6 +4098,8 @@
 	display: flex;
 	flex-wrap: wrap;
 	align-items: baseline;
+	/* Obsidian centres what is in a button: a long aim wraps under its label, which then stood alone in the middle. */
+	justify-content: flex-start;
 	gap: 0 12px;
 	min-height: 24px;
 	font-size: var(--pp-fs-s);
