@@ -1,7 +1,9 @@
 <script lang="ts">
+	import type { TaskRecord } from '../data/types';
 	import type { Problem, TrackedIdea } from '../data/problems';
 	import { ideaLabel, statusLabel, t } from '../i18n';
 	import Icon from './Icon.svelte';
+	import PathBar from './PathBar.svelte';
 	import InlineText from './InlineText.svelte';
 	import ProblemMarks from './ProblemMarks.svelte';
 	import { addDays, shortDate, toDay } from './timeline/dates';
@@ -14,6 +16,11 @@
 		today: string;
 		color?: string;
 		onBack: () => void;
+		/** For the path at the top: every project, the one this problem is in, and where its crumbs lead. */
+		projects?: TaskRecord[];
+		project?: string;
+		onAll?: () => void;
+		onProject?: (path: string) => void;
 		onProblem: (key: string) => void;
 		onEdit: () => void;
 		onSettle: () => void;
@@ -29,7 +36,7 @@
 		onEditEntry: (path: string, index: number) => void;
 		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
 	}
-	let { problem, problems, today, color, onBack, onProblem, onEdit, onSettle, onReopen, onAddIdea, onEditIdea, onTitle, onIdeaText, onSettleIdea, onTry, onEditEntry, renderMarkdown }: Props = $props();
+	let { problem, problems, today, color, onBack, projects, project, onAll, onProject, onProblem, onEdit, onSettle, onReopen, onAddIdea, onEditIdea, onTitle, onIdeaText, onSettleIdea, onTry, onEditEntry, renderMarkdown }: Props = $props();
 
 	const STATE_CLASS = { 在试: 'is-trying', 采用: 'is-adopted', 关闭: 'is-closed' } as const;
 	const task = $derived(problem.record.task);
@@ -67,7 +74,11 @@
 </script>
 
 <header class="pp-topbar pp-home-bar">
-	<button class="pp-btn pp-home-back" onclick={onBack}><Icon name="arrow-left" size={15} />{t('problemBack')}</button>
+	{#if projects && project && onAll && onProject}
+		<PathBar {projects} {project} leaf={problem.title} {onAll} {onProject} />
+	{:else}
+		<button class="pp-btn pp-home-back" onclick={onBack}><Icon name="arrow-left" size={15} />{t('problemBack')}</button>
+	{/if}
 	<span class="pp-spacer"></span>
 	<button class="pp-btn" onclick={onEdit}>{t('problemEdit')}</button>
 	{#if problem.outcome}

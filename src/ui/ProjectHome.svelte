@@ -3,6 +3,7 @@
 	import type { TaskRecord, TaskStatus } from '../data/types';
 	import { statusLabel, t, weekdayName } from '../i18n';
 	import Icon from './Icon.svelte';
+	import PathBar from './PathBar.svelte';
 	import ProblemMarks from './ProblemMarks.svelte';
 	import { forTheme, PALETTE } from './timeline/colors';
 	import { isDate, shortDate, toDay, weekday } from './timeline/dates';
@@ -19,6 +20,8 @@
 		onDensity: (density: MapDensity) => void;
 		onProject: (path: string) => void;
 		onBack: () => void;
+		/** Folds the page back into the side panel next to the timeline. */
+		onTimeline?: () => void;
 		/** Opens "记一笔" for this project. */
 		onRecord?: () => void;
 		/** Goes back to the timeline with this task open. */
@@ -28,7 +31,7 @@
 		/** Renders Markdown into `el`; returns a clean-up function. Without it, details show as plain text. */
 		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
 	}
-	let { map, projects, today, dark = false, density, onDensity, onProject, onBack, onRecord, onShow, onProblem, renderMarkdown }: Props = $props();
+	let { map, projects, today, dark = false, density, onDensity, onProject, onBack, onTimeline, onRecord, onShow, onProblem, renderMarkdown }: Props = $props();
 
 	/** Lines of detail a leaf shows before it is opened. */
 	const POINTS = 3;
@@ -248,10 +251,8 @@
 {/snippet}
 
 <header class="pp-topbar pp-home-bar">
-	<button class="pp-btn pp-home-back" onclick={onBack}><Icon name="arrow-left" size={15} />{t('homeBack')}</button>
-	<select class="pp-project-pick" aria-label={t('project')} value={root.path} onchange={(e) => onProject(e.currentTarget.value)}>
-		{#each projects as r (r.task.path)}<option value={r.task.path}>{r.task.title}</option>{/each}
-	</select>
+	<PathBar {projects} project={root.path} onAll={onBack} {onProject} />
+	{#if onTimeline}<button class="pp-btn pp-home-fold" title={t('homeFoldHint')} onclick={onTimeline}><Icon name="panel-right" size={14} />{t('homeFold')}</button>{/if}
 	<span class="pp-spacer"></span>
 	<div class="pp-segmented pp-home-density" role="group" aria-label={t('homeDensity')}>
 		{#each MAP_DENSITIES as d (d)}
