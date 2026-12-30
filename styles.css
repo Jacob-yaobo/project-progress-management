@@ -5260,3 +5260,28 @@
 	pointer-events: none;
 	z-index: 3;
 }
+
+/* Where the page is: all projects / this project / what is open in it. */
+.pp-path {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+
+.pp-path-sep {
+	color: var(--text-faint);
+}
+
+.pp-path-leaf {
+	min-width: 0;
+	overflow: hidden;
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.pp-view button.pp-path-up {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}

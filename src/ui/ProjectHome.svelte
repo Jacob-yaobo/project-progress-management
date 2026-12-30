@@ -3,6 +3,7 @@
 	import type { TaskRecord, TaskStatus } from '../data/types';
 	import { statusLabel, t, weekdayName } from '../i18n';
 	import Icon from './Icon.svelte';
+	import PathBar from './PathBar.svelte';
 	import ProblemMarks from './ProblemMarks.svelte';
 	import { forTheme, PALETTE } from './timeline/colors';
 	import { isDate, shortDate, toDay, weekday } from './timeline/dates';
@@ -248,10 +249,7 @@
 {/snippet}
 
 <header class="pp-topbar pp-home-bar">
-	<button class="pp-btn pp-home-back" onclick={onBack}><Icon name="arrow-left" size={15} />{t('homeBack')}</button>
-	<select class="pp-project-pick" aria-label={t('project')} value={root.path} onchange={(e) => onProject(e.currentTarget.value)}>
-		{#each projects as r (r.task.path)}<option value={r.task.path}>{r.task.title}</option>{/each}
-	</select>
+	<PathBar {projects} project={root.path} onAll={onBack} {onProject} />
 	<span class="pp-spacer"></span>
 	<div class="pp-segmented pp-home-density" role="group" aria-label={t('homeDensity')}>
 		{#each MAP_DENSITIES as d (d)}

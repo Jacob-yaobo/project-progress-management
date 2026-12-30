@@ -993,6 +993,13 @@
 			today={todayDate}
 			color={colors.get(problem.record.task.path)}
 			onBack={() => (problemOpen = undefined)}
+			projects={roots}
+			project={projectRootOf(records, problem.record.task.path)}
+			onAll={() => closeHome()}
+			onProject={(path) => {
+				problemOpen = undefined;
+				openHome(path);
+			}}
 			onProblem={openProblem}
 			onEdit={() => (dialog = { kind: 'editEntry', path: problem.record.task.path, entry: problem.entry })}
 			onSettle={() => (dialog = { kind: 'settleProblem' })}
