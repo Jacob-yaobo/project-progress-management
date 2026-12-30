@@ -112,6 +112,12 @@ describe('the plan page', () => {
 		expect(body('文献')).toContain('- [ ] 2026-12-20 · 写综述\n\t- 先列表\n');
 	});
 
+	it('makes a plan that grew a branch of its task', async () => {
+		await click('.pp-plan-branch', '写综述');
+		expect(body('文献')).not.toContain('写综述');
+		expect(vault.fm('T/文献-写综述.md')).toMatchObject({ title: '写综述', status: '未开始', due: '2026-12-10', parent: '[[文献]]' });
+	});
+
 	it('marks a branch done only when asked, and puts progress back in the plan', async () => {
 		await click('.pp-plan-check');
 		expect(status('文献')).toBe('进行中');

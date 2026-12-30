@@ -42,6 +42,8 @@
 		onEditEntry: (item: LogItem) => void;
 		/** Other words for an entry, typed where it stands. */
 		onRename?: (item: LogItem, text: string) => Promise<void>;
+		/** A plan item becomes a branch of its task. */
+		onBranch?: (item: LogItem) => Promise<void>;
 		/** Another day for an entry, picked where it stands. */
 		onDate?: (item: LogItem, date: string) => Promise<void>;
 		/** Another title for the task, typed where it stands. */
@@ -88,6 +90,7 @@
 		onEditEntry,
 		onRename,
 		onDate,
+		onBranch,
 		onTitle,
 		onDates,
 		onAim,
@@ -408,6 +411,7 @@
 				onEdit={() => onEditEntry(item)}
 				onRename={onRename && ((text: string) => onRename(item, text))}
 				onDate={onDate && ((date: string) => onDate(item, date))}
+				onBranch={onBranch && (() => onBranch(item))}
 				{renderMarkdown}
 			/>
 		{:else}

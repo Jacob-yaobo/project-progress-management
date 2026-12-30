@@ -774,6 +774,22 @@
 	const renameItem = (item: LogItem, text: string) => changeItem(item, { note: text });
 	const dateItem = (item: LogItem, date: string) => changeItem(item, { date });
 
+	/** A plan item that grew too big becomes a branch of its task: its words the title, its day the due date, its notes the description. */
+	async function planToBranch({ record, entry }: LogItem) {
+		await quick(() =>
+			inTurn(async () => {
+				const path = record.task.path;
+				const index = await find(path, entry);
+				if (index < 0) throw new Error('Entry not found.');
+				const notes = splitDetails({ ...entry, details: splitPlan(entry.details).rest }).plain;
+				const due = /^\d{4}-\d{2}-\d{2}$/.test(entry.date) ? entry.date : '';
+				await actions.createTask({ ...newTaskValues(path), title: entry.note, start: due && due < todayDate ? due : todayDate, due, description: notes ?? '' });
+				await actions.deleteProgress(path, index);
+				toast = { text: t('toastToBranch', { text: entry.note }) };
+			}),
+		);
+	}
+
 	/** Another title for a task, typed where it stands; the pages that show it follow its note. */
 	async function retitle(oldPath: string, title: string) {
 		await quick(async () => {
@@ -1141,6 +1157,7 @@
 			onEdit={editItem}
 			onRename={renameItem}
 			onDate={dateItem}
+			onBranch={planToBranch}
 			onAdd={async (path, note, date) => {
 				await inTurn(() => actions.recordProgress(path, { date, note, checked: false }));
 				await refresh();
@@ -1247,6 +1264,7 @@
 				onEditEntry={editItem}
 				onRename={renameItem}
 				onDate={dateItem}
+				onBranch={planToBranch}
 				onTitle={retitle}
 				onDates={setDates}
 				onAim={setAim}
