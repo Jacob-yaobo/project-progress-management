@@ -46,16 +46,42 @@ export const stuckDays = (since: string, today: string): number => Math.max(0, d
 /** Somebody a piece of progress went to, whose answer is waited for. */
 export interface Awaiting {
 	on: string;
+	/** Day it is needed back by; undefined when no day depends on it. */
+	by?: string;
 	/** Day it came back; undefined while it is still with them. */
 	back?: string;
 }
 
-const AWAIT_RE = /^[-*+]\s+(?:在等|waiting on)\s*[：:]\s*(.+?)(?:\s+·\s+(?:回来了|back)\s+(\d{4}-\d{2}-\d{2}))?\s*$/i;
+const AWAIT_RE = /^[-*+]\s+(?:在等|waiting on)\s*[：:]\s*(.+?)(?:\s+·\s+(?:(\d{4}-\d{2}-\d{2})\s*前要|needed by\s+(\d{4}-\d{2}-\d{2})))?(?:\s+·\s+(?:回来了|back)\s+(\d{4}-\d{2}-\d{2}))?\s*$/i;
 
 /** Days it has been with them: from the day of the entry to the day it came back, or to `today`. */
 export function awaitDays(entry: ProgressEntry, today: string): number {
 	const from = entry.end && entry.end > entry.date ? entry.end : entry.date;
 	return stuckDays(from, splitPlan(entry.details).awaiting?.back ?? today);
+}
+
+/** A day this many days away or fewer is worth a reminder. */
+export const REMIND_DAYS = 3;
+
+/**
+ * How loud something that is with somebody else should be. Waiting is time
+ * the work needs, so it stays quiet; only a day it is needed back by makes it
+ * speak up: `soon` within REMIND_DAYS of that day, `late` after it.
+ */
+export type AwaitLevel = 'quiet' | 'soon' | 'late';
+export interface AwaitState {
+	level: AwaitLevel;
+	/** Days it has been with them. */
+	days: number;
+	/** Days until the day it is needed by, negative after it; undefined without one. */
+	left?: number;
+}
+export function awaitState(entry: ProgressEntry, today: string): AwaitState {
+	const days = awaitDays(entry, today);
+	const by = splitPlan(entry.details).awaiting?.by;
+	if (!by) return { level: 'quiet', days };
+	const left = dayNumber(by) - dayNumber(today);
+	return { level: left < 0 ? 'late' : left <= REMIND_DAYS ? 'soon' : 'quiet', days, left };
 }
 
 export interface PlanDetails {
@@ -86,7 +112,9 @@ export function splitPlan(details: string | undefined): PlanDetails {
 			if (deliver[3]) out.deliver.waited = Number(deliver[3]);
 		} else if (awaiting && !out.awaiting) {
 			out.awaiting = { on: awaiting[1]!.trim() };
-			if (awaiting[2]) out.awaiting.back = awaiting[2];
+			const by = awaiting[2] ?? awaiting[3];
+			if (by) out.awaiting.by = by;
+			if (awaiting[4]) out.awaiting.back = awaiting[4];
 		} else rest.push(line);
 	}
 	const text = rest.join('\n').trim();
@@ -105,7 +133,10 @@ export function joinPlan({ rest, origin, deliver, awaiting }: PlanDetails, lang:
 		lines.push(`- ${en ? 'Deliver to: ' : '交付给：'}${to}${state}`);
 	}
 	const on = awaiting?.on.replace(/\s+/g, ' ').trim();
-	if (awaiting && on) lines.push(`- ${en ? 'Waiting on: ' : '在等：'}${on}${awaiting.back ? ` · ${en ? 'back' : '回来了'} ${awaiting.back}` : ''}`);
+	if (awaiting && on) {
+		const by = awaiting.by ? (en ? ` · needed by ${awaiting.by}` : ` · ${awaiting.by} 前要`) : '';
+		lines.push(`- ${en ? 'Waiting on: ' : '在等：'}${on}${by}${awaiting.back ? ` · ${en ? 'back' : '回来了'} ${awaiting.back}` : ''}`);
+	}
 	if (rest) lines.push(rest);
 	return lines.join('\n') || undefined;
 }
@@ -136,7 +167,7 @@ export function withStuck(plan: ProgressEntry, since: string | undefined, lang: 
 export function withBack(entry: ProgressEntry, date: string | undefined, lang: NoteLang = 'zh'): ProgressEntry {
 	const parts = splitPlan(entry.details);
 	if (!parts.awaiting) return entry;
-	return withDetails({ ...entry }, joinPlan({ ...parts, awaiting: { on: parts.awaiting.on, ...(date && { back: date }) } }, lang));
+	return withDetails({ ...entry }, joinPlan({ ...parts, awaiting: { on: parts.awaiting.on, ...(parts.awaiting.by && { by: parts.awaiting.by }), ...(date && { back: date }) } }, lang));
 }
 
 /** Two entries that would be written the same. */

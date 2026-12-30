@@ -352,8 +352,10 @@ describe('waiting on somebody else (v0.12)', () => {
 		find('.pp-modal input[type="date"]').dispatchEvent(new Event('input', { bubbles: true }));
 		await submit('.pp-modal form');
 		expect(body('文献')).toContain('- 2026-12-09 · 初稿发给李老师\n\t- 在等：李老师\n');
-		expect(find('.pp-wait-strip').textContent).toContain('李老师');
-		expect(find('.pp-await-chip').textContent).toContain('在李老师那儿 3 天');
+		// Waiting is time the work needs: a grey line with the days, and nothing above the timeline.
+		expect(target.querySelector('.pp-wait-strip')).toBeNull();
+		expect(find('.pp-await-chip').textContent).toContain('等 李老师 3 天');
+		expect(find('.pp-await-chip').className).not.toMatch(/is-soon|is-late|is-stuck/);
 
 		await click('.pp-tabs button', '计划');
 		expect(find('.pp-await').textContent).toContain('1 件还没回来');
@@ -363,6 +365,26 @@ describe('waiting on somebody else (v0.12)', () => {
 		await click('.pp-toast button', '撤销');
 		expect(body('文献')).toContain('\t- 在等：李老师\n');
 		expect(find('.pp-await').textContent).toContain('李老师');
+	});
+
+	it('speaks up only when the day it is needed back by comes close', async () => {
+		await click('.pp-tabs button', '时间线');
+		await click('.pp-row .pp-label', '文献');
+		await click('.pp-ov-record');
+		type(find('.pp-modal textarea'), '初稿发给李老师');
+		type(find('.pp-form-await'), '李老师');
+		flushSync();
+		const by = find('.pp-form-needby') as HTMLInputElement;
+		by.value = '2026-12-14';
+		by.dispatchEvent(new Event('input', { bubbles: true }));
+		await submit('.pp-modal form');
+		expect(body('文献')).toContain('\t- 在等：李老师 · 2026-12-14 前要\n');
+		expect(find('.pp-wait-strip').textContent).toContain('还剩 2 天');
+		expect(find('.pp-await-chip').className).toContain('is-soon');
+		await click('.pp-tabs button', '计划');
+		expect(find('.pp-await .pp-wait-row').className).toContain('is-soon');
+		await click('.pp-await-back');
+		expect(body('文献')).toContain('\t- 在等：李老师 · 2026-12-14 前要 · 回来了 2026-12-12\n');
 	});
 
 	it('asks whether the branch stands still, and lets it go on when the wait is over', async () => {

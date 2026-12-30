@@ -83,6 +83,7 @@
 	/** On progress: who it went to, and the day it came back. */
 	let waitOn = $state(plan.awaiting?.on ?? '');
 	let back = $state(plan.awaiting?.back ?? '');
+	let needBy = $state(plan.awaiting?.by ?? '');
 	let stuck = $state(untrack(() => !plan.deliver || !!plan.deliver.since || !!plan.deliver.waited));
 	let since = $state(untrack(() => plan.deliver?.since ?? (plan.deliver?.waited && old ? stuckSinceDay(old.date, plan.deliver.waited) : today)));
 	const uid = $props.id();
@@ -136,7 +137,7 @@
 			// A plan item has no status of its own: one an older note gave it is not written back.
 			return set({ date: due, note, checked: false }, joinPlan({ rest: joinDetails({ ref, plain }), deliver: who.trim() ? { to: who, ...(stuck && since && { since }) } : undefined }, lang));
 		}
-		const awaiting = waitOn.trim() ? { on: waitOn, ...(back && { back }) } : undefined;
+		const awaiting = waitOn.trim() ? { on: waitOn, ...(needBy && { by: needBy }), ...(back && { back }) } : undefined;
 		if (was === 'plan') return finishPlan(set({ ...old!, note, details: undefined }, joinPlan({ deliver: plan.deliver, awaiting, rest: plain }, lang)), date, lang);
 		const entry: ProgressEntry = { date, note };
 		if (end && end > date) entry.end = end;
@@ -269,6 +270,12 @@
 				<input type="text" class="pp-form-await" list="{uid}-await" bind:value={waitOn} placeholder={t('awaitWhoPlaceholder')} />
 				<datalist id="{uid}-await">{#each people as p (p)}<option value={p}></option>{/each}</datalist>
 			</label>
+			{#if waitOn.trim()}
+				<label class="pp-form-field">
+					<span>{t('awaitNeedBy')}</span>
+					<input type="date" class="pp-form-needby" bind:value={needBy} min={date} title={t('awaitNeedByHint')} />
+				</label>
+			{/if}
 			{#if waitOn.trim() && old}
 				<label class="pp-form-field">
 					<span>{t('awaitBackOn')}</span>

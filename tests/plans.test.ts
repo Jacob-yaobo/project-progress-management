@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { finishedFromPlan, finishPlan, joinPlan, readEntries, splitPlan, statusFromLog, stuckSinceDay, withBack, withStuck, awaitDays } from '../src/data/plans';
+import { finishedFromPlan, finishPlan, joinPlan, readEntries, splitPlan, statusFromLog, stuckSinceDay, withBack, withStuck, awaitDays, awaitState } from '../src/data/plans';
 import { formatEntryLines, parseProgressLog, type ProgressEntry } from '../src/data/progressLog';
 import { TaskStore } from '../src/data/taskStore';
 import { FakeVault } from './fakeVault';
-import { awaitingItems, deliveryOf, planBuckets, planItems, waitingItems } from '../src/ui/timeline/plans';
+import { awaitByLabel, awaitingItems, deliveryOf, isSoon, pressingAwaits, planBuckets, planItems, waitingItems } from '../src/ui/timeline/plans';
 import type { TaskRecord } from '../src/data/types';
 
 const F = 'Projects/tasks';
@@ -222,5 +222,34 @@ describe('progress that is with somebody else (v0.12)', () => {
 			record('b', '已完成', [sent({ note: '不算' })]),
 		]);
 		expect(items.map((i) => i.entry.note)).toEqual(['旧', '新']);
+	});
+
+	it('keeps the day it is needed back by, and is quiet until that day comes close', () => {
+		const by = (day: string) => sent({ details: `- 在等：李老师 · ${day} 前要` });
+		expect(splitPlan(by('2026-12-30').details)).toEqual({ awaiting: { on: '李老师', by: '2026-12-30' } });
+		expect(splitPlan('- Waiting on: Prof. Lee · needed by 2026-12-30 · back 2026-12-20')).toEqual({ awaiting: { on: 'Prof. Lee', by: '2026-12-30', back: '2026-12-20' } });
+		expect(joinPlan({ awaiting: { on: 'Prof. Lee', by: '2026-12-30' } }, 'en')).toBe('- Waiting on: Prof. Lee · needed by 2026-12-30');
+		expect(withBack(by('2026-12-30'), '2026-12-20').details).toBe('- 在等：李老师 · 2026-12-30 前要 · 回来了 2026-12-20');
+		// No day: however long it takes, it only counts.
+		expect(awaitState(sent(), '2027-03-01')).toEqual({ level: 'quiet', days: 73 });
+		expect(awaitByLabel(sent(), '2027-03-01')).toBe('');
+		const state = (today: string) => [awaitState(by('2026-12-30'), today).level, awaitByLabel(by('2026-12-30'), today)];
+		expect(state('2026-12-26')).toEqual(['quiet', '12月30日前要']);
+		expect(state('2026-12-27')).toEqual(['soon', '还剩 3 天']);
+		expect(state('2026-12-30')).toEqual(['soon', '今天要']);
+		expect(state('2027-01-01')).toEqual(['late', '超过 2 天，该催了']);
+	});
+
+	it('lists what is past its day first, then what is close to it, then the longest out; only those two press', () => {
+		const record = (path: string, status: string, log: ProgressEntry[]) => ({ task: { path, status }, log }) as unknown as TaskRecord;
+		const by = (note: string, day: string) => sent({ note, details: `- 在等：李老师 · ${day} 前要` });
+		const items = awaitingItems([record('a', '进行中', [sent({ note: '久', date: '2026-11-01' }), by('远', '2027-02-01'), by('近', '2026-12-22'), by('过', '2026-12-19'), sent({ note: '新' })])], '2026-12-21');
+		expect(items.map((i) => i.entry.note)).toEqual(['过', '近', '久', '远', '新']);
+		expect(pressingAwaits(items, '2026-12-21').map((i) => i.entry.note)).toEqual(['过', '近']);
+	});
+
+	it('reminds of a plan from three days before its day', () => {
+		const plan = (date: string): ProgressEntry => ({ date, note: 'x', checked: false });
+		expect(['2026-12-20', '2026-12-21', '2026-12-24', '2026-12-25', ''].map((d) => isSoon(plan(d), '2026-12-21'))).toEqual([false, true, true, false, false]);
 	});
 });

@@ -5853,3 +5853,89 @@
 .pp-view .pp-label.is-tight:has(> .pp-mark) > button.pp-row-add {
 	display: none;
 }
+
+/* ---------- only what needs acting on is loud ----------
+   Close to its day: amber. Past it: red. No day at all (days without an
+   update, days with somebody else): grey words and a number. */
+.pp-view {
+	--pp-soon: color-mix(in srgb, var(--pp-amber) 80%, var(--text-normal));
+	--pp-over: color-mix(in srgb, var(--pp-red) 80%, var(--text-normal));
+}
+
+.pp-view .pp-plan-date.is-soon,
+.pp-view button.pp-inline-date.pp-plan-date.is-soon,
+.pp-view .pp-next-date.is-soon {
+	color: var(--pp-soon);
+}
+
+.pp-view .pp-plan-date.is-late,
+.pp-view button.pp-inline-date.pp-plan-date.is-late,
+.pp-view .pp-next-date.is-late,
+.pp-view .pp-map-next span.is-late,
+.pp-view .pp-map-next button.pp-map-next-day.is-late {
+	color: var(--pp-over);
+	font-weight: 600;
+}
+
+.pp-view .pp-ov-tag.is-over {
+	background: color-mix(in srgb, var(--pp-red) 14%, transparent);
+	color: var(--pp-over);
+}
+
+/* Days without an update, an idea nothing was tried for: told, not flagged. */
+.pp-view .pp-ov-idle,
+.pp-view .pp-idea-end .is-idle {
+	color: var(--text-faint);
+}
+
+/* With somebody else: time the work needs, so it is quiet until the day it is needed by comes close. */
+.pp-view .pp-await .pp-wait-head h3 {
+	font-size: var(--pp-fs-s);
+	color: var(--text-muted);
+}
+
+.pp-view .pp-await .pp-wait-row {
+	min-height: 40px;
+}
+
+.pp-view .pp-await .pp-wait-who {
+	font-weight: 400;
+	color: var(--text-muted);
+}
+
+.pp-view .pp-await-days {
+	display: inline-flex;
+	align-items: baseline;
+	justify-content: flex-end;
+	gap: 8px;
+	white-space: nowrap;
+}
+
+.pp-view .pp-await-by {
+	flex: none;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+
+.pp-view .pp-wait-row.is-soon .pp-await-by,
+.pp-view .pp-await-chip.is-soon {
+	color: var(--pp-soon);
+}
+
+.pp-view .pp-wait-row.is-late .pp-await-by,
+.pp-view .pp-await-chip.is-late,
+.pp-view .pp-wait-strip .pp-await-by {
+	font-weight: 600;
+	color: var(--pp-over);
+}
+
+.pp-view .pp-wait-row.is-soon .pp-wait-who,
+.pp-view .pp-wait-row.is-late .pp-wait-who {
+	font-weight: 600;
+	color: var(--text-normal);
+}
+
+.pp-view .pp-wait-strip .pp-await-strip.is-soon,
+.pp-view .pp-wait-strip .pp-await-by.is-soon {
+	color: var(--pp-soon);
+}

@@ -4,7 +4,7 @@
 	import { statusLabel, t } from '../i18n';
 	import InlineText from './InlineText.svelte';
 	import type { ProgressEntry } from '../data/progressLog';
-	import { entryText, isLate, planDateLabel, planItems, type LogItem } from './timeline/plans';
+	import { entryText, isLate, isSoon, planDateLabel, planItems, type LogItem } from './timeline/plans';
 	import {
 		allItems,
 		byBranch,
@@ -182,7 +182,7 @@
 									{#if onFinish}<button type="button" class="pp-plan-check" aria-label={t('planFinishFor', { text: item.entry.note })} title={t('planFinish')} onclick={() => onFinish(item)}><span></span></button>{/if}
 									<span class="pp-next-text">{#if onRename && item.entry.note}<InlineText text={item.entry.note} onSave={(text) => onRename(item.record, item.entry, text)} />{:else}{item.entry.note}{/if}</span>
 									<button class="pp-link pp-next-place" title={placeOf(item.record)} onclick={() => onOpen(item.record.task.path)}>{placeOf(item.record)}</button>
-									<span class="pp-next-date" class:is-late={isLate(item.entry, today)}>{planDateLabel(item.entry, today)}</span>
+									<span class="pp-next-date" class:is-late={isLate(item.entry, today)} class:is-soon={isSoon(item.entry, today)}>{planDateLabel(item.entry, today)}</span>
 								</li>
 							{/each}
 						</ul>
