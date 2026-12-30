@@ -89,10 +89,25 @@ describe('summarize', () => {
 		const done = { status: '已完成', done: '2026-12-10' } as const;
 		const log = [{ date: '2026-12-12', note: 'afterwards' }, { date: '2026-12-10', note: 'last bit', checked: true }, { date: '2026-12-08', note: 'work' }];
 		expect(finished([rec('A', done, log)])).toEqual(['last bit']);
-		expect(finished([rec('A', done, log.slice(2))])).toEqual(['标为完成']);
+		// Nothing written on the day it was finished: no line is made up for it.
+		expect(finished([rec('A', done, log.slice(2))])).toEqual([]);
 		expect(finished([rec('A', done, [...log, { date: '2026-12-05', note: 'one step', status: '已完成' }])])).toEqual(['last bit']);
 		// Open again: nothing finished it.
 		expect(finished([rec('A', {}, [{ date: '2026-12-10', note: 'was done', status: '已完成' }])])).toEqual([]);
+	});
+
+	it('leaves out records that only change the status or the aim, and still counts the task as finished', () => {
+		const r = rec('Q', { status: '已完成', done: '2026-12-11' }, [
+			{ date: '2026-12-11', note: '', status: '已完成' },
+			{ date: '2026-12-10', note: '改了目标，原来是：先做 30 例' },
+			{ date: '2026-12-10', note: 'Aim changed, it was: thirty cases first' },
+			{ date: '2026-12-09', note: '', status: '暂停中' },
+			{ date: '2026-12-09', note: '等数据，先停', status: '受阻' },
+			{ date: '2026-12-08', note: '问题解决：[[Q-边界不准|边界不准]]，用阈值' },
+		]);
+		expect(allItems([r], TODAY).map((it) => it.entry.note)).toEqual(['等数据，先停', '问题解决：[[Q-边界不准|边界不准]]，用阈值']);
+		const s = summarize([r], { start: '2026-12-07', end: '2026-12-13' }, TODAY);
+		expect([s.entries, s.done, s.groups[0]!.done]).toEqual([2, 1, 1]);
 	});
 
 	it('is empty for a day without entries', () => {

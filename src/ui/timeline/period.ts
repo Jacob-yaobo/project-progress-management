@@ -75,9 +75,16 @@ export function rootOf(record: TaskRecord, byPath: ReadonlyMap<string, TaskRecor
 	return cur;
 }
 
-/** Whether an entry is something that was done by `today`. */
+/** The line the plugin leaves in the log when an aim gives way to another: a change of plan, not work done. */
+export const isAimChange = (entry: ProgressEntry): boolean => /^(改了目标，原来是：|Aim changed, it was: )/.test(entry.note.trim());
+
+/**
+ * Whether an entry is work that was done by `today`. A record that only
+ * changes the status, and the note of a changed aim, say how the task stands,
+ * not what was worked on: the timeline shows those.
+ */
 export const isAchieved = (entry: ProgressEntry, today: string): boolean =>
-	!isOpenTodo(entry) && !isProblem(entry) && !entry.raised && entry.status !== '已取消' && (!!entry.note.trim() || !entry.status || entry.status === '已完成') && (!!entry.checked || entry.date <= today);
+	!isOpenTodo(entry) && !isProblem(entry) && !entry.raised && entry.status !== '已取消' && !!entry.note.trim() && !isAimChange(entry) && (!!entry.checked || entry.date <= today);
 
 /** Every entry that is done, newest first. */
 export function allItems(records: TaskRecord[], today: string): PeriodItem[] {
@@ -92,7 +99,6 @@ export function allItems(records: TaskRecord[], today: string): PeriodItem[] {
 		if (status === '已完成') {
 			const last = own.find((it) => (it.entry.end ?? it.entry.date) === done) ?? own.find((it) => it.entry.status === '已完成');
 			if (last) last.finishes = true;
-			else if (done) own.push({ record, entry: { date: done, note: t('markedDone') }, finishes: true });
 		}
 		items.push(...own);
 		// What was tried for a problem is kept in the problem's note; it is work of this task on that day all the same.
@@ -106,13 +112,15 @@ export function allItems(records: TaskRecord[], today: string): PeriodItem[] {
 	return items.sort((a, b) => b.entry.date.localeCompare(a.entry.date));
 }
 
-/** Entries dated inside `period`, grouped by top-level task, busiest group first. */
+/** Entries dated inside `period`, grouped by top-level task, busiest group first. Tasks finished in it are counted whether or not an entry says so. */
 export function summarize(records: TaskRecord[], period: Period, today: string): PeriodSummary {
-	return summarizeItems(records, allItems(records, today).filter((it) => it.entry.date >= period.start && it.entry.date <= period.end));
+	const inside = allItems(records, today).filter((it) => it.entry.date >= period.start && it.entry.date <= period.end);
+	const finished = records.filter((r) => r.task.status === '已完成' && !!r.task.done && r.task.done >= period.start && r.task.done <= period.end && r.task.done <= today);
+	return summarizeItems(records, inside, finished);
 }
 
-/** The same for a list of entries, newest first, e.g. the latest few. */
-export function summarizeItems(records: TaskRecord[], inside: PeriodItem[]): PeriodSummary {
+/** The same for a list of entries, newest first, e.g. the latest few. Without `finished`, the tasks its entries finished are counted. */
+export function summarizeItems(records: TaskRecord[], inside: PeriodItem[], finished?: TaskRecord[]): PeriodSummary {
 	const byPath = new Map(records.map((r) => [r.task.path, r]));
 	const groups = new Map<string, PeriodGroup>();
 	for (const item of inside) {
@@ -126,7 +134,7 @@ export function summarizeItems(records: TaskRecord[], inside: PeriodItem[]): Per
 	}
 	for (const g of groups.values()) {
 		g.tasks = new Set(g.items.map((it) => it.record.task.path)).size;
-		g.done = g.items.filter((it) => it.finishes).length;
+		g.done = finished ? finished.filter((r) => rootOf(r, byPath) === g.root).length : g.items.filter((it) => it.finishes).length;
 	}
 	// Map keeps first-seen order (newest entry first), so ties stay in that order.
 	const list = [...groups.values()].sort((a, b) => b.items.length - a.items.length);
@@ -134,7 +142,7 @@ export function summarizeItems(records: TaskRecord[], inside: PeriodItem[]): Per
 		entries: inside.length,
 		groups: list,
 		tasks: new Set(inside.map((it) => it.record.task.path)).size,
-		done: inside.filter((it) => it.finishes).length,
+		done: finished ? finished.length : inside.filter((it) => it.finishes).length,
 	};
 }
 
