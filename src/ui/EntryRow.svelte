@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { awaitDays, splitPlan } from '../data/plans';
-	import { isProblem, noteKey, problemKey, problemText, splitDetails } from '../data/problems';
+	import { isProblem, noteKey, problemKey, problemText, splitDetails, type Problem } from '../data/problems';
+	import ProblemMarks from './ProblemMarks.svelte';
 	import { statusLabel, t } from '../i18n';
 	import EntryNotes from './EntryNotes.svelte';
 	import Icon from './Icon.svelte';
@@ -26,11 +27,14 @@
 		onDate?: (date: string) => void | Promise<void>;
 		/** Opens the page of a problem. */
 		onProblem?: (key: string) => void;
+		/** For a problem: its ideas and how it stands, shown beside its title. */
+		problemOf?: (key: string) => Problem | undefined;
 		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
 	}
-	let { item, today, color, dated = false, place, fresh = false, onEdit, onRename, onDate, onProblem, renderMarkdown }: Props = $props();
+	let { item, today, color, dated = false, place, fresh = false, onEdit, onRename, onDate, onProblem, problemOf, renderMarkdown }: Props = $props();
 
 	const entry = $derived(item.entry);
+	const standing = $derived(problemOf && isProblem(item.entry) ? problemOf(item.note ? noteKey(item.note) : problemKey(item.record.task.path, item.entry)) : undefined);
 	const problem = $derived(isProblem(entry));
 	const parts = $derived(problem ? { rest: entry.details } : splitPlan(entry.details));
 	const notes = $derived(splitDetails({ ...entry, details: parts.rest }).plain);
@@ -47,6 +51,7 @@
 	<div class="pp-entry-body">
 		{#if problem && onProblem}
 			<button type="button" class="pp-link pp-entry-note" title={t('problemOpenPage', { title: text })} onclick={() => onProblem(item.note ? noteKey(item.note) : problemKey(item.record.task.path, entry))}>{text}</button>
+			{#if standing}<ProblemMarks problem={standing} />{/if}
 		{:else if onRename && !problem && entry.note}
 			<InlineText {text} class="pp-entry-note" onSave={onRename} />
 		{:else}

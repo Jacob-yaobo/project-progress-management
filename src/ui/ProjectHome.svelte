@@ -3,6 +3,7 @@
 	import type { TaskRecord, TaskStatus } from '../data/types';
 	import { statusLabel, t, weekdayName } from '../i18n';
 	import type { ProgressEntry } from '../data/progressLog';
+	import AimLine from './AimLine.svelte';
 	import Icon from './Icon.svelte';
 	import InlineAdd from './InlineAdd.svelte';
 	import InlineDate from './InlineDate.svelte';
@@ -40,8 +41,10 @@
 		onTitle?: (path: string, title: string) => void | Promise<void>;
 		onAddLine?: (path: string, kind: 'plan' | 'progress', text: string) => void | Promise<void>;
 		onBranchNew?: (path: string, title: string) => void | Promise<void>;
+		/** Saves the project's aim, shown under its name. */
+		onAim?: (path: string, aim: string) => Promise<void>;
 	}
-	let { map, projects, today, dark = false, density, onDensity, onProject, onBack, onTimeline, onRecord, onShow, onProblem, renderMarkdown, onRename, onDate, onTitle, onAddLine, onBranchNew }: Props = $props();
+	let { map, projects, today, dark = false, density, onDensity, onProject, onBack, onTimeline, onRecord, onShow, onProblem, renderMarkdown, onRename, onDate, onTitle, onAddLine, onBranchNew, onAim }: Props = $props();
 
 	/** Lines of detail a leaf shows before it is opened. */
 	const POINTS = 3;
@@ -310,6 +313,7 @@
 		<p class="pp-home-sum">
 			{map.last ? t('homeLast', { date: shortDate(map.last) }) : t('homeNoLog')}{isDate(root.due) ? ` · ${t('homeDue', { date: shortDate(root.due) })}` : ''}
 		</p>
+		{#if onAim}<div class="pp-home-aim"><AimLine task={root} onSave={(aim) => onAim(root.path, aim)} /></div>{:else if root.aim}<p class="pp-home-sum pp-home-aim">{root.aim}</p>{/if}
 		{#if map.root.description}<p class="pp-description">{map.root.description}</p>{/if}
 		{#if openProblems.length}
 			<div class="pp-asks" role="group" aria-label={t('problems')}>

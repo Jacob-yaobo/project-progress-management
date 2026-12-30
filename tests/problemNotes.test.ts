@@ -103,6 +103,10 @@ describe('a problem as a note of its own', () => {
 		expect(body(vault, path)).toMatch(/## 进度记录\n\n- 2026-12-12 · 重画 5 例\n\t- idea：\[\[#\^idea-[a-z0-9]{6}\|用 CT\]\]/);
 		expect(body(vault, 'T/分割.md')).not.toContain('重画');
 		expect(v.find('.pp-window-tries').textContent).toContain('重画 5 例');
+		// In the feed it names its problem, and that name opens the problem.
+		expect(v.find('button.pp-period-problem').textContent).toContain('边界不准');
+		// In the panel the problem's row says how it stands.
+		expect(v.find('.pp-ov-problems .pp-marks').textContent).toContain('在试');
 		// The attempt shows on the task's line in the timeline, on its day.
 		expect(v.find('.pp-row[data-row="T/分割.md"] .pp-try-dot').getAttribute('title')).toContain('重画 5 例');
 

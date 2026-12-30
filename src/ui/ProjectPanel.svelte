@@ -74,6 +74,7 @@
 		onHome?: () => void;
 		/** Opens a problem's page. */
 		onProblem?: (key: string) => void;
+		problemOf?: (key: string) => import('../data/problems').Problem | undefined;
 	}
 	let {
 		overview,
@@ -109,6 +110,7 @@
 		exportMarkdown,
 		onHome,
 		onProblem,
+		problemOf,
 	}: Props = $props();
 
 	/** How many plan items and entries a project shows before "all n"; a branch shows all of its own. */
@@ -254,6 +256,7 @@
 				onRename={onRename && ((text: string) => onRename(item, text))}
 				onDate={onDate && ((date: string) => onDate(item, date))}
 				{onProblem}
+				{problemOf}
 				{renderMarkdown}
 			/>
 		{/each}
