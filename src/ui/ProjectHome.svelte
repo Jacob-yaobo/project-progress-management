@@ -20,6 +20,8 @@
 		onDensity: (density: MapDensity) => void;
 		onProject: (path: string) => void;
 		onBack: () => void;
+		/** Folds the page back into the side panel next to the timeline. */
+		onTimeline?: () => void;
 		/** Opens "记一笔" for this project. */
 		onRecord?: () => void;
 		/** Goes back to the timeline with this task open. */
@@ -29,7 +31,7 @@
 		/** Renders Markdown into `el`; returns a clean-up function. Without it, details show as plain text. */
 		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
 	}
-	let { map, projects, today, dark = false, density, onDensity, onProject, onBack, onRecord, onShow, onProblem, renderMarkdown }: Props = $props();
+	let { map, projects, today, dark = false, density, onDensity, onProject, onBack, onTimeline, onRecord, onShow, onProblem, renderMarkdown }: Props = $props();
 
 	/** Lines of detail a leaf shows before it is opened. */
 	const POINTS = 3;
@@ -250,6 +252,7 @@
 
 <header class="pp-topbar pp-home-bar">
 	<PathBar {projects} project={root.path} onAll={onBack} {onProject} />
+	{#if onTimeline}<button class="pp-btn pp-home-fold" title={t('homeFoldHint')} onclick={onTimeline}><Icon name="panel-right" size={14} />{t('homeFold')}</button>{/if}
 	<span class="pp-spacer"></span>
 	<div class="pp-segmented pp-home-density" role="group" aria-label={t('homeDensity')}>
 		{#each MAP_DENSITIES as d (d)}

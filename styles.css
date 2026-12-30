@@ -5285,3 +5285,22 @@
 	font-size: var(--font-ui-smaller);
 	color: var(--text-muted);
 }
+
+/* A project's page with the same panel beside it that the timeline shows. */
+.pp-home-wrap.has-side {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) var(--pp-side-width, 380px);
+	gap: 16px;
+	align-items: start;
+}
+
+.pp-home-col {
+	min-width: 0;
+}
+
+.pp-home-wrap.has-side > .pp-detail {
+	position: sticky;
+	top: 12px;
+	max-height: calc(100vh - 24px);
+	overflow: auto;
+}

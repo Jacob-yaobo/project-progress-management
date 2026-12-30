@@ -449,9 +449,17 @@ describe('project home', () => {
 		flushSync();
 		expect(saved[saved.length - 1]).toMatchObject({ mapDensity: 'titles' });
 
+		// A branch picked on the map opens the same panel as on the timeline, beside the map.
 		target.querySelector<HTMLButtonElement>('.pp-map-name')!.click();
 		flushSync();
+		expect(target.querySelector('.pp-home')).not.toBeNull();
+		expect(target.querySelector('.pp-home-wrap .pp-ov')).not.toBeNull();
+		expect(target.querySelector('.pp-ov-home')).toBeNull();
+		// Folded, the page is the timeline again with that panel at its side.
+		target.querySelector<HTMLButtonElement>('.pp-home-fold')!.click();
+		flushSync();
 		expect(target.querySelector('.pp-home')).toBeNull();
+		expect(target.querySelector('.pp-grid')).not.toBeNull();
 		expect(target.querySelector('.pp-ov')).not.toBeNull();
 		// A branch is shown by itself; the home page opens from its project.
 		target.querySelector<HTMLButtonElement>('.pp-ov-back')!.click();

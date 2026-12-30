@@ -65,7 +65,7 @@
 	import IdeaForm from './forms/IdeaForm.svelte';
 	import OutcomeForm from './forms/OutcomeForm.svelte';
 	import { projectMap } from './timeline/projectMap';
-	import { projectOverview, projectRootOf } from './timeline/overview';
+	import { projectOverview, projectRootOf, type Overview } from './timeline/overview';
 	import { projectMarkdown } from './timeline/projectExport';
 	import { awaitingItems, awaitingOf, deliveryOf, entryText, finishBlockers, planItems, waitingItems, type LogItem } from './timeline/plans';
 	import WaitingStrip from './WaitingStrip.svelte';
@@ -723,6 +723,8 @@
 	let app = $state<HTMLElement | undefined>(undefined);
 	function openHome(path: string) {
 		homePath = path;
+		// Unfolded, the page is the map alone; a branch picked on it brings the panel back.
+		detailPath = undefined;
 		filterOpen = false;
 		app?.parentElement?.scrollTo?.({ top: 0 });
 	}
@@ -984,6 +986,45 @@
 
 <svelte:window onclick={onWindowClick} />
 
+{#snippet panel(overview: Overview, expanded: boolean)}
+			<ProjectPanel
+				{overview}
+				selectedPath={detailPath}
+				missingParent={missingParent(overview.root, new Set(byPath.keys()))}
+				{colors}
+				layout={sheet ? 'sheet' : 'side'}
+				onClose={closeDetail}
+				onSelect={(path) => openDetail(path)}
+				{openNote}
+				today={todayDate}
+				{fresh}
+				onRecord={(path) => (dialog = { kind: 'record', path, as: 'progress' })}
+				onEdit={(path) => (dialog = { kind: 'edit', path })}
+				onAddBranch={(path) => (dialog = { kind: 'new', parent: path })}
+				onDelete={(path) => (dialog = { kind: 'deleteTask', path })}
+				onEditEntry={editItem}
+				onRename={renameItem}
+				onDate={dateItem}
+				onBranch={planToBranch}
+				onTitle={retitle}
+				onDates={setDates}
+				onAim={setAim}
+				onAddLine={addLine}
+				onFinish={finishItem}
+				onTaskDone={finishTask}
+				onStatus={openStatusMenu}
+				onPlan={openPlan}
+				onColor={(color) => quick(() => actions.setColor(overview.root.task.path, color))}
+				{renderMarkdown}
+				onHome={expanded ? undefined : () => openHome(overview.root.task.path)}
+				onProblem={openProblem}
+				exportMarkdown={(path) => {
+					const record = byPath.get(path) ?? overview.root;
+					return projectMarkdown(records, record, ancestorsOf(record), todayDate);
+				}}
+			/>
+{/snippet}
+
 <div class="pp-app" class:is-compact={compact} class:is-short={short} class:is-narrow={sheet} bind:clientWidth={width} bind:this={app}>
 	{#key lang}
 	{#if problem && problemFull}
@@ -1017,6 +1058,8 @@
 			{renderMarkdown}
 		/>
 	{:else if home}
+		<div class="pp-home-wrap" class:has-side={!!overview && !sheet} style:--pp-side-width="{shownSide}px">
+		<div class="pp-home-col">
 		<ProjectHome
 			map={home}
 			projects={roots}
@@ -1030,10 +1073,14 @@
 			onProject={openHome}
 			onBack={() => closeHome()}
 			onRecord={() => quickEntry()}
-			onShow={(path) => closeHome(path)}
+			onShow={(path) => openDetail(path)}
+			onTimeline={() => closeHome(detailPath ?? homePath)}
 			onProblem={openProblem}
 			{renderMarkdown}
 		/>
+		</div>
+		{#if overview}{@render panel(overview, true)}{/if}
+		</div>
 	{:else}
 	<header class="pp-topbar">
 		<div class="pp-brand">
@@ -1263,44 +1310,7 @@
 				onkeydown={keyResize}
 			><span class="pp-splitter-grip"></span></div>
 		{/if}
-		{#if overview}
-			<ProjectPanel
-				{overview}
-				selectedPath={detailPath}
-				missingParent={missingParent(overview.root, new Set(byPath.keys()))}
-				{colors}
-				layout={sheet ? 'sheet' : 'side'}
-				onClose={closeDetail}
-				onSelect={(path) => openDetail(path)}
-				{openNote}
-				today={todayDate}
-				{fresh}
-				onRecord={(path) => (dialog = { kind: 'record', path, as: 'progress' })}
-				onEdit={(path) => (dialog = { kind: 'edit', path })}
-				onAddBranch={(path) => (dialog = { kind: 'new', parent: path })}
-				onDelete={(path) => (dialog = { kind: 'deleteTask', path })}
-				onEditEntry={editItem}
-				onRename={renameItem}
-				onDate={dateItem}
-				onBranch={planToBranch}
-				onTitle={retitle}
-				onDates={setDates}
-				onAim={setAim}
-				onAddLine={addLine}
-				onFinish={finishItem}
-				onTaskDone={finishTask}
-				onStatus={openStatusMenu}
-				onPlan={openPlan}
-				onColor={(color) => quick(() => actions.setColor(overview.root.task.path, color))}
-				{renderMarkdown}
-				onHome={() => openHome(overview.root.task.path)}
-				onProblem={openProblem}
-				exportMarkdown={(path) => {
-					const record = byPath.get(path) ?? overview.root;
-					return projectMarkdown(records, record, ancestorsOf(record), todayDate);
-				}}
-			/>
-		{/if}
+		{#if overview}{@render panel(overview, false)}{/if}
 		</div>
 	{/if}
 	{/if}
