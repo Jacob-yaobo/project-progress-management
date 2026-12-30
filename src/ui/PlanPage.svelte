@@ -25,6 +25,8 @@
 		group: PlanGroup;
 		/** What somebody waits for, in every project. */
 		waiting: LogItem[];
+		/** Somebody waits for something in a project that is filtered out: the board stays, as a place to add one here. */
+		waitingElsewhere?: boolean;
 		waitPlace: (path: string) => string;
 		onStuck: (item: LogItem, stuck: boolean) => void;
 		onAddWaiting: () => void;
@@ -53,7 +55,7 @@
 		onAim: (path: string, aim: string) => Promise<void>;
 		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
 	}
-	let { records, roots, group, waiting, waitPlace, onStuck, onAddWaiting, awaiting, onBack, selected, today, colors, fresh, onSelect, onFinish, onEdit, onRename, onDate, onBranch, onAdd, onAddBranch, onTaskDone, onStatus, onAim, renderMarkdown }: Props = $props();
+	let { records, roots, group, waiting, waitingElsewhere = false, waitPlace, onStuck, onAddWaiting, awaiting, onBack, selected, today, colors, fresh, onSelect, onFinish, onEdit, onRename, onDate, onBranch, onAdd, onAddBranch, onTaskDone, onStatus, onAim, renderMarkdown }: Props = $props();
 
 	const isFinished = (r: TaskRecord) => FINISHED_STATUSES.includes(r.task.status);
 	const projects = $derived(
@@ -144,7 +146,7 @@
 			<span class="pp-muted">{t('planCount', { n: all.length, late })}</span>
 		</div>
 
-		{#if waiting.length}
+		{#if waiting.length || waitingElsewhere}
 			<WaitingBoard items={waiting} {today} {colors} placeOf={waitPlace} onDeliver={onFinish} onEdit={(item) => onEdit(item)} {onStuck} onAdd={onAddWaiting} />
 		{/if}
 		{#if awaiting.length}
