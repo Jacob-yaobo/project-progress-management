@@ -12,7 +12,7 @@ export const VIEW_TYPE_TIMELINE = 'research-trail-timeline';
 /** Obsidian view that hosts the Svelte app. */
 export class TimelineView extends ItemView {
 	private component:
-		| (ReturnType<typeof mount> & { collapseAll?: () => void; expandAll?: () => void; setDisplay?: (d: DisplayPrefs) => void })
+		| (ReturnType<typeof mount> & { collapseAll?: () => void; quickEntry?: () => void; expandAll?: () => void; setDisplay?: (d: DisplayPrefs) => void })
 		| undefined;
 	private listeners = new Set<() => void>();
 
@@ -204,6 +204,11 @@ export class TimelineView extends ItemView {
 	/** For the commands: collapse every branch, keeping only top-level projects. */
 	collapseAll(): void {
 		this.component?.collapseAll?.();
+	}
+
+	/** For the command: opens "记一笔". */
+	quickEntry(): void {
+		this.component?.quickEntry?.();
 	}
 
 	/** For the commands: open every level. */

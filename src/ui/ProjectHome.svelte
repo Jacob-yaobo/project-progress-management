@@ -19,6 +19,8 @@
 		onDensity: (density: MapDensity) => void;
 		onProject: (path: string) => void;
 		onBack: () => void;
+		/** Opens "记一笔" for this project. */
+		onRecord?: () => void;
 		/** Goes back to the timeline with this task open. */
 		onShow: (path: string) => void;
 		/** Opens a problem's page. */
@@ -26,7 +28,7 @@
 		/** Renders Markdown into `el`; returns a clean-up function. Without it, details show as plain text. */
 		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
 	}
-	let { map, projects, today, dark = false, density, onDensity, onProject, onBack, onShow, onProblem, renderMarkdown }: Props = $props();
+	let { map, projects, today, dark = false, density, onDensity, onProject, onBack, onRecord, onShow, onProblem, renderMarkdown }: Props = $props();
 
 	/** Lines of detail a leaf shows before it is opened. */
 	const POINTS = 3;
@@ -262,6 +264,7 @@
 		<button aria-label={t('homeZoomIn')} title={t('homeZoomIn')} disabled={zoom >= ZOOM_MAX} onclick={() => setZoom(zoom + 0.1)}><Icon name="plus" size={14} /></button>
 	</div>
 	<button class="pp-btn pp-home-fit" title={t('homeFitHint')} onclick={fit}><Icon name="maximize-2" size={14} />{t('homeFit')}</button>
+	{#if onRecord}<button class="pp-btn pp-btn-primary pp-quick-entry" onclick={onRecord}><Icon name="pencil-line" size={15} />{t('record')}</button>{/if}
 </header>
 
 <section class="pp-home" aria-label={root.title}>

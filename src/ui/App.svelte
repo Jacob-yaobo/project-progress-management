@@ -785,7 +785,16 @@
 		});
 	}
 	const setDates = (path: string, start: string, due: string) => quick(() => actions.setDates(path, start, due));
-	const setAim = (path: string, aim: string, by: string) => quick(() => actions.setAim(path, aim, by));
+	/** Saves a task's aim. An aim that gives way to another stays in the log, with the day it was let go. */
+	async function setAim(path: string, aim: string, by: string) {
+		const was = byPath.get(path)?.task.aim;
+		await quick(() =>
+			inTurn(async () => {
+				await actions.setAim(path, aim, by);
+				if (was && was !== aim.trim() && byPath.get(path)?.task.status !== '未开始') await actions.recordProgress(path, { date: todayDate, note: langOf(path) === 'en' ? `Aim changed, it was: ${was}` : `改了目标，原来是：${was}` });
+			}),
+		);
+	}
 
 	/** Other words for a problem, typed in its window. */
 	async function retitleProblem(p: Problem, title: string) {
@@ -910,6 +919,17 @@
 	/** True while some shown task still has its branches open: the switch then collapses. */
 	const expandedSome = $derived(anyExpanded(rows, collapsed));
 
+	/**
+	 * "记一笔", the one way in from every page: the form for a plan, progress or
+	 * a problem, on the task that is open, else the one picked last.
+	 */
+	export function quickEntry(as: EntryKind = page === 'plan' && !homePath && !problemOpen ? 'plan' : 'progress') {
+		if (dialog) return;
+		const open = [problem?.record.task.path, detailPath, homePath, page === 'plan' ? planPath : undefined, selectedPath].find((p) => p && byPath.has(p));
+		const path = open ?? roots[0]?.task.path;
+		dialog = path ? { kind: 'record', path, as } : { kind: 'new' };
+	}
+
 	/** Closes every task that has branches, leaving only top-level projects. */
 	export function collapseAll() {
 		page = 'timeline';
@@ -977,6 +997,7 @@
 			}}
 			onProject={openHome}
 			onBack={() => closeHome()}
+			onRecord={() => quickEntry()}
 			onShow={(path) => closeHome(path)}
 			onProblem={openProblem}
 			{renderMarkdown}
@@ -1079,7 +1100,8 @@
 			<Icon name={expandedSome ? 'chevrons-down-up' : 'chevrons-up-down'} size={15} />
 			<span class="pp-visually-hidden">{expandedSome ? t('collapseAll') : t('expandAll')}</span>
 		</button>
-		<button class="pp-btn pp-btn-primary" onclick={() => (dialog = { kind: 'new' })}><Icon name="plus" size={15} /><span class="pp-btn-label">{t('newTask')}</span></button>
+		<button class="pp-btn pp-new-task" class:pp-btn-primary={!records.length} onclick={() => (dialog = { kind: 'new' })}><Icon name="plus" size={15} /><span class="pp-btn-label">{t('newTask')}</span></button>
+		{#if records.length}<button class="pp-btn pp-btn-primary pp-quick-entry" onclick={() => quickEntry()}><Icon name="pencil-line" size={15} /><span class="pp-btn-label">{t('record')}</span></button>{/if}
 		{/if}
 	</header>
 
@@ -1129,10 +1151,7 @@
 			}}
 			onTaskDone={finishTask}
 			onStatus={openStatusMenu}
-			onAim={async (path, aim, by) => {
-				await actions.setAim(path, aim, by);
-				await refresh();
-			}}
+			onAim={setAim}
 			{renderMarkdown}
 		/>
 		{#if compact}
