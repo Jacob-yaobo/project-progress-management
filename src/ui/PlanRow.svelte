@@ -4,6 +4,7 @@
 	import { t } from '../i18n';
 	import EntryNotes from './EntryNotes.svelte';
 	import Icon from './Icon.svelte';
+	import InlineText from './InlineText.svelte';
 	import { isLate, planDateLabel, stuckLabel, type LogItem } from './timeline/plans';
 
 	interface Props {
@@ -16,9 +17,11 @@
 		onFinish: () => void;
 		/** Opens it for editing. */
 		onEdit: () => void;
+		/** Saves other words for it, typed where it stands. */
+		onRename?: (text: string) => void | Promise<void>;
 		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
 	}
-	let { item, today, color, place, onFinish, onEdit, renderMarkdown }: Props = $props();
+	let { item, today, color, place, onFinish, onEdit, onRename, renderMarkdown }: Props = $props();
 
 	const entry = $derived(item.entry);
 	const parts = $derived(splitPlan(entry.details));
@@ -28,7 +31,11 @@
 <div class="pp-plan-row is-todo" style:--pp-c={color}>
 	<button type="button" class="pp-plan-check" aria-label={t('planFinishFor', { text: entry.note })} title={t('planFinish')} onclick={onFinish}><span></span></button>
 	<div class="pp-plan-body">
-		<button type="button" class="pp-link pp-plan-text" aria-label={t('editFor', { text: entry.note })} onclick={() => onEdit()}>{entry.note}</button>
+		{#if onRename}
+			<InlineText text={entry.note} class="pp-plan-text" onSave={onRename} />
+		{:else}
+			<button type="button" class="pp-link pp-plan-text" aria-label={t('editFor', { text: entry.note })} onclick={() => onEdit()}>{entry.note}</button>
+		{/if}
 		{#if place}<span class="pp-plan-place">{place}</span>{/if}
 		{#if parts.deliver}
 			{@const { to, since } = parts.deliver}
@@ -38,5 +45,6 @@
 	</div>
 	<div class="pp-plan-end">
 		<span class="pp-plan-date" class:is-late={isLate(entry, today)}>{planDateLabel(entry, today)}</span>
+		{#if onRename}<button type="button" class="pp-icon-btn is-small pp-plan-more" aria-label={t('editFor', { text: entry.note })} title={t('editMore')} onclick={() => onEdit()}><Icon name="pencil" size={13} /></button>{/if}
 	</div>
 </div>

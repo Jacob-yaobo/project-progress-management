@@ -759,6 +759,26 @@
 	}
 
 	/** Runs a quick write from the detail (a tick, a colour) and re-reads the notes. */
+	/** Other words for a plan or a line of progress, typed where it is shown. */
+	async function renameItem({ record, entry }: LogItem, text: string) {
+		await quick(() =>
+			inTurn(async () => {
+				const path = record.task.path;
+				const index = await find(path, entry);
+				if (index < 0) throw new Error('Entry not found.');
+				await actions.editProgress(path, index, { ...entry, note: text });
+			}),
+		);
+	}
+
+	/** A plan or a line of progress typed at the end of a task's list. */
+	async function addLine(path: string, kind: 'plan' | 'progress', text: string) {
+		const entry: ProgressEntry = kind === 'plan' ? { date: '', note: text, checked: false } : { date: todayDate, note: text };
+		await inTurn(() => actions.recordProgress(path, entry));
+		if (kind === 'progress') fresh = { path, entry };
+		await refresh();
+	}
+
 	async function quick(write: () => Promise<void>) {
 		try {
 			await write();
@@ -1070,6 +1090,7 @@
 			onSelect={(path) => (planPath = path)}
 			onFinish={finishItem}
 			onEdit={editItem}
+			onRename={renameItem}
 			onAdd={async (path, note, date) => {
 				await inTurn(() => actions.recordProgress(path, { date, note, checked: false }));
 				await refresh();
@@ -1177,6 +1198,8 @@
 				onAddBranch={(path) => (dialog = { kind: 'new', parent: path })}
 				onDelete={(path) => (dialog = { kind: 'deleteTask', path })}
 				onEditEntry={editItem}
+				onRename={renameItem}
+				onAddLine={addLine}
 				onFinish={finishItem}
 				onTaskDone={finishTask}
 				onStatus={openStatusMenu}

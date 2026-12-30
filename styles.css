@@ -5110,3 +5110,48 @@
 	gap: 8px;
 	margin-top: 14px;
 }
+
+/* Text that is edited where it stands: a click turns it into a box. */
+.pp-view button.pp-inline-text {
+	display: inline;
+	height: auto;
+	padding: 0 3px;
+	margin: 0 -3px;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	box-shadow: none;
+	color: inherit;
+	cursor: text;
+	text-align: left;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+.pp-view button.pp-inline-text:hover {
+	background: var(--background-modifier-hover);
+}
+
+.pp-view input.pp-inline-input {
+	width: 100%;
+	height: 26px;
+	padding: 0 6px;
+	font-size: var(--font-ui-small);
+}
+
+.pp-view button.pp-inline-add {
+	display: inline-flex;
+	font-size: var(--font-ui-small);
+	align-items: center;
+	gap: 4px;
+	margin: 4px 0 2px;
+	color: var(--text-muted);
+}
+
+.pp-view button.pp-inline-add:hover {
+	color: var(--text-normal);
+}
+
+.pp-view input.pp-inline-add-input {
+	margin: 4px 0 2px;
+}

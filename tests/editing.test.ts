@@ -300,6 +300,29 @@ describe('task detail', () => {
 		destroy();
 	});
 
+	it('logs progress and changes its words in the panel, without a window', async () => {
+		const actions = fakeActions();
+		const { target, destroy } = await openParent(actions);
+		button(target.querySelector('.pp-ov-progress')!, '记一条进展').click();
+		flushSync();
+		const box = target.querySelector<HTMLInputElement>('.pp-ov-progress .pp-inline-add-input')!;
+		type(box, '跑完第二轮');
+		box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		for (let i = 0; i < 4; i++) await new Promise((r) => setTimeout(r));
+		flushSync();
+		expect(actions.recordProgress).toHaveBeenCalledWith('T/父.md', expect.objectContaining({ note: '跑完第二轮' }));
+
+		button(target.querySelector('.pp-ov-log')!, '直接改：第一条').click();
+		flushSync();
+		const edit = target.querySelector<HTMLInputElement>('.pp-ov-log .pp-inline-input')!;
+		type(edit, '第一条改过');
+		edit.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		for (let i = 0; i < 4; i++) await new Promise((r) => setTimeout(r));
+		expect(actions.editProgress).toHaveBeenCalledWith('T/父.md', expect.any(Number), expect.objectContaining({ note: '第一条改过' }));
+		expect(target.querySelector('.pp-modal')).toBeNull();
+		destroy();
+	});
+
 	it('edits and deletes a progress entry by index, keeping the status an older one has', async () => {
 		const actions = fakeActions();
 		const { target, destroy } = await openParent(actions);

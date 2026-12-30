@@ -1,5 +1,6 @@
 <script lang="ts">
 	import EntryRow from './EntryRow.svelte';
+	import InlineAdd from './InlineAdd.svelte';
 	import Icon from './Icon.svelte';
 	import PlanRow from './PlanRow.svelte';
 	import { finishedFromPlan, sameEntry } from '../data/plans';
@@ -36,6 +37,10 @@
 		onAddBranch: (path: string) => void;
 		onDelete: (path: string) => void;
 		onEditEntry: (item: LogItem) => void;
+		/** Other words for an entry, typed where it stands. */
+		onRename?: (item: LogItem, text: string) => Promise<void>;
+		/** A plan or a line of progress typed at the end of its list. */
+		onAddLine?: (path: string, kind: 'plan' | 'progress', text: string) => Promise<void>;
 		/** Finishes a plan item. */
 		onFinish: (item: LogItem) => void;
 		/** Marks a task done. */
@@ -70,6 +75,8 @@
 		onAddBranch,
 		onDelete,
 		onEditEntry,
+		onRename,
+		onAddLine,
 		onFinish,
 		onTaskDone,
 		onStatus,
@@ -221,6 +228,7 @@
 				place={isProject && hasBranches ? item.record.task.title : undefined}
 				fresh={isFresh(item)}
 				onEdit={() => onEditEntry(item)}
+				onRename={onRename && ((text: string) => onRename(item, text))}
 				{onProblem}
 				{renderMarkdown}
 			/>
@@ -374,11 +382,13 @@
 				place={isProject && hasBranches ? item.record.task.title : undefined}
 				onFinish={() => onFinish(item)}
 				onEdit={() => onEditEntry(item)}
+				onRename={onRename && ((text: string) => onRename(item, text))}
 				{renderMarkdown}
 			/>
 		{:else}
 			<p class="pp-muted pp-small">{t('planNone')}</p>
 		{/each}
+		{#if onAddLine}<InlineAdd label={t('inlineAddPlan')} placeholder={t('planAddPlaceholder')} onAdd={(text) => onAddLine(task.path, 'plan', text)} />{/if}
 		{#if plans.length > planned.length}<button class="pp-link pp-small pp-ov-openplan" onclick={() => onPlan(task.path)}>{t('planMore', { n: plans.length - planned.length })}</button>{/if}
 		{#if finishedFromPlan(record) && (!top.below || (!isProject && top.below.done === top.below.total))}
 			<button class="pp-btn is-small pp-ov-finish" onclick={() => onTaskDone(task.path)}><Icon name="check" size={13} />{t('planAllDone')}</button>
@@ -390,6 +400,7 @@
 	<!-- ④ what is done, then the problems met -->
 	<section class="pp-ov-progress">
 		<h3>{t('progress')} <span class="pp-muted pp-small">· {progress.length}</span></h3>
+		{#if onAddLine}<InlineAdd label={t('inlineAddProgress')} placeholder={t('inlineAddProgressPlaceholder')} onAdd={(text) => onAddLine(task.path, 'progress', text)} />{/if}
 		{#if progress.length}
 			{@render entryList(logged)}
 			{#if isProject && progress.length > ENTRY_LIMIT}

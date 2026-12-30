@@ -90,6 +90,17 @@ describe('the plan page', () => {
 		expect(target.querySelector('.pp-toast')).toBeNull();
 	});
 
+	it('changes the words of a plan where it stands', async () => {
+		await click('.pp-plan-row .pp-inline-text', '写综述');
+		const box = find('.pp-inline-input') as HTMLInputElement;
+		type(box, '写综述初稿');
+		box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		await settle();
+		expect(body('文献')).toContain('写综述初稿');
+		expect(body('文献')).toContain('- [ ] 2026-12-10 · 写综述初稿\n\t- 先列表\n');
+		expect(target.querySelector('.pp-modal')).toBeNull();
+	});
+
 	it('marks a branch done only when asked, and puts progress back in the plan', async () => {
 		await click('.pp-plan-check');
 		expect(status('文献')).toBe('进行中');
@@ -135,7 +146,7 @@ describe('the plan page', () => {
 
 	it('says who waits for an item, and hands it over', async () => {
 		expect(target.querySelector('.pp-wait')).toBeNull();
-		await click('.pp-plan-text', '写综述');
+		await click('.pp-plan-more', '写综述');
 		type(find('.pp-form-who'), '小王');
 		type(find('.pp-form-wait input[type="date"]'), '2026-12-09');
 		await submit('.pp-modal form');
@@ -159,7 +170,7 @@ describe('the plan page', () => {
 	});
 
 	it('shows on the timeline that somebody stands still', async () => {
-		await click('.pp-plan-text', '写综述');
+		await click('.pp-plan-more', '写综述');
 		type(find('.pp-form-who'), '小王');
 		await submit('.pp-modal form');
 		await click('.pp-tabs button', '时间线');
@@ -318,4 +329,5 @@ describe('waiting on somebody else (v0.12)', () => {
 		expect(body('文献')).toContain('\t- 在等：李老师\n');
 		expect(find('.pp-await').textContent).toContain('李老师');
 	});
+
 });

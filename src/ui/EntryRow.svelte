@@ -4,6 +4,7 @@
 	import { statusLabel, t } from '../i18n';
 	import EntryNotes from './EntryNotes.svelte';
 	import Icon from './Icon.svelte';
+	import InlineText from './InlineText.svelte';
 	import { shortDate } from './timeline/dates';
 	import { awaitingOf, entryText, type LogItem } from './timeline/plans';
 
@@ -18,11 +19,13 @@
 		/** Just logged: highlighted, with its details open. */
 		fresh?: boolean;
 		onEdit: () => void;
+		/** Saves other words for it, typed where it stands. */
+		onRename?: (text: string) => void | Promise<void>;
 		/** Opens the page of a problem. */
 		onProblem?: (key: string) => void;
 		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
 	}
-	let { item, today, color, dated = false, place, fresh = false, onEdit, onProblem, renderMarkdown }: Props = $props();
+	let { item, today, color, dated = false, place, fresh = false, onEdit, onRename, onProblem, renderMarkdown }: Props = $props();
 
 	const entry = $derived(item.entry);
 	const problem = $derived(isProblem(entry));
@@ -41,6 +44,8 @@
 	<div class="pp-entry-body">
 		{#if problem && onProblem}
 			<button type="button" class="pp-link pp-entry-note" title={t('problemOpenPage', { title: text })} onclick={() => onProblem(item.note ? noteKey(item.note) : problemKey(item.record.task.path, entry))}>{text}</button>
+		{:else if onRename && !problem && entry.note}
+			<InlineText {text} class="pp-entry-note" onSave={onRename} />
 		{:else}
 			<span class="pp-entry-note">{text}</span>
 		{/if}
@@ -57,5 +62,5 @@
 		{#if origin}<span class="pp-entry-origin">{origin.date ? t('fromPlan', { date: shortDate(origin.date) }) : t('fromPlanNoDate')}</span>{/if}
 		{#if notes}<EntryNotes text={notes} path={item.record.task.path} startOpen={fresh} {renderMarkdown} />{/if}
 	</div>
-	<button type="button" class="pp-icon-btn is-small" aria-label={t('editFor', { text })} title={t('edit')} onclick={onEdit}><Icon name="pencil" size={13} /></button>
+	<button type="button" class="pp-icon-btn is-small" aria-label={t('editFor', { text })} title={t(onRename ? 'editMore' : 'edit')} onclick={onEdit}><Icon name="pencil" size={13} /></button>
 </li>
