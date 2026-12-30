@@ -4171,11 +4171,12 @@
 }
 
 .pp-plan-check > span {
-	width: 18px;
-	height: 18px;
+	width: 15px;
+	height: 15px;
 	box-sizing: border-box;
 	border: 1.5px solid var(--pp-c, var(--pp-primary));
-	border-radius: 50%;
+	/* A box to tick, so that a plan is not taken for a branch, whose status is a circle. */
+	border-radius: 4px;
 }
 
 .pp-plan-row.is-blocked .pp-plan-check > span {
@@ -5627,4 +5628,87 @@
 .pp-view button.pp-row-plan.pp-row-asks {
 	flex: none;
 	padding: 0 6px;
+}
+
+/* The plan page in three levels: the project heads its card, branches step in by depth, plans sit under their branch. */
+.pp-plan-card h3 {
+	font-size: 18px;
+	font-weight: 700;
+}
+
+.pp-plan-card-head {
+	padding-bottom: 2px;
+}
+
+.pp-plan-aim.is-root {
+	padding-bottom: 10px;
+}
+
+.pp-plan-lane {
+	--pp-in: 0px;
+	margin-left: calc(14px + var(--pp-in));
+	padding: 5px 0;
+	border-top: 1px solid color-mix(in srgb, var(--pp-hairline) 55%, transparent);
+}
+
+.pp-plan-card > .pp-plan-lane:first-of-type {
+	margin-left: 0;
+	padding-left: calc(14px + var(--pp-in));
+	border-top-color: var(--pp-hairline);
+}
+
+.pp-plan-lane-head {
+	padding-left: 0;
+}
+
+.pp-plan-lane.is-sub {
+	border-top-color: transparent;
+	padding-top: 0;
+}
+
+.pp-plan-lane.is-sub h4 {
+	font-weight: 500;
+}
+
+.pp-plan-lane.is-own h4 {
+	font-weight: 500;
+	color: var(--text-muted);
+}
+
+.pp-plan-lane.is-own .pp-status-hit {
+	display: none;
+}
+
+.pp-plan-lane .pp-plan-aim {
+	padding-left: 26px;
+}
+
+/* An aim nobody wrote yet takes no line of its own until the branch is pointed at. */
+@media (hover: hover) {
+	.pp-plan-lane .pp-plan-aim.is-unset:not(:has(form)) {
+		height: 0;
+		overflow: hidden;
+		padding-bottom: 0;
+	}
+
+	.pp-plan-lane:hover > .pp-plan-aim.is-unset,
+	.pp-plan-lane:focus-within > .pp-plan-aim.is-unset {
+		height: auto;
+		padding-bottom: 4px;
+	}
+}
+
+.pp-plan-lane .pp-plan-row {
+	margin-left: 22px;
+	padding-left: 2px;
+	min-height: 34px;
+	border-left: 2px solid color-mix(in srgb, var(--pp-c, var(--pp-primary)) 30%, transparent);
+}
+
+.pp-plan-lane .pp-plan-text {
+	font-size: var(--pp-fs-s);
+}
+
+.pp-plan-lane .pp-plan-add {
+	margin-left: 22px;
 }

@@ -77,7 +77,7 @@ describe('the plan page', () => {
 		expect(find('.pp-tabs .is-active').textContent).toBe('计划1');
 		expect(find('.pp-plan-head').textContent).toContain('逾期 1');
 		expect(find('.pp-plan-aim').textContent).toContain('投出去');
-		expect([...target.querySelectorAll('.pp-plan-lane h4')].map((h) => h.textContent)).toEqual(['项目整体', '文献']);
+		expect([...target.querySelectorAll('.pp-plan-lane h4')].map((h) => h.textContent)).toEqual(['项目自己的计划', '文献']);
 		expect(find('.pp-plan-side').textContent).toContain('读完 18 篇');
 	});
 
