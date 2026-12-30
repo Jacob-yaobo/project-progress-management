@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { orderedLog } from '../src/ui/timeline/structure';
-import { plainLinks } from '../src/data/problems';
+import { plainLinks, setIdea } from '../src/data/problems';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import { TaskStore } from '../src/data/taskStore';
@@ -197,6 +197,14 @@ describe('a problem as a note of its own', () => {
 			['样本够吗', true, []],
 		]);
 		expect(await live.inlineProblems()).toEqual([]);
+
+		// An idea is a title with a longer account under it; lines written by hand under an idea stay as they are.
+		const first = all[0]!;
+		const withMore = setIdea(first.entry, first.ideas[1]!.line, { ...first.ideas[1]!, details: '- 先拿 5 例试\n- 依据是上次的对比' });
+		const again = problemsOf([{ ...first.record, problems: [{ ...first.record.problems!.find((n) => n.path === first.note)!, entry: withMore }] }])[0]!;
+		expect(again.ideas[1]).toMatchObject({ text: '用 CT 确认边界', details: '- 先拿 5 例试\n- 依据是上次的对比' });
+		expect(setIdea(withMore, again.ideas[1]!.line, { ...again.ideas[1]!, text: '用 CT 定边界' }).details).toContain('idea：用 CT 定边界 · 在试 · 2026-12-19 ^idea-3f9a2c\n\t- 先拿 5 例试\n\t- 依据是上次的对比');
+		expect(setIdea(withMore, again.ideas[1]!.line, { ...again.ideas[1]!, details: '' }).details).not.toContain('先拿 5 例试');
 
 		// The line each problem left in the task's log is not shown beside the problem; its status word still counts.
 		const task = (await live.loadAll()).find((r) => r.task.path === 'T/分割.md')!;

@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { IDEA_STATES, type Idea, type IdeaState } from '../../data/problems';
 	import { ideaLabel, t } from '../../i18n';
+	import { detailsFromText, detailsToText } from '../../data/progressLog';
 
 	interface Props {
 		/** `new` asks for the idea only, `settle` for how it ended, `edit` for everything. */
@@ -24,6 +25,8 @@
 	let end = $state(mode === 'edit' && initial.state !== '在试' ? (initial.end ?? initial.date) : today);
 	// svelte-ignore state_referenced_locally
 	let reason = $state(initial.reason ?? '');
+	// svelte-ignore state_referenced_locally
+	let more = $state(detailsToText(initial.details));
 	let error = $state('');
 	let busy = $state(false);
 	let first: HTMLTextAreaElement | undefined = $state();
@@ -43,7 +46,7 @@
 		if (error) return;
 		busy = true;
 		try {
-			await onSubmit({ id: initial.id, text: text.trim(), date, state: ideaState, ...(settled ? { end, reason: reason.trim() } : {}) });
+			await onSubmit({ id: initial.id, text: text.trim().replace(/\s*\n\s*/g, ' '), details: mode === 'settle' ? initial.details : (detailsFromText(more) ?? ''), date, state: ideaState, ...(settled ? { end, reason: reason.trim() } : {}) });
 		} catch {
 			// the view already showed what went wrong; keep what was typed
 		} finally {
@@ -55,7 +58,11 @@
 {#snippet textField()}
 	<label class="pp-form-field">
 		<span>{t('ideaText')}</span>
-		<textarea rows="2" bind:this={first} bind:value={text} placeholder={t('ideaPlaceholder')}></textarea>
+		<textarea rows="1" bind:this={first} bind:value={text} placeholder={t('ideaPlaceholder')}></textarea>
+	</label>
+	<label class="pp-form-field pp-idea-more">
+		<span>{t('ideaMore')}</span>
+		<textarea rows="3" bind:value={more} placeholder={t('ideaMorePlaceholder')}></textarea>
 	</label>
 {/snippet}
 

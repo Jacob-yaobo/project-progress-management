@@ -57,7 +57,7 @@
 		{:else}
 			<span class="pp-entry-note">{plainLinks(text)}</span>
 		{/if}
-		{#if !problem && entry.note}{#if entry.status && entry.status !== '已完成'}<span class="pp-ov-chip-s">{statusLabel(entry.status)}</span>{:else}<span class="pp-ov-chip-s is-done">{statusLabel('已完成')}</span>{/if}{/if}
+		{#if !problem && entry.note && entry.status}<span class="pp-ov-chip-s" class:is-done={entry.status === '已完成'}>{t('statusSet', { status: statusLabel(entry.status) })}</span>{/if}
 		{#if when && onDate && !problem && !(entry.end && entry.end > entry.date)}
 			<span class="pp-entry-place"><InlineDate date={entry.date} label={when} title={t('inlineDateFor', { text })} onSave={onDate} />{place ? ` · ${place}` : ''}</span>
 		{:else if when || place}<span class="pp-entry-place">{[when, place].filter(Boolean).join(' · ')}</span>{/if}
@@ -69,7 +69,7 @@
 				<span class="pp-wait-chip is-stuck pp-await-chip"><Icon name="hourglass" size={12} />{days ? t('awaitChip', { who: awaiting.on, n: days }) : t('awaitChipToday', { who: awaiting.on })}</span>
 			{/if}
 		{/if}
-		{#if origin}<span class="pp-entry-origin">{origin.date ? t('fromPlan', { date: shortDate(origin.date) }) : t('fromPlanNoDate')}</span>{/if}
+		{#if origin?.date}<span class="pp-entry-origin">{t('fromPlan', { date: shortDate(origin.date) })}</span>{/if}
 		{#if notes}<EntryNotes text={notes} path={item.record.task.path} startOpen={fresh} {renderMarkdown} />{/if}
 	</div>
 	<button type="button" class="pp-icon-btn is-small" aria-label={t('editFor', { text })} title={t(onRename ? 'editMore' : 'edit')} onclick={onEdit}><Icon name="pencil" size={13} /></button>
