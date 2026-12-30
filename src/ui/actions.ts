@@ -47,7 +47,13 @@ export interface TaskActions {
 	/** Writes a problem as a note of its own under a task; `entry` is the problem as a log entry would hold it. Returns the note's path. */
 	createProblem: (parent: string, entry: ProgressEntry) => Promise<string>;
 	/** Makes a problem note say what `entry` says. Returns its path, which changes with the title. */
-	saveProblem: (path: string, entry: ProgressEntry) => Promise<string>;
+	saveProblem: (path: string, entry: ProgressEntry, under?: string) => Promise<string>;
+	/** Creates a branch and moves a problem note under it. Returns both paths. */
+	branchFromProblem: (path: string, values: TaskFormValues & { aim?: string }) => Promise<{ branch: string; note: string }>;
+	/** Takes back a branch made from a problem: the branch goes to the trash, the problem note `keep` stays. */
+	dropBranch: (path: string, keep: string) => Promise<void>;
+	/** Hangs a problem note under another task. Returns its path. */
+	moveProblem: (path: string, parent: string) => Promise<string>;
 	deleteProblem: (path: string) => Promise<void>;
 	/** With `withBranches`, its branches (and theirs) are deleted too. */
 	deleteTask: (path: string, withBranches: boolean) => Promise<void>;

@@ -197,7 +197,13 @@ export class TimelineView extends ItemView {
 			setAim: (path, aim) => guard('actSave', () => store.updateTask(path, { aim })),
 			setColor: (path, color) => guard('actSave', () => store.updateTask(path, { color })),
 			createProblem: (parent, entry) => guard('actRecord', () => store.createProblem(parent, entry)),
-			saveProblem: (path, entry) => guard('actEditEntry', () => store.saveProblem(path, entry)),
+			saveProblem: (path, entry, under) => guard('actEditEntry', () => store.saveProblem(path, entry, under)),
+			branchFromProblem: (path, v) =>
+				guard('actCreate', () =>
+					store.branchFromProblem(path, { title: v.title, project: v.project, parent: parentOf(v), status: v.status, start: v.start || undefined, due: v.due || undefined, aim: v.aim }),
+				),
+			dropBranch: (path, keep) => guard('actDeleteTask', () => store.deleteTask(path, false, [keep])),
+			moveProblem: (path, parent) => guard('actSave', () => store.moveProblem(path, parent)),
 			deleteProblem: (path) => guard('actDeleteEntry', () => store.deleteProblem(path)),
 			deleteTask: (path, withBranches) => guard('actDeleteTask', () => store.deleteTask(path, withBranches)),
 			setPriority: (path, priority) => guard('actPriority', () => store.updateTask(path, { priority })),

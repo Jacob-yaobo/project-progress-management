@@ -15,6 +15,7 @@
 		problemsOf,
 		setIdea,
 		setOutcome,
+		settledNote,
 		splitDetails,
 		type Idea,
 		type IdeaState,
@@ -199,7 +200,7 @@
 		| { kind: 'record'; path: string; as: EntryKind; idea?: string }
 		| { kind: 'newIdea' }
 		| { kind: 'editIdea' | 'settleIdea' | 'deleteIdea'; line: number }
-		| { kind: 'settleProblem' }
+		| { kind: 'settleProblem'; branch?: boolean; text?: string }
 		| { kind: 'edit'; path: string }
 		| { kind: 'deleteTask'; path: string }
 		| { kind: 'finishGate'; path: string }
@@ -723,6 +724,46 @@
 			problemOpen = problemKey(path, entry);
 		});
 	}
+	/**
+	 * A problem that was thought through becomes a branch to work on: the
+	 * branch is made beside the problem, under the task it hung from, and the
+	 * problem moves under the branch with its ideas and what was tried,
+	 * solved. `outcome` is left out for a problem that was settled before.
+	 */
+	async function problemToBranch(p: Problem, branch: { title: string; aim: string }, outcome: Omit<Outcome, 'line'> | undefined) {
+		const from = p.record.task.path;
+		const old = p.note;
+		if (!old) return;
+		await run(async () => {
+			const made = await inTurn(async () => {
+				const made = await actions.branchFromProblem(old, { ...newTaskValues(from), title: branch.title, status: '进行中', aim: branch.aim });
+				const note = outcome ? await actions.saveProblem(made.note, setOutcome(p.entry, outcome, langOf(from)), made.branch) : made.note;
+				return { branch: made.branch, note };
+			});
+			problemOpen = undefined;
+			problemFull = false;
+			await refresh();
+			openDetail(made.branch);
+			toast = {
+				text: t('toastToBranchFrom', { title: branch.title }),
+				actions: [
+					undoing(async () => {
+						if (outcome) {
+							// Open again, and without the line that said how it ended.
+							const at = await find(made.note, { date: outcome.date ?? todayDate, note: settledNote(outcome.result, outcome.text, langOf(from)) });
+							if (at >= 0) await actions.deleteProgress(made.note, at);
+						}
+						let back = await actions.moveProblem(made.note, from);
+						if (outcome) back = await actions.saveProblem(back, p.entry, from);
+						await actions.dropBranch(made.branch, back);
+						if (detailPath === made.branch) detailPath = undefined;
+						if (selectedPath === made.branch) selectedPath = undefined;
+						return true;
+					}),
+				],
+			};
+		});
+	}
 	const newIdea = (): Omit<Idea, 'line'> => ({ id: newIdeaId(), text: '', state: '在试', date: todayDate });
 
 	const home = $derived(homePath && todayDate ? projectMap(records, homePath, todayDate) : undefined);
@@ -1094,6 +1135,7 @@
 			onTryText={(i, text) => tryText(problem, i, text)}
 			onIdeaEnd={(i, state, reason) => endIdea(problem, i, state, reason)}
 			onEnd={(result, text) => endProblem(problem, result, text)}
+			onBranch={problem.note ? (text) => (dialog = { kind: 'settleProblem', branch: true, text }) : undefined}
 			onEditEntry={(path, index) => {
 				const entry = logOf(records, path)?.[index];
 				if (entry) dialog = { kind: 'editEntry', path, entry };
@@ -1503,6 +1545,10 @@
 				problem={problem.title}
 				today={todayDate}
 				onSubmit={(outcome, next) => settleProblem(problem, outcome, next)}
+				onBranch={problem.note ? (branch, outcome) => problemToBranch(problem, branch, outcome) : undefined}
+				branch={dialog.branch}
+				text={dialog.text}
+				settled={dialog.branch && problem.outcome ? problem.outcome.text : undefined}
 				onCancel={() => (dialog = undefined)}
 			/>
 		</Modal>
@@ -1527,6 +1573,7 @@
 			onTryText={(i, text) => tryText(problem, i, text)}
 			onIdeaEnd={(i, state, reason) => endIdea(problem, i, state, reason)}
 			onEnd={(result, text) => endProblem(problem, result, text)}
+			onBranch={problem.note ? (text) => (dialog = { kind: 'settleProblem', branch: true, text }) : undefined}
 			onEditEntry={(path, index) => {
 				const entry = logOf(records, path)?.[index];
 				if (entry) dialog = { kind: 'editEntry', path, entry };

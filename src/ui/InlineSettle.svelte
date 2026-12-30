@@ -10,8 +10,10 @@
 		placeholder: string;
 		class?: string;
 		onSave: (value: V, text: string) => void | Promise<void>;
+		/** One more ending that needs a form of its own; it gets what was typed so far. */
+		other?: { label: string; run: (text: string) => void };
 	}
-	let { label, options, placeholder, class: cls = 'pp-link', onSave }: Props = $props();
+	let { label, options, placeholder, class: cls = 'pp-link', onSave, other }: Props = $props();
 
 	let open = $state(false);
 	// svelte-ignore state_referenced_locally
@@ -62,6 +64,15 @@
 			{#each options as o (o.value)}
 				<button type="button" class:is-active={value === o.value} aria-pressed={value === o.value} onclick={() => (value = o.value)}>{o.label}</button>
 			{/each}
+			{#if other}<button
+					type="button"
+					class="pp-inline-settle-other"
+					onclick={() => {
+						const typed = text.trim();
+						close();
+						other.run(typed);
+					}}>{other.label}</button
+				>{/if}
 		</span>
 		<input class="pp-inline-input" class:is-missing={missing} type="text" aria-label={placeholder} {placeholder} bind:value={text} onkeydown={onKey} oninput={() => (missing = false)} use:focus />
 		<button type="button" class="pp-link pp-small pp-inline-settle-cancel" onclick={close}>✕</button>

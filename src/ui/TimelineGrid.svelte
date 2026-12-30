@@ -138,7 +138,8 @@
 
 	/** The note beside a bar comes from the latest entry that is not a plan item. */
 	const lastNote = (log: ProgressEntry[]) => {
-		const last = latestEntry(log);
+		// The latest entry that says something: a change of status alone is what the circle shows, and the line a problem left when it moved to a note of its own is the problem's.
+		const last = latestEntry(log.filter((e) => !e.raised && e.note.trim()));
 		return last ? entryText(last) : '';
 	};
 

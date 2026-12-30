@@ -39,7 +39,8 @@
 	const problem = $derived(isProblem(entry));
 	const parts = $derived(problem ? { rest: entry.details } : splitPlan(entry.details));
 	const notes = $derived(splitDetails({ ...entry, details: parts.rest }).plain);
-	const text = $derived(problem ? problemText(entry.note) : entryText(entry));
+	// The words as written: a [[link]] in them is drawn as one that opens.
+	const text = $derived(problem ? problemText(entry.note) : entry.note || entryText(entry));
 	const origin = $derived(problem ? undefined : splitPlan(entry.details).origin);
 	const deliver = $derived(problem ? undefined : splitPlan(entry.details).deliver);
 	const awaiting = $derived(problem ? undefined : awaitingOf(entry));

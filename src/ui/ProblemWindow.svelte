@@ -35,8 +35,10 @@
 		onTryText?: (idea: TrackedIdea, text: string) => void | Promise<void>;
 		onIdeaEnd?: (idea: TrackedIdea, state: IdeaState, reason: string) => void | Promise<void>;
 		onEnd?: (result: OutcomeResult, text: string) => void | Promise<void>;
+		/** Opens the form that ends the problem as a branch to work on; `text` is what was typed so far. */
+		onBranch?: (text: string) => void;
 	}
-	let { problem, color, onClose, onExpand, onEdit, onSettle, onReopen, onAddIdea, onEditIdea, onTitle, onIdeaText, onSettleIdea, onTry, onEditEntry, onIdeaNew, onTryText, onIdeaEnd, onEnd }: Props = $props();
+	let { problem, color, onClose, onExpand, onEdit, onSettle, onReopen, onAddIdea, onEditIdea, onTitle, onIdeaText, onSettleIdea, onTry, onEditEntry, onIdeaNew, onTryText, onIdeaEnd, onEnd, onBranch }: Props = $props();
 
 	const STATE_CLASS = { 在试: 'is-trying', 采用: 'is-adopted', 关闭: 'is-closed' } as const;
 	const ideas = $derived([...problem.ideas].sort((a, b) => a.date.localeCompare(b.date) || a.line - b.line));
@@ -108,9 +110,10 @@
 		<footer class="pp-window-foot">
 			{#if problem.outcome}
 				<button class="pp-btn" onclick={onReopen}>{t('problemReopen')}</button>
+		{#if onBranch && problem.outcome.result === '解决'}<button class="pp-btn pp-problem-branch" onclick={() => onBranch('')}>{t('toBranchDo')}</button>{/if}
 			{:else}
 				{#if onIdeaNew}<InlineAdd label={t('ideaAdd')} placeholder={t('ideaNewPlaceholder')} class="pp-btn pp-btn-primary pp-idea-add" onAdd={onIdeaNew} />{:else}<button class="pp-btn pp-btn-primary" onclick={onAddIdea}><Icon name="plus" size={15} />{t('ideaAdd')}</button>{/if}
-				{#if onEnd}<InlineSettle label={t('problemSettle')} class="pp-btn pp-problem-settle" options={[{ value: '解决', label: t('problemSolved') }, { value: '换掉', label: t('problemReplaced') }]} placeholder={t('outcomePlaceholder')} onSave={onEnd} />{:else}<button class="pp-btn" onclick={onSettle}>{t('problemSettle')}</button>{/if}
+				{#if onEnd}<InlineSettle label={t('problemSettle')} class="pp-btn pp-problem-settle" options={[{ value: '解决', label: t('problemSolved') }, { value: '换掉', label: t('problemReplaced') }]} placeholder={t('outcomePlaceholder')} onSave={onEnd} other={onBranch && { label: t('problemToBranch'), run: onBranch }} />{:else}<button class="pp-btn" onclick={onSettle}>{t('problemSettle')}</button>{/if}
 			{/if}
 		</footer>
 	</div>

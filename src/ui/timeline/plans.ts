@@ -1,5 +1,6 @@
 /** Plan items as the plan page, the project panel and the timeline show them. Pure functions, so they can be unit tested. */
 import { splitPlan, stuckDays } from '../../data/plans';
+import { plainLinks } from '../../data/problems';
 import { formatEntryLines, isOpenTodo, type ProgressEntry } from '../../data/progressLog';
 import { FINISHED_STATUSES, type TaskRecord } from '../../data/types';
 import { statusLabel, t } from '../../i18n';
@@ -47,7 +48,7 @@ export const loggedItems = (records: TaskRecord[], keep: (entry: ProgressEntry) 
 	logItems(records, (e) => !isOpenTodo(e) && !e.raised && keep(e)).sort((a, b) => lastDay(b.entry).localeCompare(lastDay(a.entry)));
 
 /** What an entry says; one that is nothing but a status says which, e.g. `改为暂停中`. */
-export const entryText = (entry: ProgressEntry): string => entry.note || (entry.status ? t('statusSet', { status: statusLabel(entry.status) }) : '');
+export const entryText = (entry: ProgressEntry): string => plainLinks(entry.note) || (entry.status ? t('statusSet', { status: statusLabel(entry.status) }) : '');
 
 /** What keeps a task from being marked done: its own open plan items, and branches right below it that are still open. */
 export function finishBlockers(records: TaskRecord[], path: string): { plans: LogItem[]; branches: TaskRecord[] } {
