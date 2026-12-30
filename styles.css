@@ -2993,10 +2993,6 @@
 }
 
 /* ---------- project home: one project as a map, today at the top ---------- */
-.pp-view button.pp-row-home + button.pp-row-add {
-	margin-left: 0;
-}
-
 .pp-view button.pp-ov-home {
 	align-self: flex-start;
 }
@@ -4440,42 +4436,6 @@
 	margin-top: 4px;
 }
 
-/* On the timeline */
-.pp-view button.pp-row-plan {
-	flex: none;
-	height: 20px;
-	min-height: 20px;
-	margin-left: auto;
-	padding: 0 8px;
-	border: 1px dashed var(--text-muted);
-	border-radius: 999px;
-	background: none;
-	box-shadow: none;
-	font-size: 11px;
-	font-weight: 500;
-	line-height: 18px;
-	white-space: nowrap;
-	color: var(--text-muted);
-	cursor: pointer;
-}
-
-.pp-view button.pp-row-plan:hover {
-	border-style: solid;
-	color: var(--text-normal);
-}
-
-/* The buttons that show on hover take no room from the name until then. */
-.pp-view button.pp-row-plan ~ button.pp-row-home,
-.pp-view button.pp-row-plan ~ button.pp-row-add {
-	margin-left: 0;
-}
-
-.pp-view .pp-row:not(:hover):not(.is-selected) button.pp-row-plan ~ button:not(:focus-visible) {
-	width: 0;
-	margin-left: -6px;
-	overflow: hidden;
-}
-
 .pp-grid-card {
 	min-width: 0;
 	overflow: hidden;
@@ -4783,14 +4743,6 @@
 	color: var(--text-muted);
 }
 
-/* On a task's row. */
-.pp-view button.pp-row-wait {
-	border: 0;
-	background: var(--pp-red-soft);
-	line-height: 20px;
-	color: color-mix(in srgb, var(--pp-red) 80%, var(--text-normal));
-}
-
 /* In the form. */
 .pp-form-wait {
 	display: flex;
@@ -4834,10 +4786,6 @@
 
 .is-compact button.pp-wait-strip {
 	gap: 10px;
-}
-
-.is-compact button.pp-row-wait {
-	padding: 0 5px;
 }
 
 /* The dashboard's activity card: what was done lately beside what comes next. */
@@ -5571,10 +5519,6 @@
 	margin-top: 0;
 }
 
-.pp-view button.pp-row-plan.pp-row-asks {
-	border-style: solid;
-}
-
 /* A problem in the panel's branch list: a line under its task, beside the task's branches. */
 .pp-view .pp-ov-ask .pp-ov-name {
 	gap: 6px;
@@ -5623,11 +5567,6 @@
 .pp-view .pp-map-tip.is-ask {
 	border: 1.5px dashed var(--pp-c, var(--pp-primary));
 	box-shadow: none;
-}
-
-.pp-view button.pp-row-plan.pp-row-asks {
-	flex: none;
-	padding: 0 6px;
 }
 
 /* The plan page in three levels: the project heads its card, branches step in by depth, plans sit under their branch. */
@@ -5742,4 +5681,115 @@
 .pp-view a.pp-wikilink.is-mark {
 	margin-left: 4px;
 	font-size: var(--pp-fs-xs);
+}
+
+/* ---------- The marks at the end of a timeline row: people waiting, problems, plans ---------- */
+/* One look for all three: a small sign and a number, no frame. Each keeps its own place, so they line up down the column. */
+.pp-view button.pp-mark,
+.pp-view .pp-mark-slot {
+	flex: none;
+	box-sizing: border-box;
+	width: 30px;
+	height: 20px;
+	min-height: 20px;
+	margin: 0;
+}
+
+.pp-view button.pp-mark {
+	display: inline-flex;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 3px;
+	padding: 0 3px;
+	border: 0;
+	border-radius: 5px;
+	background: none;
+	box-shadow: none;
+	font-size: 11px;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+	line-height: 20px;
+	white-space: nowrap;
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.pp-view button.pp-mark:hover,
+.pp-view button.pp-mark:focus-visible {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
+.pp-view button.pp-mark > i {
+	flex: none;
+	box-sizing: border-box;
+	width: 12px;
+	height: 12px;
+	border-radius: 50%;
+	font-style: normal;
+}
+
+/* Problems: the question mark of the legend. */
+.pp-view button.pp-row-asks > i {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	background: var(--pp-primary);
+	color: var(--pp-on-primary);
+	font-size: 9px;
+	font-weight: 700;
+	line-height: 12px;
+}
+
+.pp-view button.pp-row-asks.is-quiet > i {
+	background: var(--text-faint);
+}
+
+/* Plans: the ring of a plan on the timeline, amber once one is overdue. */
+.pp-view button.pp-row-plan > i {
+	width: 10px;
+	height: 10px;
+	margin: 0 1px;
+	border: 1.5px dashed var(--text-muted);
+}
+
+.pp-view button.pp-row-plan.is-late > i {
+	border: 1.5px solid var(--pp-amber);
+}
+
+/* Somebody waiting: as wide as its days need, before the other two. */
+.pp-view button.pp-row-wait {
+	width: auto;
+	background: none;
+	color: color-mix(in srgb, var(--pp-red) 80%, var(--text-normal));
+}
+
+.pp-view button.pp-row-wait:hover,
+.pp-view button.pp-row-wait:focus-visible {
+	background: var(--pp-red-soft);
+	color: color-mix(in srgb, var(--pp-red) 80%, var(--text-normal));
+}
+
+.is-compact button.pp-row-wait {
+	padding: 0 3px;
+}
+
+/* The buttons that show on hover come before the marks and take their room from the name, so the marks never move. */
+.pp-view .pp-label > button.pp-row-add {
+	margin-left: 0;
+}
+
+.pp-view .pp-label > .pp-label-text {
+	flex: 1 1 auto;
+}
+
+.pp-view .pp-row:not(:hover):not(.is-selected) .pp-label > button.pp-row-add:not(:focus-visible) {
+	width: 0;
+	margin-right: -6px;
+	overflow: hidden;
+}
+
+/* In a narrow name column a row that carries marks has no room for the hover buttons too; the panel adds branches as well. */
+.pp-view .pp-label.is-tight:has(> .pp-mark) > button.pp-row-add {
+	display: none;
 }
