@@ -215,7 +215,7 @@ describe('the plan page', () => {
 
 	it('opens from the timeline at the project', async () => {
 		await click('.pp-tabs button', '时间线');
-		await click('.pp-row-plan');
+		await click('.pp-mark.pp-row-plan');
 		expect(find('.pp-tabs .is-active').textContent).toContain('计划');
 		expect(find('.pp-plan-card.is-selected').textContent).toContain('论文');
 	});

@@ -151,11 +151,16 @@
 	const DEFAULT_LABEL = $derived(compact ? 132 : short ? 240 : 300);
 	/** Room for names and bars together; 0 until measured. */
 	let gridWidth = $state(0);
+	/** Whether any row carries a problem or a plan mark, so that every row keeps the same places for them. */
+	const anyAsks = $derived(!!onProblem && rows.some((r) => asksOf.get(r.record.task.path)?.length));
+	const anyPlans = $derived(!!onPlan && rows.some((r) => !stuck.has(r.record.task.path) && r.record.log.some(isOpenTodo)));
 	const fitLabel = (width: number) => clampLabel(width, gridWidth || Infinity, compact);
 	// The edge of the task name column can be dragged; the width is stored when the drag ends.
 	let sizing = $state<{ x: number; start: number; width: number } | undefined>(undefined);
 	const chosenLabel = $derived(sizing?.width ?? labelWidth);
 	const LABEL_WIDTH = $derived(chosenLabel === undefined ? DEFAULT_LABEL : fitLabel(chosenLabel));
+	/** A name column this narrow keeps no empty places for marks a row does not have, and says less in each. */
+	const tight = $derived(LABEL_WIDTH < 260);
 
 	function startSizing(e: PointerEvent) {
 		if (e.button !== 0) return;
@@ -486,6 +491,7 @@
 			>
 				<div
 					class="pp-label"
+					class:is-tight={tight}
 					style:padding-left="{LEAD + row.depth * BRANCH_INDENT}px"
 					title="{task.title}\n{meta(row)}"
 					role="button"
@@ -579,46 +585,6 @@
 							{/if}
 						</div>
 					</div>
-					{#if onPlan && stuck.has(task.path)}
-						{@const n = stuckDays(stuck.get(task.path)!, today)}
-						<button
-							class="pp-row-plan pp-row-wait"
-							aria-label={t('waitRowFor', { title: task.title })}
-							title={t('waitRowFor', { title: task.title })}
-							onclick={(e) => {
-								e.stopPropagation();
-								onPlan(task.path);
-							}}
-							ondblclick={(e) => e.stopPropagation()}>{#if compact}<Icon name="hourglass" size={11} />{:else}{n ? t('waitRow', { n }) : t('waitRowToday')}{/if}</button
-						>
-					{/if}
-					{#if onProblem && asksOf.get(task.path)?.length}
-						{@const all = asksOf.get(task.path)!}
-						{@const shown = shownAsks(task.path).length}
-						<button
-							class="pp-row-plan pp-row-asks"
-							aria-expanded={shown === all.length}
-							aria-label={t('asksChipFor', { title: task.title, n: all.length })}
-							title={shown === all.length ? t('asksFold') : t('asksUnfold', { n: all.length - shown })}
-							onclick={(e) => {
-								e.stopPropagation();
-								toggleAsks(task.path);
-							}}
-							ondblclick={(e) => e.stopPropagation()}>? {all.length}</button
-						>
-					{/if}
-					{#if onPlan && plans && !compact && !stuck.has(task.path)}
-						<button
-							class="pp-row-plan"
-							aria-label={t('planChipFor', { title: task.title, n: plans })}
-							title={t('planOpen')}
-							onclick={(e) => {
-								e.stopPropagation();
-								onPlan(task.path);
-							}}
-							ondblclick={(e) => e.stopPropagation()}>{t('planChip', { n: plans })}</button
-						>
-					{/if}
 					{#if onHome && row.depth === 0 && !row.missingParent}
 						<button
 							class="pp-row-add pp-row-home"
@@ -643,6 +609,53 @@
 							}}
 							ondblclick={(e) => e.stopPropagation()}><Icon name="plus" size={14} /></button
 						>
+					{/if}
+					{#if onPlan && stuck.has(task.path)}
+						{@const n = stuckDays(stuck.get(task.path)!, today)}
+						<button
+							class="pp-mark pp-row-wait"
+							aria-label={t('waitRowFor', { title: task.title })}
+							title={n ? t('waitRow', { n }) : t('waitRowToday')}
+							onclick={(e) => {
+								e.stopPropagation();
+								onPlan(task.path);
+							}}
+							ondblclick={(e) => e.stopPropagation()}><Icon name="hourglass" size={11} />{#if !compact && !tight && n}<span>{t('waitMark', { n })}</span>{/if}</button
+						>
+					{/if}
+					{#if onProblem && asksOf.get(task.path)?.length}
+						{@const all = asksOf.get(task.path)!}
+						{@const shown = shownAsks(task.path).length}
+						<button
+							class="pp-mark pp-row-asks"
+							class:is-quiet={all.every((a) => !!a.outcome)}
+							aria-expanded={shown === all.length}
+							aria-label={t('asksChipFor', { title: task.title, n: all.length })}
+							title={shown === all.length ? t('asksFold') : t('asksUnfold', { n: all.length - shown })}
+							onclick={(e) => {
+								e.stopPropagation();
+								toggleAsks(task.path);
+							}}
+							ondblclick={(e) => e.stopPropagation()}><i aria-hidden="true">?</i><span>{all.length}</span></button
+						>
+					{:else if anyAsks && !tight}
+						<span class="pp-mark-slot"></span>
+					{/if}
+					{#if onPlan && plans && !compact && !stuck.has(task.path)}
+						{@const late = log.filter((e) => isOpenTodo(e) && isLate(e, today)).length}
+						<button
+							class="pp-mark pp-row-plan"
+							class:is-late={late > 0}
+							aria-label={t('planChipFor', { title: task.title, n: plans })}
+							title={late ? t('planMarkLate', { n: plans, late }) : t('planMark', { n: plans })}
+							onclick={(e) => {
+								e.stopPropagation();
+								onPlan(task.path);
+							}}
+							ondblclick={(e) => e.stopPropagation()}><i aria-hidden="true"></i><span>{plans}</span></button
+						>
+					{:else if anyPlans && !compact && !tight}
+						<span class="pp-mark-slot"></span>
 					{/if}
 				</div>
 				<div class="pp-lane" style:width="{scale.width}px">
