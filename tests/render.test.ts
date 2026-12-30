@@ -66,7 +66,8 @@ describe('lists with duplicate progress entries', () => {
 			parentTitle: () => undefined,
 			onOpen: () => {},
 		});
-		expect(target.querySelectorAll('.pp-recent li')).toHaveLength(4);
+		// The two without a word are no work done, so they stay out.
+		expect(target.querySelectorAll('.pp-recent li')).toHaveLength(2);
 		destroy();
 	});
 
@@ -83,7 +84,7 @@ describe('lists with duplicate progress entries', () => {
 			onOpen: () => {},
 		});
 		expect(target.querySelectorAll('.pp-period-group')).toHaveLength(1);
-		expect(target.querySelectorAll('.pp-period-group li')).toHaveLength(4);
+		expect(target.querySelectorAll('.pp-period-group li')).toHaveLength(2);
 		expect(target.querySelector('.pp-period-label')?.textContent).toBe('12月7日 – 12月13日');
 		destroy();
 	});
