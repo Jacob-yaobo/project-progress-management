@@ -17,7 +17,9 @@
 		setOutcome,
 		splitDetails,
 		type Idea,
+		type IdeaState,
 		type Outcome,
+		type OutcomeResult,
 		type Problem,
 		type TrackedIdea,
 	} from '../data/problems';
@@ -832,6 +834,35 @@
 	}
 	const rewordIdea = (p: Problem, i: TrackedIdea, text: string) => quick(async () => void (await writeProblem(p, setIdea(p.entry, i.line, { ...i, text }, langOf(p.record.task.path)))));
 
+	/** A branch by the name typed where it will show. */
+	async function addBranch(path: string, title: string) {
+		await actions.createTask({ ...newTaskValues(path), title });
+		await refresh();
+	}
+	/** A problem by the words typed where the problems are listed; its window stays shut until it is clicked. */
+	async function addProblem(path: string, text: string) {
+		await inTurn(() => actions.createProblem(path, { date: todayDate, note: problemNote(text, langOf(path)) }));
+		await refresh();
+	}
+	const addIdeaText = (p: Problem, text: string) => quick(async () => void (await writeProblem(p, addIdea(p.entry, { ...newIdea(), text }, langOf(p.record.task.path)))));
+	/** What was tried for an idea, typed under it. */
+	async function tryText(p: Problem, i: TrackedIdea, text: string) {
+		const path = p.record.task.path;
+		await quick(() =>
+			inTurn(async () => {
+				const entry = await withIdea(path, { date: todayDate, note: text }, i.key);
+				await actions.recordProgress(p.note ?? path, entry);
+			}),
+		);
+	}
+	const endIdea = (p: Problem, i: TrackedIdea, state: IdeaState, reason: string) => quick(async () => void (await writeProblem(p, setIdea(p.entry, i.line, { ...i, state, end: todayDate, reason }, langOf(p.record.task.path)))));
+	async function endProblem(p: Problem, result: OutcomeResult, text: string) {
+		await quick(async () => {
+			const key = await writeProblem(p, setOutcome(p.entry, { result, date: todayDate, text }, langOf(p.record.task.path)));
+			if (problemOpen === p.key) problemOpen = key;
+		});
+	}
+
 	/** A plan or a line of progress typed at the end of a task's list. */
 	async function addLine(path: string, kind: 'plan' | 'progress', text: string) {
 		const entry: ProgressEntry = kind === 'plan' ? { date: '', note: text, checked: false } : { date: todayDate, note: text };
@@ -1001,6 +1032,8 @@
 				onRecord={(path) => (dialog = { kind: 'record', path, as: 'progress' })}
 				onEdit={(path) => (dialog = { kind: 'edit', path })}
 				onAddBranch={(path) => (dialog = { kind: 'new', parent: path })}
+				onBranchNew={addBranch}
+				onProblemNew={addProblem}
 				onDelete={(path) => (dialog = { kind: 'deleteTask', path })}
 				onEditEntry={editItem}
 				onRename={renameItem}
@@ -1051,6 +1084,10 @@
 			onIdeaText={(i, text) => rewordIdea(problem, i, text)}
 			onSettleIdea={(i) => (dialog = { kind: 'settleIdea', line: i.line })}
 			onTry={(i) => (dialog = { kind: 'record', path: problem.record.task.path, as: 'progress', idea: i.key })}
+			onIdeaNew={(text) => addIdeaText(problem, text)}
+			onTryText={(i, text) => tryText(problem, i, text)}
+			onIdeaEnd={(i, state, reason) => endIdea(problem, i, state, reason)}
+			onEnd={(result, text) => endProblem(problem, result, text)}
 			onEditEntry={(path, index) => {
 				const entry = logOf(records, path)?.[index];
 				if (entry) dialog = { kind: 'editEntry', path, entry };
@@ -1225,10 +1262,7 @@
 				await inTurn(() => actions.recordProgress(path, { date, note, checked: false }));
 				await refresh();
 			}}
-			onAddBranch={async (path, title) => {
-				await actions.createTask({ ...newTaskValues(path), title });
-				await refresh();
-			}}
+			onAddBranch={addBranch}
 			onTaskDone={finishTask}
 			onStatus={openStatusMenu}
 			onAim={setAim}
@@ -1263,6 +1297,7 @@
 			{period}
 			onReorder={reorder}
 			onAddBranch={(path) => (dialog = { kind: 'new', parent: path })}
+			onBranchNew={addBranch}
 			showPriority={display.showPriority}
 			onHome={openHome}
 			onDates={setDates}
@@ -1472,6 +1507,10 @@
 			onIdeaText={(i, text) => rewordIdea(problem, i, text)}
 			onSettleIdea={(i) => (dialog = { kind: 'settleIdea', line: i.line })}
 			onTry={(i) => (dialog = { kind: 'record', path: problem.record.task.path, as: 'progress', idea: i.key })}
+			onIdeaNew={(text) => addIdeaText(problem, text)}
+			onTryText={(i, text) => tryText(problem, i, text)}
+			onIdeaEnd={(i, state, reason) => endIdea(problem, i, state, reason)}
+			onEnd={(result, text) => endProblem(problem, result, text)}
 			onEditEntry={(path, index) => {
 				const entry = logOf(records, path)?.[index];
 				if (entry) dialog = { kind: 'editEntry', path, entry };

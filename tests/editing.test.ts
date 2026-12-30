@@ -75,6 +75,16 @@ function type(el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, va
 	flushSync();
 }
 
+/** Types one line into the only open box under `scope` and presses Enter. */
+async function enterLine(scope: ParentNode, text: string) {
+	const box = scope.querySelector<HTMLInputElement>('input.pp-inline-input')!;
+	box.value = text;
+	box.dispatchEvent(new Event('input', { bubbles: true }));
+	box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+	for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r));
+	flushSync();
+}
+
 /** Opens the ⋯ menu at the bottom of the project panel and picks an item. */
 function menuItem(root: ParentNode, text: string) {
 	root.querySelector<HTMLButtonElement>('.pp-ov-more')!.click();
@@ -219,12 +229,11 @@ describe('task detail', () => {
 	it('adds a branch that inherits the project', async () => {
 		const actions = fakeActions();
 		const { target, destroy } = await openParent(actions);
-		menuItem(target, '添加分支');
-		expect(target.querySelector('.pp-modal-title')?.textContent).toBe('添加分支');
-		const form = target.querySelector<HTMLFormElement>('.pp-modal form')!;
-		expect(field(form, '作为哪个任务的分支').value).toBe('T/父.md');
-		type(field(form, '任务名称'), '补实验');
-		await submit(form);
+		// Typed where the branches are listed, with no window in between.
+		button(target.querySelector('.pp-ov-tree')!, '添加分支').click();
+		flushSync();
+		await enterLine(target.querySelector('.pp-ov-tree')!, '补实验');
+		expect(target.querySelector('.pp-modal')).toBeNull();
 		expect(actions.createTask).toHaveBeenCalledWith(expect.objectContaining({ title: '补实验', parent: 'T/父.md', project: '论文' }));
 		expect(target.querySelector('.pp-detail-title')?.textContent).toBe('父');
 		destroy();
@@ -239,8 +248,10 @@ describe('task detail', () => {
 		flushSync();
 		// the + does not select the row
 		expect(target.querySelector('.pp-detail')).toBeNull();
-		const form = target.querySelector<HTMLFormElement>('.pp-modal form')!;
-		expect(field(form, '作为哪个任务的分支').value).toBe('T/子.md');
+		// A line opens under the row for the name; nothing covers the timeline.
+		expect(target.querySelector('.pp-modal')).toBeNull();
+		await enterLine(target.querySelector('.pp-row-adding')!, '补实验');
+		expect(actions.createTask).toHaveBeenCalledWith(expect.objectContaining({ title: '补实验', parent: 'T/子.md' }));
 		destroy();
 	});
 
@@ -249,8 +260,10 @@ describe('task detail', () => {
 		const { target, destroy } = await openParent(actions);
 		target.querySelector<HTMLButtonElement>('.pp-ov-row')!.click();
 		flushSync();
-		menuItem(target, '添加分支');
-		expect(field(target.querySelector<HTMLFormElement>('.pp-modal form')!, '作为哪个任务的分支').value).toBe('T/子.md');
+		button(target.querySelector('.pp-ov-tree')!, '添加分支').click();
+		flushSync();
+		await enterLine(target.querySelector('.pp-ov-tree')!, '再补一个');
+		expect(actions.createTask).toHaveBeenCalledWith(expect.objectContaining({ title: '再补一个', parent: 'T/子.md' }));
 		destroy();
 	});
 
@@ -626,11 +639,10 @@ describe('problems and ideas', () => {
 		v.click('.pp-ask-dot');
 		expect(v.target.querySelector('.pp-window-title')?.textContent).toBe('边界不准');
 		expect(v.target.querySelector('.pp-grid')).not.toBeNull();
+		// An idea, an attempt and an ending are each one line typed where they stand.
 		v.click('.pp-window-foot button', '提出 idea');
-		await v.save();
-		expect(v.target.querySelector('.pp-form-error')?.textContent).toBe('请写下这个 idea。');
-		v.type(0, '用 CT');
-		await v.save();
+		await enterLine(v.target.querySelector('.pp-window-foot')!, '用 CT');
+		expect(v.target.querySelector('.pp-modal')).toBeNull();
 		expect(v.notes.get('T/A.md')).toMatch(/\t- idea：用 CT · 在试 · 2026-12-12 \^idea-[a-z0-9]{6}\n/);
 		expect(v.target.querySelector('.pp-window-idea')?.textContent).toContain('用 CT');
 
@@ -640,8 +652,9 @@ describe('problems and ideas', () => {
 		expect(v.target.querySelector('.pp-grid')).toBeNull();
 
 		v.click('.pp-idea-actions button', '记一次尝试');
-		v.type(0, '重画 5 例');
-		await v.save();
+		await enterLine(v.target.querySelector('.pp-idea-actions')!, '重画 5 例');
+		v.target.querySelector<HTMLInputElement>('.pp-idea-actions input')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		flushSync();
 		expect(v.notes.get('T/A.md')).toMatch(/重画 5 例\n\t- 属于：\[\[A#\^idea-[a-z0-9]{6}\|用 CT\]\]\n/);
 		expect(v.target.querySelector('.pp-idea-tries')?.textContent).toContain('重画 5 例');
 
@@ -653,10 +666,10 @@ describe('problems and ideas', () => {
 		expect(v.target.querySelector('.pp-idea-tries')?.textContent).toContain('重画 6 例');
 
 		v.click('.pp-idea-actions button', '收束');
-		await v.save();
-		expect(v.target.querySelector('.pp-form-error')?.textContent).toContain('原因');
-		v.type(0, '对得上');
-		await v.save();
+		// Without a reason nothing is saved.
+		await enterLine(v.target.querySelector('.pp-inline-settle')!, '');
+		expect(v.notes.get('T/A.md')).toContain('用 CT · 在试');
+		await enterLine(v.target.querySelector('.pp-inline-settle')!, '对得上');
 		expect(v.notes.get('T/A.md')).toContain('用 CT · 采用 · 2026-12-12 · 对得上 ^idea-');
 
 		// Renaming the problem keeps its page open and its ideas in place.
@@ -667,15 +680,12 @@ describe('problems and ideas', () => {
 		expect(v.target.querySelector('.pp-home-title')?.textContent).toBe('边界怎么定');
 		expect(v.target.querySelectorAll('.pp-idea')).toHaveLength(1);
 
-		// Replacing the question logs the new one and opens it.
+		// The question is replaced: which ending, and why, on one line.
 		v.click('.pp-topbar button', '收束问题');
-		v.click('.pp-kind button', '换掉');
-		v.type(0, '先不分病灶');
-		v.type(1, '按区域行不行');
-		await v.save();
-		expect(v.target.querySelector('.pp-home-title')?.textContent).toBe('按区域行不行');
+		v.click('.pp-inline-settle button', '问题换掉了');
+		await enterLine(v.target.querySelector('.pp-inline-settle')!, '先不分病灶');
 		expect(v.notes.get('T/A.md')).toContain('\t- 结论：换掉 · 2026-12-12 · 先不分病灶');
-		expect(v.target.querySelectorAll('.pp-ask')).toHaveLength(2);
+		expect(v.target.querySelector('.pp-stage-outcome')?.textContent).toContain('先不分病灶');
 		v.destroy();
 	});
 

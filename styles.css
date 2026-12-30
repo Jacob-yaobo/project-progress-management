@@ -5304,3 +5304,46 @@
 	max-height: calc(100vh - 24px);
 	overflow: auto;
 }
+
+/* An ending written where it stands: the pick, then one line of why. */
+.pp-view .pp-inline-settle {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	flex: 1 1 100%;
+	min-width: 0;
+}
+
+.pp-view .pp-inline-settle input.pp-inline-input {
+	flex: 1 1 160px;
+	min-width: 120px;
+}
+
+.pp-view input.pp-inline-input.is-missing {
+	border-color: var(--text-error);
+}
+
+.pp-view .pp-window-foot input.pp-inline-add-input,
+.pp-view .pp-home-bar input.pp-inline-add-input {
+	flex: 1 1 200px;
+	min-width: 140px;
+	margin: 0;
+}
+
+/* The line under a row of the timeline where a new branch gets its name. */
+.pp-view .pp-row.pp-row-adding .pp-label {
+	cursor: default;
+	padding-right: 8px;
+}
+
+.pp-view .pp-row.pp-row-adding .pp-label input.pp-inline-input {
+	width: 100%;
+}
+
+.pp-view .pp-row-adding-hint {
+	position: sticky;
+	left: 12px;
+	align-self: center;
+	white-space: nowrap;
+}

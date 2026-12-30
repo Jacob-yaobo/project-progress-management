@@ -38,6 +38,9 @@
 		onRecord: (path: string) => void;
 		onEdit: (path: string) => void;
 		onAddBranch: (path: string) => void;
+		/** A branch, or a problem, by the words typed where the list ends. */
+		onBranchNew?: (path: string, title: string) => void | Promise<void>;
+		onProblemNew?: (path: string, text: string) => void | Promise<void>;
 		onDelete: (path: string) => void;
 		onEditEntry: (item: LogItem) => void;
 		/** Other words for an entry, typed where it stands. */
@@ -86,6 +89,8 @@
 		onRecord,
 		onEdit,
 		onAddBranch,
+		onBranchNew,
+		onProblemNew,
 		onDelete,
 		onEditEntry,
 		onRename,
@@ -351,7 +356,7 @@
 	{/if}
 
 	<!-- ② branches -->
-	{#if isProject || hasBranches}
+	{#if isProject || hasBranches || onBranchNew}
 		<section class="pp-ov-tree">
 			<div class="pp-ov-head">
 				<h3>{t('ovBranches')} <span class="pp-muted pp-small">· {branches.length}</span></h3>
@@ -391,6 +396,7 @@
 					{/each}
 				</ul>
 			{/if}
+			{#if onBranchNew}<InlineAdd label={t('addBranch')} placeholder={t('planBranchName')} onAdd={(title) => onBranchNew(task.path, title)} />{/if}
 		</section>
 	{/if}
 
@@ -439,10 +445,11 @@
 			<p class="pp-muted pp-small">{t('progressNone')}</p>
 		{/if}
 	</section>
-	{#if problems.length}
+	{#if problems.length || onProblemNew}
 		<section class="pp-ov-problems">
 			<h3>{t('problems')} <span class="pp-muted pp-small">· {problems.length}</span></h3>
 			{@render entryList(problems)}
+			{#if onProblemNew}<InlineAdd label={t('inlineAddProblem')} placeholder={t('inlineAddProblemPlaceholder')} onAdd={(text) => onProblemNew(task.path, text)} />{/if}
 		</section>
 	{/if}
 
@@ -485,7 +492,7 @@
 			{#if menuOpen}
 				<div class="pp-ov-pop" role="menu">
 					<button role="menuitem" onclick={menu(() => onEdit(task.path))}>{isProject ? t('ovEditProject') : t('dialogEditTask')}</button>
-					<button role="menuitem" onclick={menu(() => onAddBranch(task.path))}>{t('addBranch')}</button>
+					{#if !onBranchNew}<button role="menuitem" onclick={menu(() => onAddBranch(task.path))}>{t('addBranch')}</button>{/if}
 					{#if !finished}<button role="menuitem" onclick={menu(() => onTaskDone(task.path))}>{t('markTaskDone')}</button>{/if}
 					<button role="menuitem" onclick={menu(() => openNote(task.path))}>{t('openNote')}</button>
 					{#if exportMarkdown}<button role="menuitem" class="pp-copy-md" title={t('copyMarkdownHint')} onclick={copyMarkdown}>{t('copyMarkdown')}</button>{/if}

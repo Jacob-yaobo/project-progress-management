@@ -52,6 +52,8 @@
 		below?: ReadonlyMap<string, BranchCount>;
 		/** Adds a branch under a task; shown as a + at the end of a row on hover. */
 		onAddBranch?: (path: string) => void;
+		/** Adds a branch by the name typed in a line under the row; with it, the + opens that line instead of a form. */
+		onBranchNew?: (path: string, title: string) => void | Promise<void>;
 		/** Opens a project's home page; shown at the end of a top-level row on hover. */
 		onHome?: (path: string) => void;
 		/** Saves other days for a task, after an end of its bar was dragged; due is '' for none. */
@@ -88,6 +90,7 @@
 		colors = new Map<string, string>(),
 		period,
 		onAddBranch,
+		onBranchNew,
 		onHome,
 		onDates,
 		onEntryDate,
@@ -195,6 +198,36 @@
 
 	// Dragging on the lane: an end of a bar moves the task's start or due day, a plan's dot moves its day.
 	type Pull = { path: string; what: 'start' | 'due' | 'entry'; from: number; days: number; entry?: ProgressEntry };
+	// ---- A branch added by typing its name under the row it grows from. ----
+	let branching = $state('');
+	let branchTitle = $state('');
+	let branchBusy = false;
+	function startBranch(path: string) {
+		branching = path;
+		branchTitle = '';
+	}
+	async function branchKey(event: KeyboardEvent) {
+		if (event.key === 'Escape') {
+			event.stopPropagation();
+			branching = '';
+		} else if (event.key === 'Enter' && !event.isComposing) {
+			event.preventDefault();
+			const title = branchTitle.trim();
+			if (!title || branchBusy || !onBranchNew) return;
+			branchBusy = true;
+			try {
+				await onBranchNew(branching, title);
+				// Stays open for the next one, as every "+" line does.
+				branchTitle = '';
+			} catch {
+				// the view already showed what went wrong; keep what was typed
+			} finally {
+				branchBusy = false;
+			}
+		}
+	}
+	const focusNow = (el: HTMLInputElement) => el.focus();
+
 	let pull = $state.raw<Pull | undefined>(undefined);
 	const pulled = (path: string, what: Pull['what'], entry?: ProgressEntry) => (pull && pull.path === path && pull.what === what && (!entry || pull.entry === entry) ? pull.days * scale.dayWidth : 0);
 
@@ -551,7 +584,8 @@
 							title={t('addBranch')}
 							onclick={(e) => {
 								e.stopPropagation();
-								onAddBranch(task.path);
+								if (onBranchNew) startBranch(task.path);
+								else onAddBranch(task.path);
 							}}
 							ondblclick={(e) => e.stopPropagation()}><Icon name="plus" size={14} /></button
 						>
@@ -658,6 +692,14 @@
 					{/if}
 				</div>
 			</div>
+			{#if branching === task.path}
+				<div class="pp-row pp-row-adding" style:--pp-c={colors.get(task.path)}>
+					<div class="pp-label" style:padding-left="{LEAD + (row.depth + 1) * BRANCH_INDENT}px">
+						<input class="pp-inline-input" type="text" aria-label={t('planBranchName')} placeholder={t('planBranchName')} bind:value={branchTitle} onkeydown={branchKey} onblur={() => !branchTitle.trim() && (branching = '')} use:focusNow />
+					</div>
+					<div class="pp-lane" style:width="{scale.width}px"><span class="pp-muted pp-small pp-row-adding-hint">{t('inlineBranchHint', { title: task.title })}</span></div>
+				</div>
+			{/if}
 		{/each}
 	</div>
 </div>

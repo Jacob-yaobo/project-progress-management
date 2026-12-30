@@ -7,8 +7,10 @@
 		placeholder: string;
 		/** Adds one; the box stays open for the next. */
 		onAdd: (text: string) => void | Promise<void>;
+		/** Classes of the button that opens it, when it should not look like a small link. */
+		class?: string;
 	}
-	let { label, placeholder, onAdd }: Props = $props();
+	let { label, placeholder, onAdd, class: cls = 'pp-link pp-small pp-inline-add' }: Props = $props();
 
 	let open = $state(false);
 	let value = $state('');
@@ -45,5 +47,5 @@
 {#if open}
 	<input class="pp-inline-input pp-inline-add-input" type="text" aria-label={label} {placeholder} bind:value onkeydown={onKey} onblur={() => !value.trim() && (open = false)} use:focus />
 {:else}
-	<button type="button" class="pp-link pp-small pp-inline-add" onclick={() => (open = true)}><Icon name="plus" size={13} />{label}</button>
+	<button type="button" class={cls} onclick={() => (open = true)}><Icon name="plus" size={13} />{label}</button>
 {/if}
