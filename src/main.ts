@@ -80,6 +80,12 @@ export default class ProjectProgressPlugin extends Plugin {
 		});
 
 		this.addCommand({
+			id: 'quick-entry',
+			name: t('cmdQuickEntry'),
+			callback: () => void this.withView((view) => view.quickEntry()),
+		});
+
+		this.addCommand({
 			id: 'problems-to-notes',
 			name: t('cmdProblemsToNotes'),
 			callback: () => void this.problemsToNotes(),

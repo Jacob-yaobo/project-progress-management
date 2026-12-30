@@ -302,6 +302,16 @@ describe('task detail', () => {
 		destroy();
 	});
 
+	it('opens the one entry form from the top bar, on the task that is open', async () => {
+		const actions = fakeActions();
+		const { target, destroy } = await openParent(actions);
+		button(target.querySelector('.pp-topbar')!, '记一笔').click();
+		flushSync();
+		expect(target.querySelector('.pp-modal-title')?.textContent).toBe('记一笔');
+		expect(target.querySelector<HTMLSelectElement>('.pp-modal select')?.value).toBe('T/父.md');
+		destroy();
+	});
+
 	it('logs progress and changes its words in the panel, without a window', async () => {
 		const actions = fakeActions();
 		const { target, destroy } = await openParent(actions);

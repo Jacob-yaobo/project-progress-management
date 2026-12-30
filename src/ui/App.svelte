@@ -910,6 +910,17 @@
 	/** True while some shown task still has its branches open: the switch then collapses. */
 	const expandedSome = $derived(anyExpanded(rows, collapsed));
 
+	/**
+	 * "记一笔", the one way in from every page: the form for a plan, progress or
+	 * a problem, on the task that is open, else the one picked last.
+	 */
+	export function quickEntry(as: EntryKind = page === 'plan' && !homePath && !problemOpen ? 'plan' : 'progress') {
+		if (dialog) return;
+		const open = [problem?.record.task.path, detailPath, homePath, page === 'plan' ? planPath : undefined, selectedPath].find((p) => p && byPath.has(p));
+		const path = open ?? roots[0]?.task.path;
+		dialog = path ? { kind: 'record', path, as } : { kind: 'new' };
+	}
+
 	/** Closes every task that has branches, leaving only top-level projects. */
 	export function collapseAll() {
 		page = 'timeline';
@@ -977,6 +988,7 @@
 			}}
 			onProject={openHome}
 			onBack={() => closeHome()}
+			onRecord={() => quickEntry()}
 			onShow={(path) => closeHome(path)}
 			onProblem={openProblem}
 			{renderMarkdown}
@@ -1079,7 +1091,8 @@
 			<Icon name={expandedSome ? 'chevrons-down-up' : 'chevrons-up-down'} size={15} />
 			<span class="pp-visually-hidden">{expandedSome ? t('collapseAll') : t('expandAll')}</span>
 		</button>
-		<button class="pp-btn pp-btn-primary" onclick={() => (dialog = { kind: 'new' })}><Icon name="plus" size={15} /><span class="pp-btn-label">{t('newTask')}</span></button>
+		<button class="pp-btn pp-new-task" class:pp-btn-primary={!records.length} onclick={() => (dialog = { kind: 'new' })}><Icon name="plus" size={15} /><span class="pp-btn-label">{t('newTask')}</span></button>
+		{#if records.length}<button class="pp-btn pp-btn-primary pp-quick-entry" onclick={() => quickEntry()}><Icon name="pencil-line" size={15} /><span class="pp-btn-label">{t('record')}</span></button>{/if}
 		{/if}
 	</header>
 
