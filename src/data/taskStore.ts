@@ -118,6 +118,15 @@ export class TaskStore {
 		return records;
 	}
 
+	/** The problem notes that hang under the task at `path`. */
+	private problemFilesOf(path: string): TFile[] {
+		return this.app.vault.getMarkdownFiles().filter((file) => {
+			if (!this.isProblemNote(file)) return false;
+			const link = parseLinkTarget(this.app.metadataCache.getFileCache(file)?.frontmatter?.parent);
+			return !!link && this.app.metadataCache.getFirstLinkpathDest(link, file.path)?.path === path;
+		});
+	}
+
 	private isProblemNote(file: TFile): boolean {
 		return this.isInFolder(file) && this.app.metadataCache.getFileCache(file)?.frontmatter?.type === 'problem';
 	}
@@ -552,8 +561,17 @@ export class TaskStore {
 		if (!name) throw new Error('Task title is empty.');
 		if (isNameOrNumbered(file.basename, name)) return path;
 		const children = this.getChildren(path);
+		const problems = this.problemFilesOf(path);
 		const target = this.freePath(file.parent?.path ?? this.folder, name);
 		await this.app.fileManager.renameFile(file, target);
+		// Problem notes follow their task: the link is rewritten here, as for branches. They keep
+		// their own names, which the task's log links to.
+		for (const note of problems) {
+			const link = this.linkTo(target, note.path);
+			await this.app.fileManager.processFrontMatter(note, (fm: Record<string, unknown>) => {
+				fm.parent = link;
+			});
+		}
 		for (const child of children) {
 			const childFile = this.app.vault.getFileByPath(child.path);
 			if (!childFile) continue;
@@ -581,7 +599,10 @@ export class TaskStore {
 				for (const t of tasks) if (t.parent === paths[i] && !paths.includes(t.path)) paths.push(t.path);
 			}
 		}
+		// The problems of a task go with it: without the task they would show nowhere.
+		const notes = paths.flatMap((p) => this.problemFilesOf(p));
 		for (const p of paths.reverse()) await this.app.fileManager.trashFile(this.requireFile(p));
+		for (const note of notes) await this.app.fileManager.trashFile(note);
 	}
 
 	// ----- helpers -----

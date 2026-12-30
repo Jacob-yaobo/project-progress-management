@@ -176,4 +176,18 @@ describe('a problem as a note of its own', () => {
 		]);
 		expect(await live.inlineProblems()).toEqual([]);
 	});
+
+	it('follows its task when the task is renamed, and goes with it when it is deleted', async () => {
+		const vault = new FakeVault().add('T/分割.md', { type: 'task', title: '分割', project: '实验A', status: '进行中', start: '2026-12-01' }, LOG);
+		const store = new TaskStore(vault.app(), () => 'T');
+		const note = await store.createProblem('T/分割.md', { date: '2026-12-12', note: '问题：边界不准' });
+		vault.settle();
+		const renamed = await store.renameTask('T/分割.md', '分割二');
+		vault.settle();
+		expect(vault.fm(note)?.parent).toBe('[[分割二]]');
+		expect((await store.loadAll()).find((r) => r.task.path === renamed)?.problems?.map((p) => p.title)).toEqual(['边界不准']);
+		await store.deleteTask(renamed);
+		expect(vault.notes.has(note)).toBe(false);
+	});
+
 });
