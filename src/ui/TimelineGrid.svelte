@@ -1,11 +1,11 @@
 <script lang="ts">
 	import Icon from './Icon.svelte';
-	import { shortDate, toDay } from './timeline/dates';
+	import { addDays, isDate, shortDate, toDay } from './timeline/dates';
 	import type { Period } from './timeline/period';
 	import { makeScale, timelineRange, type Zoom } from './timeline/scale';
 	import { activityOf, entryKind, isGroupOnly, readyToFinish, type BranchCount } from './timeline/structure';
 	import type { Row } from './timeline/tree';
-	import { PRIORITIES } from '../data/types';
+	import { PRIORITIES, type Task } from '../data/types';
 	import { isProblem, noteKey, problemKey } from '../data/problems';
 	import { sameEntry } from '../data/plans';
 	import { isOpenTodo, latestEntry, type ProgressEntry } from '../data/progressLog';
@@ -54,6 +54,10 @@
 		onAddBranch?: (path: string) => void;
 		/** Opens a project's home page; shown at the end of a top-level row on hover. */
 		onHome?: (path: string) => void;
+		/** Saves other days for a task, after an end of its bar was dragged; due is '' for none. */
+		onDates?: (path: string, start: string, due: string) => void;
+		/** Saves another day for a plan item, after its dot was dragged. */
+		onEntryDate?: (path: string, entry: ProgressEntry, date: string) => void;
 		/** Opens a problem's page, from its mark on the bar. */
 		onProblem?: (key: string) => void;
 		/** Opens the plan page at a task; without it, rows do not show how much is planned. */
@@ -85,6 +89,8 @@
 		period,
 		onAddBranch,
 		onHome,
+		onDates,
+		onEntryDate,
 		onProblem,
 		onPlan,
 		stuck = new Map<string, string>(),
@@ -186,6 +192,37 @@
 	const groupOf = (row: Row) => row.record.task.parent ?? '';
 	let dragPath = $state<string | undefined>(undefined);
 	let drop = $state<{ path: string; after: boolean } | undefined>(undefined);
+
+	// Dragging on the lane: an end of a bar moves the task's start or due day, a plan's dot moves its day.
+	type Pull = { path: string; what: 'start' | 'due' | 'entry'; from: number; days: number; entry?: ProgressEntry };
+	let pull = $state.raw<Pull | undefined>(undefined);
+	const pulled = (path: string, what: Pull['what'], entry?: ProgressEntry) => (pull && pull.path === path && pull.what === what && (!entry || pull.entry === entry) ? pull.days * scale.dayWidth : 0);
+
+	function startPull(event: PointerEvent, path: string, what: Pull['what'], entry?: ProgressEntry) {
+		if (event.button > 0) return;
+		event.preventDefault();
+		event.stopPropagation();
+		(event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+		pull = { path, what, from: event.clientX, days: 0, entry };
+	}
+
+	function movePull(event: PointerEvent) {
+		if (pull) pull = { ...pull, days: Math.round((event.clientX - pull.from) / scale.dayWidth) };
+	}
+
+	function endPull(task: Task) {
+		const p = pull;
+		pull = undefined;
+		if (!p || !p.days) return;
+		if (p.what === 'entry' && p.entry) onEntryDate?.(p.path, p.entry, addDays(p.entry.date, p.days));
+		else if (p.what === 'start') {
+			const start = addDays(task.start, p.days);
+			if (!task.due || start <= task.due) onDates?.(p.path, start, task.due ?? '');
+		} else if (p.what === 'due' && task.due) {
+			const due = addDays(task.due, p.days);
+			if (due >= task.start) onDates?.(p.path, task.start, due);
+		}
+	}
 
 	function startDrag(event: PointerEvent, path: string) {
 		if (event.button > 0) return;
@@ -523,8 +560,9 @@
 				<div class="pp-lane" style:width="{scale.width}px">
 					<div class="pp-today-line is-faint" style:left="{todayCenter - 1}px"></div>
 					{#if span}
-						{@const left = scale.x(span[0])}
-						{@const width = Math.max(scale.dayWidth, scale.x(span[1]) - left + scale.dayWidth)}
+						{@const canPull = !!onDates && !task.done && isDate(task.start) && span[0] === task.start}
+						{@const left = scale.x(span[0]) + pulled(task.path, 'start')}
+						{@const width = Math.max(scale.dayWidth, scale.x(span[1]) + pulled(task.path, 'due') - left + scale.dayWidth)}
 						{@const cn = row.depth > 0 ? connector(index, task.parent, left) : undefined}
 						{#if cn}
 							<div
@@ -564,6 +602,15 @@
 										style:left="{parts.blocked}px"
 									></span>{/if}{#if parts.paused !== undefined}<span class="pp-bar-pause" style:left="{parts.paused}px"></span>{/if}</button
 							>
+							{#if canPull}
+								<span role="presentation" class="pp-bar-grip is-start" style:left="{left - 3}px" title={t('dragStart')} aria-hidden="true" onpointerdown={(e) => startPull(e, task.path, 'start')} onpointermove={movePull} onpointerup={() => endPull(task)} onpointercancel={() => (pull = undefined)}></span>
+								{#if task.due && span[1] === task.due}
+									<span role="presentation" class="pp-bar-grip is-end" style:left="{left + width - 5}px" title={t('dragDue')} aria-hidden="true" onpointerdown={(e) => startPull(e, task.path, 'due')} onpointermove={movePull} onpointerup={() => endPull(task)} onpointercancel={() => (pull = undefined)}></span>
+								{/if}
+								{#if pull && pull.path === task.path && pull.what !== 'entry' && pull.days}
+									<span class="pp-pull-tip" style:left="{pull.what === 'start' ? left : left + width}px">{shortDate(addDays(pull.what === 'start' ? task.start : (task.due ?? task.start), pull.days))}</span>
+								{/if}
+							{/if}
 						{/if}
 						{#each log as entry, i (i)}
 							{#if entry.end && entry.date >= span[0]}
@@ -581,7 +628,11 @@
 									onclick={() => onProblem(problemKey(task.path, entry))}>?</button
 								>
 							{:else if entry.date >= span[0] && entry.date <= span[1]}
+								{#if onEntryDate && isOpenTodo(entry) && isDate(entry.date)}
+									<span role="slider" tabindex="-1" aria-valuenow={toDay(entry.date)} aria-label={t('dragPlan')} class="pp-dot is-{entryKind(entry)} {dotState(entry, task.path)} is-pullable" style:left="{scale.x(entry.date) + scale.dayWidth / 2 - 5 + pulled(task.path, 'entry', entry)}px" title="{pull?.entry === entry ? addDays(entry.date, pull.days) : entry.date} {t('planDot')} {entryText(entry)} · {t('dragPlan')}" onpointerdown={(e) => startPull(e, task.path, 'entry', entry)} onpointermove={movePull} onpointerup={() => endPull(task)} onpointercancel={() => (pull = undefined)}></span>
+								{:else}
 								<span class="pp-dot is-{entryKind(entry)} {dotState(entry, task.path)}" style:left="{scale.x(entry.date) + scale.dayWidth / 2 - 5}px" title="{entry.date}{entry.end ? ` → ${entry.end}` : ''} {isOpenTodo(entry) ? `${t('planDot')} ` : ''}{entryText(entry)}"></span>
+								{/if}
 							{/if}
 						{/each}
 						{#each row.record.problems ?? [] as note (note.path)}

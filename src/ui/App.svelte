@@ -1211,6 +1211,8 @@
 			onAddBranch={(path) => (dialog = { kind: 'new', parent: path })}
 			showPriority={display.showPriority}
 			onHome={openHome}
+			onDates={setDates}
+			onEntryDate={(path, entry, date) => { const record = byPath.get(path); if (record) void dateItem({ key: '', record, entry, index: -1 }, date); }}
 			onProblem={openProblem}
 			onPlan={openPlan}
 			stuck={stuckSince}
