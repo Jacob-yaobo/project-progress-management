@@ -193,7 +193,7 @@
 						{@const task = lane.record.task}
 						{@const items = planItems([lane.record])}
 						{@const done = lane.record.log.filter((e) => !isOpenTodo(e) && !isProblem(e) && !e.raised).length}
-						<div class="pp-plan-lane" style:--pp-c={colors.get(task.path)} data-lane={task.path}>
+						<div class="pp-plan-lane" class:is-own={!lane.depth} class:is-sub={lane.depth > 1} style:--pp-c={colors.get(task.path)} style:--pp-in="{Math.max(0, lane.depth - 1) * 22}px" data-lane={task.path}>
 							<div class="pp-plan-lane-head">
 								<button type="button" class="pp-status-hit" aria-haspopup="menu" title={t('statusChange', { status: statusLabel(task.status) })} onclick={(e) => { e.stopPropagation(); onStatus(task.path, e.currentTarget); }}><StatusMark status={task.status} /></button>
 								<h4>{lane.depth ? branchName(p.rows, lane) : t('planWhole')}</h4>
@@ -207,7 +207,7 @@
 									<button type="button" class="pp-icon-btn is-small pp-plan-plus" aria-label={t('planAddFor', { title: task.title })} title={t('planAdd')} onclick={() => startAdd(task.path)}><Icon name="plus" size={15} /></button>
 								{/if}
 							</div>
-							{#if lane.depth}<div class="pp-plan-aim"><AimLine {task} onSave={(aim) => onAim(task.path, aim)} /></div>{/if}
+							{#if lane.depth}<div class="pp-plan-aim" class:is-unset={!task.aim}><AimLine {task} onSave={(aim) => onAim(task.path, aim)} /></div>{/if}
 							{#each items as item (item.key)}{@render row(item)}{/each}
 							{#if adding === task.path}
 								<form
