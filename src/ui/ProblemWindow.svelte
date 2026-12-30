@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { detailLines } from '../data/problems';
 	import type { IdeaState, OutcomeResult, Problem, TrackedIdea } from '../data/problems';
 	import { ideaLabel, statusLabel, t } from '../i18n';
 	import Icon from './Icon.svelte';
 	import InlineAdd from './InlineAdd.svelte';
 	import InlineSettle from './InlineSettle.svelte';
+	import MoreText from './MoreText.svelte';
 	import InlineText from './InlineText.svelte';
 	import { shortDate } from './timeline/dates';
 
@@ -73,7 +73,7 @@
 				<strong>{problem.outcome.result === '解决' ? t('problemSolved') : t('problemReplaced')}{problem.outcome.date ? ` · ${shortDate(problem.outcome.date)}` : ''}</strong>
 				{problem.outcome.text}
 			</p>
-			{#if problem.outcome.details}<details class="pp-idea-more-text pp-outcome-more-text"><summary>{detailLines(problem.outcome.details)[0]}</summary><div>{#each detailLines(problem.outcome.details).slice(1) as l, n (n)}<p>{l}</p>{/each}</div></details>{/if}
+			{#if problem.outcome.details}<MoreText text={problem.outcome.details} class="pp-outcome-more-text" />{/if}
 		{/if}
 
 		<div class="pp-window-ideas">
@@ -84,7 +84,7 @@
 						{#if onIdeaText}<InlineText text={i.text} class="pp-window-idea-name" onSave={(text) => onIdeaText(i, text)} /><button class="pp-icon-btn is-small" aria-label={t('ideaEdit')} title={t('ideaEdit')} onclick={() => onEditIdea(i)}><Icon name="pencil" size={13} /></button>{:else}<button class="pp-window-idea-name" title={t('ideaEdit')} onclick={() => onEditIdea(i)}>{i.text}</button>{/if}
 						<span class="pp-window-state">{ideaLabel(i.state)}{i.end ? ` · ${shortDate(i.end)}` : ''}</span>
 					</div>
-					{#if i.details}<details class="pp-idea-more-text"><summary aria-label={t('ideaMoreShow', { text: i.text })}>{detailLines(i.details)[0]}</summary><div>{#each detailLines(i.details).slice(1) as l, n (n)}<p>{l}</p>{/each}</div></details>{/if}
+					{#if i.details}<MoreText text={i.details} />{/if}
 					{#if i.reason}<p class="pp-window-reason">{i.reason}</p>{/if}
 					<ul class="pp-window-tries">
 						{#each i.attempts as a (a.record.task.path + a.index)}
