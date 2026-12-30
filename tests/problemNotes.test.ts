@@ -39,6 +39,9 @@ function open(vault: FakeVault) {
 		createProblem: saved((parent: string, entry: Parameters<TaskStore['createProblem']>[1]) => store.createProblem(parent, entry)),
 		saveProblem: saved(store.saveProblem.bind(store)),
 		deleteProblem: saved(store.deleteProblem.bind(store)),
+		branchFromProblem: saved((path: string, v: Parameters<TaskActions['branchFromProblem']>[1]) => store.branchFromProblem(path, { title: v.title, project: v.project, parent: v.parent || undefined, status: v.status, start: v.start || undefined, aim: v.aim })),
+		moveProblem: saved(store.moveProblem.bind(store)),
+		dropBranch: saved((path: string, keep: string) => store.deleteTask(path, false, [keep])),
 	} as unknown as TaskActions;
 	const target = document.createElement('div');
 	document.body.appendChild(target);
@@ -152,6 +155,78 @@ describe('a problem as a note of its own', () => {
 		await v.click('.pp-window-foot button', '重新打开');
 		expect(vault.fm(renamed)?.status).toBe('还在想');
 		expect(vault.fm(renamed)?.done).toBeUndefined();
+	});
+
+	it('hangs straight under the project and becomes a branch once it is thought through', async () => {
+		const vault = new FakeVault()
+			.add('T/数据平台.md', { type: 'task', title: '数据平台', project: '数据平台', status: '进行中', start: '2026-12-01' }, LOG)
+			.add('T/数据平台-接入.md', { type: 'task', title: '接入', project: '数据平台', parent: '[[数据平台]]', status: '进行中', start: '2026-12-02' }, LOG);
+		const v = open(vault);
+		await v.settle();
+		// Asked on the project itself, with no branch in between.
+		await v.click('.pp-row[data-row="T/数据平台.md"] .pp-label');
+		await v.click('.pp-ov-record');
+		await v.click('.pp-kind button', '问题');
+		v.type(0, '怎么写成文章');
+		await v.save();
+		const asked = 'T/数据平台-怎么写成文章.md';
+		expect(vault.fm(asked)).toMatchObject({ type: 'problem', parent: '[[数据平台]]', status: '还在想' });
+		await v.click('.pp-window-foot button', '提出 idea');
+		await enterLine(v.find('.pp-window-foot'), '先写方法学短文');
+		await v.click('.pp-window-close');
+		// It has a line of its own right under the project, beside the project's branches.
+		expect(v.find('.pp-row-ask .pp-name').textContent).toBe('怎么写成文章');
+		const rows = [...v.target.querySelectorAll('.pp-row:not(.pp-row-head)')].map((r) => r.querySelector('.pp-name, .pp-task-title')?.textContent);
+		expect(rows.slice(0, 2)).toEqual(['数据平台', '怎么写成文章']);
+
+		// Thought through: it ends as a branch to work on.
+		await v.click('.pp-row-ask .pp-label');
+		await v.click('.pp-window-foot button', '收束问题');
+		await v.click('.pp-inline-settle button', '开始做，建成分支');
+		const name = v.find('.pp-outcome-branch input') as HTMLInputElement;
+		expect(name.value).toBe('怎么写成文章');
+		name.value = '写方法学文章';
+		name.dispatchEvent(new Event('input', { bubbles: true }));
+		v.type(0, '先投一篇方法学短文');
+		expect((v.find('.pp-outcome-aim input') as HTMLInputElement).value).toBe('先投一篇方法学短文');
+		await v.save();
+
+		const branch = 'T/数据平台-写方法学文章.md';
+		const moved = 'T/写方法学文章-怎么写成文章.md';
+		expect(vault.fm(branch)).toMatchObject({ type: 'task', title: '写方法学文章', project: '数据平台', parent: '[[数据平台]]', status: '进行中', start: '2026-12-12', aim: '先投一篇方法学短文' });
+		expect(vault.notes.has(asked)).toBe(false);
+		expect(vault.fm(moved)).toMatchObject({ type: 'problem', title: '怎么写成文章', project: '数据平台', parent: '[[数据平台-写方法学文章]]', status: '解决', done: '2026-12-12' });
+		// The problem keeps its ideas and says in its own log how it ended; the branch's log starts with that.
+		expect(body(vault, moved)).toMatch(/## idea\n\n- 先写方法学短文 · 在试 · 2026-12-12 \^idea-[a-z0-9]{6}\n\n## 进度记录\n\n- 2026-12-12 · 解决 · 先投一篇方法学短文\n?$/);
+		expect(body(vault, branch)).toBe(`${LOG}- 2026-12-12 · 问题解决：[[写方法学文章-怎么写成文章|怎么写成文章]]，先投一篇方法学短文\n`);
+		expect(body(vault, 'T/数据平台.md')).toBe(LOG);
+		// The branch is open in the panel, with the solved problem under it.
+		expect(v.find('.pp-ov-tree .pp-ov-ask').textContent).toContain('怎么写成文章');
+		expect(v.target.querySelector('.pp-row[data-row="T/数据平台-写方法学文章.md"]')).not.toBeNull();
+
+		// Beside the branch's bar the link reads as its words.
+		expect(v.find('.pp-row[data-row="T/数据平台-写方法学文章.md"] .pp-bar-note').textContent?.trim()).toBe('问题解决：怎么写成文章，先投一篇方法学短文');
+
+		// Undone, everything is as before.
+		await v.click('.pp-toast button', '撤销');
+		await v.settle();
+		expect(vault.notes.has(branch)).toBe(false);
+		expect(vault.notes.has(moved)).toBe(false);
+		expect(vault.fm(asked)).toMatchObject({ type: 'problem', parent: '[[数据平台]]', status: '还在想' });
+		expect(vault.fm(asked)?.done).toBeUndefined();
+		expect(body(vault, asked)).toMatch(/^## idea\n\n- 先写方法学短文 · 在试 · 2026-12-12 \^idea-[a-z0-9]{6}\n\n## 进度记录\n*$/);
+	});
+
+	it('says beside a bar what was last written, not a bare change of status nor the line a moved problem left', async () => {
+		const vault = new FakeVault()
+			.add('T/分割.md', { type: 'task', title: '分割', project: '实验A', status: '暂停中', start: '2026-12-01' }, `${LOG}- 2026-12-11 · 暂停中\n- 2026-12-10 · 提出问题：[[分割-边界不准|边界不准]]\n- 2026-12-05 · 跑通了，见 [[记录|第 3 次记录]]\n`)
+			.add('T/分割-边界不准.md', { type: 'problem', title: '边界不准', project: '实验A', parent: '[[分割]]', status: '还在想', start: '2026-12-10' }, LOG)
+			.add('T/标注.md', { type: 'task', title: '标注', project: '实验A', status: '进行中', start: '2026-12-01' }, `${LOG}- 2026-12-03 · 进行中\n`);
+		const v = open(vault);
+		await v.settle();
+		expect(v.find('.pp-row[data-row="T/分割.md"] .pp-bar-note').textContent?.trim()).toBe('跑通了，见 第 3 次记录');
+		// Nothing written yet: nothing beside the bar.
+		expect(v.find('.pp-row[data-row="T/标注.md"] .pp-bar-note').textContent?.trim()).toBe('');
 	});
 
 	it('reads a problem note written by hand', async () => {

@@ -31,6 +31,8 @@ export interface NewTask {
 	priority?: Priority;
 	/** Finish date; setting it marks the task done. */
 	done?: string;
+	/** What it is meant to achieve. */
+	aim?: string;
 }
 
 export type TaskPatch = Partial<Pick<Task, 'project' | 'status' | 'start' | 'due' | 'order' | 'done'>> & {
@@ -228,6 +230,7 @@ export class TaskStore {
 			fm.start = input.start ?? today();
 			if (input.due) fm.due = input.due;
 			if (input.priority) fm.priority = writePriority(input.priority, lang);
+			if (input.aim?.trim()) fm.aim = input.aim.trim();
 			applyDone(fm, input.done);
 		});
 		return file;
@@ -389,11 +392,12 @@ export class TaskStore {
 	 * to the log of the task it belongs to. Returns its path, which changes
 	 * with the title.
 	 */
-	async saveProblem(path: string, entry: ProgressEntry): Promise<string> {
+	async saveProblem(path: string, entry: ProgressEntry, under?: string): Promise<string> {
 		const file = this.requireFile(path);
 		const fm = this.app.metadataCache.getFileCache(file)?.frontmatter ?? {};
 		const linkText = parseLinkTarget(fm.parent);
-		const parent = linkText ? this.app.metadataCache.getFirstLinkpathDest(linkText, path)?.path : undefined;
+		// `under` names the task it hangs under when it was only just moved there.
+		const parent = under ?? (linkText ? this.app.metadataCache.getFirstLinkpathDest(linkText, path)?.path : undefined);
 		const was = readProblemStatus(fm.status);
 		const lang: NoteLang = (parent && this.noteLang(parent)) || getLang();
 		let write = noteFromEntry(entry, '', lang);
@@ -430,6 +434,43 @@ export class TaskStore {
 			return at >= 0 ? replaceProgressEntry(content, at, said) : insertProgressEntry(content, said, lang);
 		});
 		if (first && parent) await this.recordProgress(parent, { date: said.date, note: settledBack(outcome.result, path, write.title, outcome.text, this.noteLang(parent)) });
+	}
+
+	/**
+	 * Hangs a problem note under another task: its `parent` and `project` are
+	 * rewritten and the note is named after its new task. `as` gives the
+	 * task's title and project when its note was only just created. Returns
+	 * the note's path.
+	 */
+	async moveProblem(path: string, parent: string, as?: { title: string; project: string }): Promise<string> {
+		const file = this.requireFile(path);
+		if (!this.isProblemNote(file)) throw new Error(`Not a problem note: ${path}`);
+		const owner = as ?? this.getTask(parent);
+		if (!owner) throw new Error(`Task note not found: ${parent}`);
+		const link = this.linkTo(parent, path);
+		let title = '';
+		await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
+			fm.parent = link;
+			fm.project = owner.project;
+			title = parseTitle(fm.title) ?? '';
+		});
+		const name = taskNoteName(title || file.basename, owner.title);
+		if (!title || !name || isNameOrNumbered(file.basename, name)) return path;
+		const target = this.freePath(file.parent?.path ?? this.folder, name);
+		await this.app.fileManager.renameFile(file, target);
+		return target;
+	}
+
+	/**
+	 * A problem that was thought through becomes a branch to work on: the
+	 * branch is created where `input` says and the problem note, with its
+	 * ideas and its log, moves under it. Returns both paths.
+	 */
+	async branchFromProblem(path: string, input: NewTask): Promise<{ branch: string; note: string }> {
+		if (!this.isProblemNote(this.requireFile(path))) throw new Error(`Not a problem note: ${path}`);
+		const branch = (await this.createTask(input)).path;
+		const note = await this.moveProblem(path, branch, { title: parseTitle(input.title) ?? input.title, project: input.project });
+		return { branch, note };
 	}
 
 	/** Moves a problem note to the trash, following the user's trash setting. */
@@ -599,7 +640,7 @@ export class TaskStore {
 	 * `withBranches`, all of its branches (and theirs) go too; otherwise they
 	 * stay and show as having a missing parent.
 	 */
-	async deleteTask(path: string, withBranches = false): Promise<void> {
+	async deleteTask(path: string, withBranches = false, keep: string[] = []): Promise<void> {
 		const paths = [path];
 		if (withBranches) {
 			const tasks = this.listTasks();
@@ -608,7 +649,8 @@ export class TaskStore {
 			}
 		}
 		// The problems of a task go with it: without the task they would show nowhere.
-		const notes = paths.flatMap((p) => this.problemFilesOf(p));
+		// `keep` names problem notes that were only just moved away and stay.
+		const notes = paths.flatMap((p) => this.problemFilesOf(p)).filter((n) => !keep.includes(n.path));
 		for (const p of paths.reverse()) await this.app.fileManager.trashFile(this.requireFile(p));
 		for (const note of notes) await this.app.fileManager.trashFile(note);
 	}
