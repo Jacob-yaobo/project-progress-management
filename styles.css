@@ -5495,3 +5495,136 @@
 .pp-view .pp-next-text button.pp-inline-text {
 	font: inherit;
 }
+
+/* A problem as a branch of the map: the same card as a branch, marked with "?". */
+.pp-view .pp-map-tip.is-ask {
+	border-style: dashed;
+}
+
+.pp-view .pp-map-ask {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 18px;
+	height: 18px;
+	margin-right: 6px;
+	border-radius: 50%;
+	background: var(--pp-primary);
+	color: var(--pp-on-primary);
+	font-size: 12px;
+	font-weight: 700;
+	vertical-align: 1px;
+}
+
+/* A problem on the timeline: a line of its own under its task, from the day it was raised to the day it was settled. */
+.pp-view .pp-row.pp-row-ask .pp-label {
+	color: var(--text-muted);
+}
+
+.pp-view .pp-row.pp-row-ask .pp-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: var(--pp-fs-s);
+}
+
+.pp-view .pp-ask-mark {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	background: var(--pp-primary);
+	color: var(--pp-on-primary);
+	font-size: 11px;
+	font-weight: 700;
+}
+
+.pp-view .pp-row.pp-row-ask.is-settled .pp-ask-mark {
+	background: var(--text-faint);
+}
+
+.pp-view button.pp-ask-bar {
+	position: absolute;
+	top: 50%;
+	height: 8px;
+	min-height: 0;
+	margin-top: -4px;
+	padding: 0;
+	border: 1.5px dashed var(--pp-primary);
+	border-radius: 4px;
+	background: color-mix(in srgb, var(--pp-primary) 10%, transparent);
+	box-shadow: none;
+	cursor: pointer;
+}
+
+.pp-view .pp-row.pp-row-ask.is-settled button.pp-ask-bar {
+	border-style: solid;
+	border-color: var(--text-faint);
+	background: var(--background-modifier-border);
+}
+
+.pp-view .pp-ask-text .pp-marks {
+	margin-top: 0;
+}
+
+.pp-view button.pp-row-plan.pp-row-asks {
+	border-style: solid;
+}
+
+/* A problem in the panel's branch list: a line under its task, beside the task's branches. */
+.pp-view .pp-ov-ask .pp-ov-name {
+	gap: 6px;
+}
+
+.pp-view .pp-ov-ask.is-settled .pp-ov-title-text {
+	color: var(--text-muted);
+}
+
+.pp-view .pp-ov-ask.is-settled .pp-ask-mark {
+	background: var(--text-faint);
+}
+
+.pp-view .pp-ov-ask .pp-ov-state {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	font-size: var(--pp-fs-xs);
+	color: var(--text-muted);
+}
+
+.pp-view .pp-ov-ask .pp-marks {
+	margin-top: 0;
+	flex-wrap: nowrap;
+}
+
+.pp-view .pp-ov-adds {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px 14px;
+}
+
+.pp-view .pp-ov-adds input.pp-inline-add-input {
+	flex: 1 1 100%;
+}
+
+.pp-view .pp-lane .pp-ask-text {
+	position: absolute;
+	top: 50%;
+	transform: translateY(-50%);
+	white-space: nowrap;
+	font-size: var(--pp-fs-xs);
+	color: var(--text-muted);
+}
+
+.pp-view .pp-map-tip.is-ask {
+	border: 1.5px dashed var(--pp-c, var(--pp-primary));
+	box-shadow: none;
+}
+
+.pp-view button.pp-row-plan.pp-row-asks {
+	flex: none;
+	padding: 0 6px;
+}

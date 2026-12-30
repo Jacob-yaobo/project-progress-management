@@ -207,6 +207,13 @@ export function setOutcome(entry: ProgressEntry, outcome: Omit<Outcome, 'line'> 
 }
 
 const lastDay = (e: ProgressEntry) => (e.end && e.end > e.date ? e.end : e.date);
+/** The note a `提出问题：[[note|title]]` line points to: what moving a problem to its own note leaves in the task's log. */
+export const raisedLink = (entry: ProgressEntry): string | undefined =>
+	/^(?:提出问题|problem raised)\s*[：:]\s*\[\[([^\]|#]+)(?:[|#][^\]]*)?\]\]\s*$/i.exec(entry.note.trim())?.[1]?.trim().replace(/^.*\//, '');
+
+/** Text with `[[note|shown]]` and `[[note]]` links as the words they show. */
+export const plainLinks = (text: string): string => text.replace(/\[\[([^\]|]*?)(?:\|([^\]]*))?\]\]/g, (_, to: string, shown?: string) => (shown ?? to.replace(/^.*\//, '').replace(/#\^?/, ' › ')).trim());
+
 export const problemKey = (path: string, entry: ProgressEntry) => `${path}\n${entry.date}\n${entry.note}`;
 /** The key of a problem kept as a note. */
 export const noteKey = (path: string) => `note\n${path}`;

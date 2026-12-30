@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { t } from '../i18n';
+	import { plainLinks } from '../data/problems';
 
 	interface Props {
 		text: string;
@@ -54,5 +55,5 @@
 {#if editing}
 	<input class="pp-inline-input" type="text" aria-label={t('inlineEditFor', { text })} bind:value onkeydown={onKey} onblur={commit} use:focus />
 {:else}
-	<button type="button" class="pp-inline-text {cls}" aria-label={t('inlineEditFor', { text })} title={t('inlineEditHint')} onclick={start}>{text}</button>
+	<button type="button" class="pp-inline-text {cls}" aria-label={t('inlineEditFor', { text })} title={t('inlineEditHint')} onclick={start}>{plainLinks(text)}</button>
 {/if}

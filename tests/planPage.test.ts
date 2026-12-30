@@ -39,7 +39,8 @@ const submit = async (selector: string) => {
 beforeEach(async () => {
 	vault = new FakeVault()
 		.add('T/论文.md', { type: 'task', title: '论文', status: '进行中', start: '2026-12-01', aim: '投出去', aim_by: '2027-01-10' })
-		.add('T/文献.md', { type: 'task', title: '文献', status: '进行中', start: '2026-12-01', parent: '[[论文]]' }, `${LOG}- [ ] 2026-12-10 · 写综述\n\t- 先列表\n- 2026-12-05 · 读完 18 篇\n`);
+		.add('T/文献.md', { type: 'task', title: '文献', status: '进行中', start: '2026-12-01', parent: '[[论文]]' }, `${LOG}- [ ] 2026-12-10 · 写综述\n\t- 先列表\n- 2026-12-05 · 读完 18 篇\n`)
+		.add('T/海报.md', { type: 'task', title: '海报', status: '已完成', start: '2026-11-01', done: '2026-11-20' });
 	const store = new TaskStore(vault.app(), () => 'T');
 	const saved =
 		<A extends unknown[], R>(write: (...args: A) => Promise<R>) =>
@@ -185,6 +186,16 @@ describe('the plan page', () => {
 		type(find('.pp-wait-row select'), 'stuck');
 		await settle();
 		expect(body('文献')).toContain('\t- 交付给：小王 · 停住 2026-12-12\n');
+
+		// With another project picked the item is not listed, and the board stays as a place to add one.
+		const pick = find('.pp-project-pick') as HTMLSelectElement;
+		type(pick, 't:T/海报.md');
+		await settle();
+		expect(target.querySelector('.pp-wait-row')).toBeNull();
+		expect(find('.pp-wait').textContent).toContain('记一件');
+		type(pick, '');
+		await settle();
+		expect(find('.pp-wait-row').textContent).toContain('小王');
 
 		await click('.pp-wait-give');
 		expect(body('文献')).toContain('- [x] 2026-12-12 · 写综述\n\t- 原定：2026-12-10\n\t- 交付给：小王\n\t- 先列表\n');

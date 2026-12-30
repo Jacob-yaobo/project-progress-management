@@ -117,12 +117,13 @@
 		opened = {};
 		onDensity(d);
 	}
-	const leafKey = (c: MapColumn, l: MapLeaf) => `${c.record.task.path}\n${l.index}\n${l.day}`;
+	const leafKey = (c: MapColumn, l: MapLeaf) => `${c.key}\n${l.index}\n${l.day}\n${l.title ?? l.entry?.note ?? ''}`;
 	/** A problem opens its own page; any other leaf with details unfolds. */
 	const canOpen = (l: MapLeaf) => !l.problem && l.lines.length > 0 && density !== 'all';
 	const openProblems = $derived(map.problems.filter((p) => !p.outcome));
 
 	function leafTitle(l: MapLeaf): string {
+		if (l.title) return l.title;
 		if (l.problem) return l.problem.title;
 		return l.entry?.note || (l.kind === 'done' ? t('homeDone') : statusLabel(l.entry?.status ?? ''));
 	}
@@ -188,7 +189,7 @@
 				forks.push({ d: `M${tx} ${floor(map.begin)}V26`, cls: 'is-trunk', width: 7 }, { d: `M${tx - 8} 34L${tx} 24L${tx + 8} 34`, cls: 'is-trunk', width: 5 });
 				return;
 			}
-			const { status } = c.record.task;
+			const { status } = c;
 			const width = c.depth === 1 ? 6 : 4;
 			const cardTop = (box(cards[i]?.querySelector('.pp-map-tip'))?.top ?? 0) + 22;
 			const root = `M${x - 12} ${y}Q${x} ${y} ${x} ${y - 12}`;
@@ -239,7 +240,7 @@
 			<button class="pp-leaf-main" title="{shortDate(l.day)} {leafTitle(l)}" aria-label={l.problem ? t('problemOpenPage', { title: l.problem.title }) : leafTitle(l)} onclick={() => (l.problem ? onProblem(l.problem.key) : pickDensity('titles'))}></button>
 		</div>
 	{:else}
-	{#if onRename && l.entry && !l.problem && l.entry.note}
+	{#if onRename && l.entry && !l.problem && !c.problem && l.entry.note}
 	<div class="pp-leaf is-{l.kind} is-editable" data-kind={l.kind}>
 		<div class="pp-leaf-main" role="group">
 			<span class="pp-leaf-title"><InlineText text={l.entry.note} onSave={(text) => onRename(c.record, l.entry!, text)} />{#if onDate && isDate(l.entry.date) && !l.entry.end}<InlineDate date={l.entry.date} label={shortDate(l.entry.date)} title={t('inlineDateFor', { text: l.entry.note })} class="pp-leaf-day" onSave={(date) => onDate(c.record, l.entry!, date)} />{/if}</span>
@@ -275,7 +276,7 @@
 				{#each shown as line, i (i)}<span class="pp-leaf-line" class:is-full={density === 'all'}>{line}</span>{/each}
 				{#if more}<span class="pp-leaf-note">{t('homeMore')}</span>{/if}
 			{/if}
-			{#if l.problem}<ProblemMarks problem={l.problem} />{/if}
+			{#if l.problem && l.kind === 'problem'}<ProblemMarks problem={l.problem} />{/if}
 		</svelte:element>
 		{#if open && density !== 'all' && l.entry?.details}
 			<div class="pp-leaf-details markdown-rendered" use:markdown={{ text: l.entry.details, path: c.record.task.path }}></div>
@@ -332,10 +333,16 @@
 			</svg>
 
 			<div class="pp-map-day is-now"><strong>{t('homeNow')}</strong>{shortDate(today)} {weekdayName(weekday(toDay(today)))}</div>
-			{#each map.columns as c, i (c.record.task.path)}
+			{#each map.columns as c, i (c.key)}
 				{@const tk = c.record.task}
 				<div class="pp-map-cell is-now" data-card={i} style:--pp-c={colorOf(c)}>
-					{#if i > 0 || trunkWide}
+					{#if c.problem}
+						<!-- A problem is a branch of the task it was raised in, marked with "?". -->
+						<div class="pp-map-tip is-sub is-ask" class:is-quiet={!!c.problem.outcome}>
+							<button class="pp-map-name" title={t('problemOpenPage', { title: c.problem.title })} onclick={() => onProblem(c.problem!.key)}><span class="pp-map-ask" aria-hidden="true">?</span>{c.problem.title}</button>
+							<p><ProblemMarks problem={c.problem} /></p>
+						</div>
+					{:else if i > 0 || trunkWide}
 						<div class="pp-map-tip" class:is-sub={c.depth > 1} class:is-quiet={tk.status === '未开始' || tk.status === '已取消'}>
 							{#if onTitle && !dotsOnly}
 								<div class="pp-map-name is-inline"><InlineText text={tk.title} onSave={(title) => onTitle(tk.path, title)} /><button class="pp-icon-btn is-small pp-map-open" aria-label={t('homeShowInTimeline', { title: tk.title })} title={t('homeShowInTimeline', { title: tk.title })} onclick={() => onShow(tk.path)}><Icon name="panel-right" size={13} /></button></div>
@@ -366,9 +373,9 @@
 			{#each map.rows as row (row.date)}
 				{#if row.gap}<div class="pp-map-gap">{t('homeGap', { n: row.gap })}</div>{/if}
 				<div class="pp-map-day" data-day={row.date}><strong>{shortDate(row.date)}</strong>{weekdayName(weekday(toDay(row.date)))}</div>
-				{#each map.columns as c, i (c.record.task.path)}
+				{#each map.columns as c, i (c.key)}
 					<div class="pp-map-cell" data-col={i} style:--pp-c={colorOf(c)}>
-						{#each leavesOn(c, row.date) as l (l.index)}{@render leaf(c, l)}{/each}
+						{#each leavesOn(c, row.date) as l, n (n)}{@render leaf(c, l)}{/each}
 					</div>
 				{/each}
 			{/each}

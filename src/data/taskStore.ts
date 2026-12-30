@@ -14,7 +14,7 @@ import {
 	type ProgressLog,
 } from './progressLog';
 import { readEntries, statusFromLog } from './plans';
-import { noteEntry, noteFromEntry, problemsOf, settledBack, settledIndex, settledNote, splitDetails, joinDetails, ideaRef } from './problems';
+import { raisedLink, noteEntry, noteFromEntry, problemsOf, settledBack, settledIndex, settledNote, splitDetails, joinDetails, ideaRef } from './problems';
 import { parseColor, parsePriority, type Priority, type ProblemNote, type Task, type TaskRecord, type TaskStatus } from './types';
 import { readProblemStatus, readStatus, statusLang, writePriority, writeProblemStatus, writeStatus, type NoteLang } from './words';
 import { getLang } from '../i18n';
@@ -114,6 +114,14 @@ export class TaskStore {
 			const note = await this.toProblem(file);
 			const owner = note && byPath.get(note.parent);
 			if (note && owner) (owner.problems ??= []).push(note.problem);
+		}
+		for (const r of records) {
+			if (!r.problems?.length) continue;
+			const names = new Set(r.problems.map((p) => p.path.replace(/^.*\//, '').replace(/\.md$/, '')));
+			for (const e of r.log) {
+				const to = raisedLink(e);
+				if (to && names.has(to)) e.raised = true;
+			}
 		}
 		return records;
 	}

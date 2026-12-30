@@ -463,6 +463,10 @@
 	const waiting = $derived(waitingItems(records));
 	/** What I handed to somebody else and wait for. */
 	const awaiting = $derived(awaitingItems(records));
+	// With one project picked, what is waited for is that project's only, like everything else on the page.
+	const inFilter = (items: LogItem[]) => (project === ALL_PROJECTS ? items : items.filter((i) => planRoots.some((r) => r.task.path === projectRootOf(records, i.record.task.path))));
+	const waitingShown = $derived(inFilter(waiting));
+	const awaitingShown = $derived(inFilter(awaiting));
 	/** Everyone named so far as waiting for something, now or before. */
 	const people = $derived([...new Set(records.flatMap((r) => r.log.flatMap((e) => [splitPlan(e.details).deliver?.to, splitPlan(e.details).awaiting?.on].filter((x): x is string => !!x))))].sort());
 	/** Since when somebody stands still, per task shown; a folded task answers for its branches. */
@@ -1250,11 +1254,12 @@
 			{records}
 			roots={planRoots}
 			group={planGroup}
-			{waiting}
+			waiting={waitingShown}
+			waitingElsewhere={waiting.length > waitingShown.length}
 			{waitPlace}
 			onStuck={setStuck}
 			onAddWaiting={recordOnPlan}
-			{awaiting}
+			awaiting={awaitingShown}
 			onBack={markBack}
 			selected={planRoot}
 			today={todayDate}
@@ -1282,7 +1287,7 @@
 	{:else}
 		<div class="pp-main" class:has-side={overview && !sheet} class:is-resizing={!!resizing} style:--pp-side-width="{shownSide}px">
 		<div class="pp-main-col">
-		<WaitingStrip items={waiting} {awaiting} today={todayDate} limit={compact ? 1 : overview && !sheet ? 2 : 3} onOpen={() => openPlan()} />
+		<WaitingStrip items={waitingShown} awaiting={awaitingShown} today={todayDate} limit={compact ? 1 : overview && !sheet ? 2 : 3} onOpen={() => openPlan()} />
 		<TimelineGrid
 			{rows}
 			{colors}
@@ -1306,6 +1311,7 @@
 			onReorder={reorder}
 			onAddBranch={(path) => (dialog = { kind: 'new', parent: path })}
 			onBranchNew={addBranch}
+			{problems}
 			showPriority={display.showPriority}
 			onHome={openHome}
 			onDates={setDates}
