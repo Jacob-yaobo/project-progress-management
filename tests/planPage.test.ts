@@ -153,6 +153,13 @@ describe('the plan page', () => {
 		type(find('.pp-aim-form input'), '列成一张表');
 		await submit('.pp-aim-form');
 		expect(vault.fm('T/文献.md')).toMatchObject({ aim: '列成一张表' });
+
+		// An aim that gives way to another stays in the log.
+		await click('.pp-aim', '列成一张表');
+		type(find('.pp-aim-form input'), '写成综述');
+		await submit('.pp-aim-form');
+		expect(vault.fm('T/文献.md')).toMatchObject({ aim: '写成综述' });
+		expect(body('文献')).toContain('改了目标，原来是：列成一张表');
 	});
 
 	it('says who waits for an item, and hands it over', async () => {
