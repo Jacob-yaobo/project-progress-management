@@ -34,6 +34,8 @@ export interface ProgressEntry {
 	 * status, progress and the timeline.
 	 */
 	details?: string;
+	/** Read only: the line a problem left behind in its task's log when it moved to a note of its own. The problem itself stands for it everywhere. */
+	raised?: boolean;
 }
 
 /** An entry written as `- [ ]`: planned, not done yet. */

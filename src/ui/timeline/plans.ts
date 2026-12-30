@@ -44,7 +44,7 @@ export const planItems = (records: TaskRecord[]): LogItem[] => logItems(records,
 
 /** What is logged in these tasks and passes `keep`, newest first. */
 export const loggedItems = (records: TaskRecord[], keep: (entry: ProgressEntry) => boolean = () => true): LogItem[] =>
-	logItems(records, (e) => !isOpenTodo(e) && keep(e)).sort((a, b) => lastDay(b.entry).localeCompare(lastDay(a.entry)));
+	logItems(records, (e) => !isOpenTodo(e) && !e.raised && keep(e)).sort((a, b) => lastDay(b.entry).localeCompare(lastDay(a.entry)));
 
 /** What an entry says; one that is nothing but a status says which, e.g. `改为暂停中`. */
 export const entryText = (entry: ProgressEntry): string => entry.note || (entry.status ? t('statusSet', { status: statusLabel(entry.status) }) : '');

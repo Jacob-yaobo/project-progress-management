@@ -461,7 +461,7 @@
 
 	<!-- ④ what is done, then the problems met -->
 	<section class="pp-ov-progress">
-		<h3>{t('progress')} <span class="pp-muted pp-small">· {progress.length}</span></h3>
+		<h3>{t('progress')} <span class="pp-muted pp-small">· {progress.filter((i) => i.entry.note.trim()).length}</span></h3>
 		{#if onAddLine}<InlineAdd label={t('inlineAddProgress')} placeholder={t('inlineAddProgressPlaceholder')} onAdd={(text) => onAddLine(task.path, 'progress', text)} />{/if}
 		{#if progress.length}
 			{@render entryList(logged)}

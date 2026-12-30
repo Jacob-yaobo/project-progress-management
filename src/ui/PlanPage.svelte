@@ -190,7 +190,7 @@
 					{#each p.rows as lane (lane.record.task.path)}
 						{@const task = lane.record.task}
 						{@const items = planItems([lane.record])}
-						{@const done = lane.record.log.filter((e) => !isOpenTodo(e) && !isProblem(e)).length}
+						{@const done = lane.record.log.filter((e) => !isOpenTodo(e) && !isProblem(e) && !e.raised).length}
 						<div class="pp-plan-lane" style:--pp-c={colors.get(task.path)} data-lane={task.path}>
 							<div class="pp-plan-lane-head">
 								<button type="button" class="pp-status-hit" aria-haspopup="menu" title={t('statusChange', { status: statusLabel(task.status) })} onclick={(e) => { e.stopPropagation(); onStatus(task.path, e.currentTarget); }}><StatusMark status={task.status} /></button>

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { awaitDays, splitPlan } from '../data/plans';
-	import { isProblem, noteKey, problemKey, problemText, splitDetails, type Problem } from '../data/problems';
+	import { isProblem, plainLinks, noteKey, problemKey, problemText, splitDetails, type Problem } from '../data/problems';
 	import ProblemMarks from './ProblemMarks.svelte';
 	import { statusLabel, t } from '../i18n';
 	import EntryNotes from './EntryNotes.svelte';
@@ -55,7 +55,7 @@
 		{:else if onRename && !problem && entry.note}
 			<InlineText {text} class="pp-entry-note" onSave={onRename} />
 		{:else}
-			<span class="pp-entry-note">{text}</span>
+			<span class="pp-entry-note">{plainLinks(text)}</span>
 		{/if}
 		{#if !problem && entry.note}{#if entry.status && entry.status !== '已完成'}<span class="pp-ov-chip-s">{statusLabel(entry.status)}</span>{:else}<span class="pp-ov-chip-s is-done">{statusLabel('已完成')}</span>{/if}{/if}
 		{#if when && onDate && !problem && !(entry.end && entry.end > entry.date)}

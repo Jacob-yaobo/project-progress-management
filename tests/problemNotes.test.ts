@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { orderedLog } from '../src/ui/timeline/structure';
+import { plainLinks } from '../src/data/problems';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import { TaskStore } from '../src/data/taskStore';
@@ -195,6 +197,13 @@ describe('a problem as a note of its own', () => {
 			['样本够吗', true, []],
 		]);
 		expect(await live.inlineProblems()).toEqual([]);
+
+		// The line each problem left in the task's log is not shown beside the problem; its status word still counts.
+		const task = (await live.loadAll()).find((r) => r.task.path === 'T/分割.md')!;
+		expect(task.log.map((e) => [e.note.slice(0, 4), !!e.raised])).toEqual([['接着做', false], ['提出问题', true], ['提出问题', true]]);
+		expect(task.log[1]!.status).toBe('进行中');
+		expect(orderedLog(task.log).logged.map((x) => x.entry.note)).toEqual(['接着做']);
+		expect(plainLinks('见 [[分割-样本够吗|样本够吗]] 和 [[分割]]')).toBe('见 样本够吗 和 分割');
 	});
 
 	it('follows its task when the task is renamed, and goes with it when it is deleted', async () => {

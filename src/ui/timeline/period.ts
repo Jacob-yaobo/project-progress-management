@@ -77,7 +77,7 @@ export function rootOf(record: TaskRecord, byPath: ReadonlyMap<string, TaskRecor
 
 /** Whether an entry is something that was done by `today`. */
 export const isAchieved = (entry: ProgressEntry, today: string): boolean =>
-	!isOpenTodo(entry) && !isProblem(entry) && entry.status !== '已取消' && (!!entry.note.trim() || !entry.status || entry.status === '已完成') && (!!entry.checked || entry.date <= today);
+	!isOpenTodo(entry) && !isProblem(entry) && !entry.raised && entry.status !== '已取消' && (!!entry.note.trim() || !entry.status || entry.status === '已完成') && (!!entry.checked || entry.date <= today);
 
 /** Every entry that is done, newest first. */
 export function allItems(records: TaskRecord[], today: string): PeriodItem[] {

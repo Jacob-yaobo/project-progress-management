@@ -717,7 +717,7 @@
 									aria-label={t('problemOpenPage', { title: entry.note })}
 									onclick={() => onProblem(problemKey(task.path, entry))}>?</button
 								>
-							{:else if entry.date >= span[0] && entry.date <= span[1]}
+							{:else if !entry.raised && entry.date >= span[0] && entry.date <= span[1]}
 								{#if onEntryDate && isDate(entry.date) && !entry.end}
 									<span role="slider" tabindex="-1" aria-valuenow={toDay(entry.date)} aria-label={t('dragPlan')} class="pp-dot is-{entryKind(entry)} {dotState(entry, task.path)} is-pullable" style:left="{scale.x(entry.date) + scale.dayWidth / 2 - 5 + pulled(task.path, 'entry', entry)}px" title="{pull?.entry === entry ? addDays(entry.date, pull.days) : entry.date} {isOpenTodo(entry) ? `${t('planDot')} ` : ''}{entryText(entry)} · {t('dragPlan')}" onpointerdown={(e) => startPull(e, task.path, 'entry', entry)} onpointermove={movePull} onpointerup={() => endPull(task)} onpointercancel={() => (pull = undefined)}></span>
 								{:else}
