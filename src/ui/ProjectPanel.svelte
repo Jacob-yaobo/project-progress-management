@@ -1,6 +1,9 @@
 <script lang="ts">
 	import EntryRow from './EntryRow.svelte';
+	import AimLine from './AimLine.svelte';
 	import InlineAdd from './InlineAdd.svelte';
+	import InlineDate from './InlineDate.svelte';
+	import InlineText from './InlineText.svelte';
 	import Icon from './Icon.svelte';
 	import PlanRow from './PlanRow.svelte';
 	import { finishedFromPlan, sameEntry } from '../data/plans';
@@ -39,6 +42,14 @@
 		onEditEntry: (item: LogItem) => void;
 		/** Other words for an entry, typed where it stands. */
 		onRename?: (item: LogItem, text: string) => Promise<void>;
+		/** Another day for an entry, picked where it stands. */
+		onDate?: (item: LogItem, date: string) => Promise<void>;
+		/** Another title for the task, typed where it stands. */
+		onTitle?: (path: string, title: string) => Promise<void>;
+		/** Other days for the task: start and due ('' for none). */
+		onDates?: (path: string, start: string, due: string) => Promise<void>;
+		/** What the task is meant to achieve, and by when. */
+		onAim?: (path: string, aim: string, by: string) => Promise<void>;
 		/** A plan or a line of progress typed at the end of its list. */
 		onAddLine?: (path: string, kind: 'plan' | 'progress', text: string) => Promise<void>;
 		/** Finishes a plan item. */
@@ -76,6 +87,10 @@
 		onDelete,
 		onEditEntry,
 		onRename,
+		onDate,
+		onTitle,
+		onDates,
+		onAim,
 		onAddLine,
 		onFinish,
 		onTaskDone,
@@ -229,6 +244,7 @@
 				fresh={isFresh(item)}
 				onEdit={() => onEditEntry(item)}
 				onRename={onRename && ((text: string) => onRename(item, text))}
+				onDate={onDate && ((date: string) => onDate(item, date))}
 				{onProblem}
 				{renderMarkdown}
 			/>
@@ -253,7 +269,7 @@
 			{#each (isProject ? overview.rows : [top]).filter((r) => r.record.task.unknownStatus) as { record: r } (r.task.path)}
 				<p class="pp-sub pp-warning">{r.task.title}{t('colon')}{t('unknownStatusTitle', { status: r.task.unknownStatus ?? '' })}</p>
 			{/each}
-			<h2 class="pp-detail-title"><span class="pp-color-mark is-root" aria-hidden="true"></span>{task.title}</h2>
+			<h2 class="pp-detail-title"><span class="pp-color-mark is-root" aria-hidden="true"></span>{#if onTitle}<InlineText text={task.title} class="pp-title-text" onSave={(text) => onTitle(task.path, text)} />{:else}{task.title}{/if}</h2>
 		</div>
 		<button class="pp-icon-btn pp-detail-close" aria-label={t('closeDetail')} title={t('closeDetail')} onclick={onClose}><Icon name="x" size={18} /></button>
 	</div>
@@ -264,12 +280,20 @@
 		{:else}<span class="pp-pill {dotClass(task.status)}">{statusLabel(task.status)}</span>{/if}
 		{#if task.status === '已完成' && ownPlans}<span class="pp-pill is-blocked pp-done-left">{t('doneWithPlans', { n: ownPlans })}</span>{/if}
 		{#if task.priority}<span class="pp-pill is-prio-{PRIORITIES.indexOf(task.priority)}">{t('priorityPill', { p: priorityLabel(task.priority) })}</span>{/if}
+		{#if onDates && !task.done}
+			<span class="pp-muted pp-small pp-detail-dates"
+				><InlineDate date={task.start} label={task.start ? shortDate(task.start) : '—'} title={t('inlineStart')} onSave={(d) => onDates(task.path, d, task.due ?? '')} /> →
+				<InlineDate date={task.due ?? ''} label={task.due ? shortDate(task.due) : t('inlineDueSet')} title={t(task.due ? 'inlineDue' : 'inlineDueSet')} clearable onSave={(d) => onDates(task.path, task.start, d)} />{dueText ? ` · ${dueText}` : ''}</span
+			>
+		{:else}
 		<span class="pp-muted pp-small"
 			>{[task.start ? shortDate(task.start) : '', task.done ? shortDate(task.done) : task.due ? shortDate(task.due) : ''].filter(Boolean).join(' → ')}{dueText
 				? ` · ${dueText}`
 				: ''}</span
 		>
+		{/if}
 	</div>
+	{#if onAim && !missingParent}<div class="pp-ov-aim"><AimLine {task} onSave={(aim, by) => onAim(task.path, aim, by)} /></div>{/if}
 
 	{#if onHome && isProject}
 		<button class="pp-btn pp-ov-home" onclick={onHome}><Icon name="sprout" size={15} />{t('homeOpen')}</button>
@@ -383,6 +407,7 @@
 				onFinish={() => onFinish(item)}
 				onEdit={() => onEditEntry(item)}
 				onRename={onRename && ((text: string) => onRename(item, text))}
+				onDate={onDate && ((date: string) => onDate(item, date))}
 				{renderMarkdown}
 			/>
 		{:else}

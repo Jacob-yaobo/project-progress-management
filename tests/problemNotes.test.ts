@@ -104,9 +104,14 @@ describe('a problem as a note of its own', () => {
 		expect(vault.fm(path)?.status).toBe('还在想');
 
 		// Renaming it renames the note and keeps it open.
-		await v.click('.pp-window-title button');
-		v.type(0, '边界怎么定');
-		await v.save();
+		// The words are typed where they stand, with no window in between.
+		await v.click('.pp-window-title .pp-inline-text');
+		const box = v.find('.pp-window-title .pp-inline-input') as HTMLInputElement;
+		box.value = '边界怎么定';
+		box.dispatchEvent(new Event('input', { bubbles: true }));
+		box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		await v.settle();
+		expect(v.target.querySelector('.pp-modal')).toBeNull();
 		const renamed = 'T/分割-边界怎么定.md';
 		expect(vault.fm(renamed)?.title).toBe('边界怎么定');
 		expect(vault.notes.has(path)).toBe(false);

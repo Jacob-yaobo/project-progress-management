@@ -56,6 +56,8 @@ beforeEach(async () => {
 		moveEntry: saved(store.moveEntry.bind(store)),
 		changeStatus: saved(store.changeStatus.bind(store)),
 		setStatus: saved((path: string, s: Parameters<TaskActions['setStatus']>[1], done?: string) => store.updateTask(path, { status: s, done })),
+		renameTask: saved((path: string, title: string) => store.renameTask(path, title)),
+		setDates: saved((path: string, start: string, due: string) => store.updateTask(path, { start, due })),
 		setAim: saved((path: string, aim: string, aimBy: string) => store.updateTask(path, { aim, aimBy })),
 	} as unknown as TaskActions;
 	target = document.createElement('div');
@@ -99,6 +101,15 @@ describe('the plan page', () => {
 		expect(body('文献')).toContain('写综述初稿');
 		expect(body('文献')).toContain('- [ ] 2026-12-10 · 写综述初稿\n\t- 先列表\n');
 		expect(target.querySelector('.pp-modal')).toBeNull();
+	});
+
+	it('changes the day of a plan where it stands', async () => {
+		await click('.pp-plan-row .pp-inline-date', '写综述');
+		const day = find('.pp-inline-date-input') as HTMLInputElement;
+		type(day, '2026-12-20');
+		day.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		await settle();
+		expect(body('文献')).toContain('- [ ] 2026-12-20 · 写综述\n\t- 先列表\n');
 	});
 
 	it('marks a branch done only when asked, and puts progress back in the plan', async () => {

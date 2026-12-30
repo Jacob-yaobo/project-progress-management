@@ -35,6 +35,8 @@ function fakeActions(): TaskActions & { [K in keyof TaskActions]: ReturnType<typ
 		changeStatus: vi.fn(() => Promise.resolve()),
 		setStatus: vi.fn(() => Promise.resolve()),
 		setAim: vi.fn(() => Promise.resolve()),
+		renameTask: vi.fn((path: string) => Promise.resolve(path)),
+		setDates: vi.fn(() => Promise.resolve()),
 		setColor: vi.fn(() => Promise.resolve()),
 		createProblem: vi.fn(() => Promise.resolve('T/父-问题.md')),
 		saveProblem: vi.fn((path: string) => Promise.resolve(path)),

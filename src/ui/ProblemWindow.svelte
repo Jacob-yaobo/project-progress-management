@@ -2,6 +2,7 @@
 	import type { Problem, TrackedIdea } from '../data/problems';
 	import { ideaLabel, statusLabel, t } from '../i18n';
 	import Icon from './Icon.svelte';
+	import InlineText from './InlineText.svelte';
 	import { shortDate } from './timeline/dates';
 
 	/**
@@ -19,11 +20,15 @@
 		onReopen: () => void;
 		onAddIdea: () => void;
 		onEditIdea: (idea: TrackedIdea) => void;
+		/** Other words for the problem, typed where they stand. */
+		onTitle?: (text: string) => void | Promise<void>;
+		/** Other words for an idea, typed where they stand. */
+		onIdeaText?: (idea: TrackedIdea, text: string) => void | Promise<void>;
 		onSettleIdea: (idea: TrackedIdea) => void;
 		onTry: (idea: TrackedIdea) => void;
 		onEditEntry: (path: string, index: number) => void;
 	}
-	let { problem, color, onClose, onExpand, onEdit, onSettle, onReopen, onAddIdea, onEditIdea, onSettleIdea, onTry, onEditEntry }: Props = $props();
+	let { problem, color, onClose, onExpand, onEdit, onSettle, onReopen, onAddIdea, onEditIdea, onTitle, onIdeaText, onSettleIdea, onTry, onEditEntry }: Props = $props();
 
 	const STATE_CLASS = { 在试: 'is-trying', 采用: 'is-adopted', 关闭: 'is-closed' } as const;
 	const ideas = $derived([...problem.ideas].sort((a, b) => a.date.localeCompare(b.date) || a.line - b.line));
@@ -52,7 +57,7 @@
 			<button class="pp-icon-btn pp-window-close" aria-label={t('closeDetail')} title={t('closeDetail')} onclick={onClose}><Icon name="x" size={18} /></button>
 		</header>
 
-		<h2 class="pp-window-title"><button title={t('problemEdit')} onclick={onEdit}>{problem.title}</button></h2>
+		<h2 class="pp-window-title">{#if onTitle}<InlineText text={problem.title} onSave={onTitle} /><button class="pp-icon-btn is-small" aria-label={t('problemEdit')} title={t('problemEdit')} onclick={onEdit}><Icon name="pencil" size={13} /></button>{:else}<button title={t('problemEdit')} onclick={onEdit}>{problem.title}</button>{/if}</h2>
 		<p class="pp-muted pp-small">{t('problemAsked', { date: shortDate(problem.entry.date) })}</p>
 		{#each notes as line, i (i)}<p class="pp-window-note">{line}</p>{/each}
 		{#if problem.outcome}
@@ -67,7 +72,7 @@
 				<section class="pp-window-idea {STATE_CLASS[i.state]}">
 					<div class="pp-window-idea-head">
 						<span class="pp-idea-mark {STATE_CLASS[i.state]}" aria-hidden="true">{i.state === '采用' ? '✓' : i.state === '关闭' ? '✕' : ''}</span>
-						<button class="pp-window-idea-name" title={t('ideaEdit')} onclick={() => onEditIdea(i)}>{i.text}</button>
+						{#if onIdeaText}<InlineText text={i.text} class="pp-window-idea-name" onSave={(text) => onIdeaText(i, text)} /><button class="pp-icon-btn is-small" aria-label={t('ideaEdit')} title={t('ideaEdit')} onclick={() => onEditIdea(i)}><Icon name="pencil" size={13} /></button>{:else}<button class="pp-window-idea-name" title={t('ideaEdit')} onclick={() => onEditIdea(i)}>{i.text}</button>{/if}
 						<span class="pp-window-state">{ideaLabel(i.state)}{i.end ? ` · ${shortDate(i.end)}` : ''}</span>
 					</div>
 					{#if i.reason}<p class="pp-window-reason">{i.reason}</p>{/if}

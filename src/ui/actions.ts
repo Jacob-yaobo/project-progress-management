@@ -36,6 +36,10 @@ export interface TaskActions {
 	changeStatus: (path: string, status: TaskStatus, date: string) => Promise<void>;
 	/** Sets a task's status without a word in its log, to put back what it was; `done` is the finish date of a finished one. */
 	setStatus: (path: string, status: TaskStatus, done?: string) => Promise<void>;
+	/** Gives a task another title and renames its note. Returns the note's path afterwards. */
+	renameTask: (path: string, title: string) => Promise<string>;
+	/** Sets when a task starts and when it is due; '' for no due date. */
+	setDates: (path: string, start: string, due: string) => Promise<void>;
 	/** Saves what a task is meant to achieve and by when; '' clears either. */
 	setAim: (path: string, aim: string, by: string) => Promise<void>;
 	/** Sets a top-level task's colour; null goes back to the automatic one. */

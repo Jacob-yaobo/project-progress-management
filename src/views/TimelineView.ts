@@ -182,6 +182,8 @@ export class TimelineView extends ItemView {
 			moveEntry: (from, index, to, entry, reopen) => guard('actEditEntry', () => store.moveEntry(from, index, to, entry, reopen)),
 			changeStatus: (path, status, date) => guard('actSave', () => store.changeStatus(path, status, date)),
 			setStatus: (path, status, done) => guard('actSave', () => store.updateTask(path, { status, done })),
+			renameTask: (path, title) => guard('actSave', () => store.renameTask(path, title)),
+			setDates: (path, start, due) => guard('actSave', () => store.updateTask(path, { start, due })),
 			setAim: (path, aim, aimBy) => guard('actSave', () => store.updateTask(path, { aim, aimBy })),
 			setColor: (path, color) => guard('actSave', () => store.updateTask(path, { color })),
 			createProblem: (parent, entry) => guard('actRecord', () => store.createProblem(parent, entry)),
