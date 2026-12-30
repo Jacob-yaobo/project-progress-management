@@ -40,6 +40,8 @@
 		onSelect: (root: string) => void;
 		onFinish: (item: LogItem) => void;
 		onEdit: (item: LogItem) => void;
+		/** Other words for an entry, typed where it stands. */
+		onRename?: (item: LogItem, text: string) => Promise<void>;
 		onAdd: (path: string, text: string, date: string) => Promise<void>;
 		onAddBranch: (root: string, title: string) => Promise<void>;
 		onTaskDone: (path: string) => void;
@@ -47,7 +49,7 @@
 		onAim: (path: string, aim: string, by: string) => Promise<void>;
 		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
 	}
-	let { records, roots, group, waiting, waitPlace, onStuck, onAddWaiting, awaiting, onBack, selected, today, colors, fresh, onSelect, onFinish, onEdit, onAdd, onAddBranch, onTaskDone, onStatus, onAim, renderMarkdown }: Props = $props();
+	let { records, roots, group, waiting, waitPlace, onStuck, onAddWaiting, awaiting, onBack, selected, today, colors, fresh, onSelect, onFinish, onEdit, onRename, onAdd, onAddBranch, onTaskDone, onStatus, onAim, renderMarkdown }: Props = $props();
 
 	const isFinished = (r: TaskRecord) => FINISHED_STATUSES.includes(r.task.status);
 	const projects = $derived(
@@ -124,6 +126,7 @@
 		color={colors.get(item.record.task.path)}
 		onFinish={() => onFinish(item)}
 		onEdit={() => onEdit(item)}
+		onRename={onRename && ((text: string) => onRename(item, text))}
 		{renderMarkdown}
 	/>
 {/snippet}
@@ -239,6 +242,7 @@
 								place={item.record.task.title}
 								fresh={fresh?.path === item.record.task.path && sameEntry(fresh.entry, item.entry)}
 								onEdit={() => onEdit(item)}
+								onRename={onRename && ((text: string) => onRename(item, text))}
 								{renderMarkdown}
 							/>
 						{/each}
