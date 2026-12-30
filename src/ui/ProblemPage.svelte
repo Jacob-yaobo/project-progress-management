@@ -42,8 +42,10 @@
 		onIdeaEnd?: (idea: TrackedIdea, state: IdeaState, reason: string) => void | Promise<void>;
 		onEnd?: (result: OutcomeResult, text: string) => void | Promise<void>;
 		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
+		/** Opens "记一笔" for the task the problem is in. */
+		onRecord?: () => void;
 	}
-	let { problem, problems, today, color, onBack, projects, project, onAll, onProject, onProblem, onEdit, onSettle, onReopen, onAddIdea, onEditIdea, onTitle, onIdeaText, onSettleIdea, onTry, onEditEntry, onIdeaNew, onTryText, onIdeaEnd, onEnd, renderMarkdown }: Props = $props();
+	let { problem, problems, today, color, onBack, projects, project, onAll, onProject, onProblem, onEdit, onSettle, onReopen, onAddIdea, onEditIdea, onTitle, onIdeaText, onSettleIdea, onTry, onEditEntry, onIdeaNew, onTryText, onIdeaEnd, onEnd, renderMarkdown, onRecord }: Props = $props();
 
 	const STATE_CLASS = { 在试: 'is-trying', 采用: 'is-adopted', 关闭: 'is-closed' } as const;
 	const task = $derived(problem.record.task);
@@ -94,6 +96,7 @@
 		{#if onEnd}<InlineSettle label={t('problemSettle')} class="pp-btn pp-problem-settle" options={[{ value: '解决', label: t('problemSolved') }, { value: '换掉', label: t('problemReplaced') }]} placeholder={t('outcomePlaceholder')} onSave={onEnd} />{:else}<button class="pp-btn" onclick={onSettle}>{t('problemSettle')}</button>{/if}
 		{#if onIdeaNew}<InlineAdd label={t('ideaAdd')} placeholder={t('ideaNewPlaceholder')} class="pp-btn pp-btn-primary pp-idea-add" onAdd={onIdeaNew} />{:else}<button class="pp-btn pp-btn-primary" onclick={onAddIdea}><Icon name="plus" size={15} />{t('ideaAdd')}</button>{/if}
 	{/if}
+	{#if onRecord}<button class="pp-btn pp-quick-entry" onclick={onRecord}><Icon name="pencil-line" size={15} />{t('record')}</button>{/if}
 </header>
 
 <section class="pp-problem" aria-label={problem.title} style:--pp-c={color}>

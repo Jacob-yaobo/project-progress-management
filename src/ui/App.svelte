@@ -1051,6 +1051,7 @@
 				{renderMarkdown}
 				onHome={expanded ? undefined : () => openHome(overview.root.task.path)}
 				onProblem={openProblem}
+				problemOf={(key) => problems.find((p) => p.key === key)}
 				exportMarkdown={(path) => {
 					const record = byPath.get(path) ?? overview.root;
 					return projectMarkdown(records, record, ancestorsOf(record), todayDate);
@@ -1070,6 +1071,7 @@
 			projects={roots}
 			project={projectRootOf(records, problem.record.task.path)}
 			onAll={() => closeHome()}
+			onRecord={() => quickEntry()}
 			onProject={(path) => {
 				problemOpen = undefined;
 				openHome(path);
@@ -1119,6 +1121,7 @@
 			onTitle={retitle}
 			onAddLine={addLine}
 			onBranchNew={addBranch}
+			onAim={setAim}
 		/>
 		</div>
 		{#if overview}{@render panel(overview, true)}{/if}
@@ -1327,6 +1330,8 @@
 			collapsed={feedCollapsed}
 			onFinish={finishItem}
 			onPlan={() => openPlan()}
+			onProblem={(path) => openProblem(noteKey(path))}
+			onRename={(record, entry, text) => renameItem({ key: '', record, entry, index: -1 }, text)}
 			onCollapse={toggleFeed}
 		/>
 		</div>

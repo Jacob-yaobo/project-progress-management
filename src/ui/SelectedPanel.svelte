@@ -2,6 +2,8 @@
 	import Icon from './Icon.svelte';
 	import type { TaskRecord } from '../data/types';
 	import { statusLabel, t } from '../i18n';
+	import InlineText from './InlineText.svelte';
+	import type { ProgressEntry } from '../data/progressLog';
 	import { entryText, isLate, planDateLabel, planItems, type LogItem } from './timeline/plans';
 	import {
 		allItems,
@@ -41,8 +43,12 @@
 		onFinish?: (item: LogItem) => void;
 		/** Opens the plan page, where every plan item is. */
 		onPlan?: () => void;
+		/** Opens a problem, from an attempt made for it. */
+		onProblem?: (notePath: string) => void;
+		/** Other words for an entry of a task's log, or for a plan item, typed where it stands. */
+		onRename?: (record: TaskRecord, entry: ProgressEntry, text: string) => void | Promise<void>;
 	}
-	let { records, today, mode, offset, period, onMode, onOffset, parentTitle, onOpen, colors = new Map<string, string>(), collapsed = false, onCollapse, onFinish, onPlan }: Props = $props();
+	let { records, today, mode, offset, period, onMode, onOffset, parentTitle, onOpen, colors = new Map<string, string>(), collapsed = false, onCollapse, onFinish, onPlan, onProblem, onRename }: Props = $props();
 
 	const recent = $derived(summarizeItems(records, allItems(records, today).slice(0, 6)));
 	/** What comes next, across every project: dated plan items, soonest first, then undated ones. */
@@ -98,10 +104,10 @@
 					<div class="pp-period-branch" style:--pp-c={colors.get(branch.record.task.path)}>
 						<button class="pp-link pp-period-name" title={branch.name || g.root.task.title} onclick={() => onOpen(branch.record.task.path)}>{branch.name || t('planWhole')}</button>
 						<ul class="pp-period-list">
-							{#each branch.items as { entry, finishes, problem }, i (i)}
+							{#each branch.items as { entry, finishes, problem, problemNote }, i (i)}
 								<li>
 									{#if showDate}<span class="pp-muted pp-period-date">{numericDate(entry.date)} <span class="pp-period-wd">{weekdayOf(entry.date)}</span></span>{/if}
-									<span class="pp-period-text">{entryText(entry)}{#if problem}<span class="pp-period-problem">{t('periodForProblem', { title: problem })}</span>{/if}</span>
+									<span class="pp-period-text">{#if onRename && !problem && entry.note && branch.record.log.includes(entry)}<InlineText text={entry.note} onSave={(text) => onRename(branch.record, entry, text)} />{:else}{entryText(entry)}{/if}{#if problem}{#if onProblem && problemNote}<button class="pp-link pp-period-problem" onclick={() => onProblem(problemNote)}>{t('periodForProblem', { title: problem })}</button>{:else}<span class="pp-period-problem">{t('periodForProblem', { title: problem })}</span>{/if}{/if}</span>
 									{#if finishes}<span class="pp-change is-finish">{t('changeDone')}</span>{/if}
 									<span class="pp-change is-done">{statusLabel('已完成')}</span>
 								</li>
@@ -175,7 +181,7 @@
 							{#each next as item (item.key)}
 								<li style:--pp-c={colors.get(item.record.task.path)}>
 									{#if onFinish}<button type="button" class="pp-plan-check" aria-label={t('planFinishFor', { text: item.entry.note })} title={t('planFinish')} onclick={() => onFinish(item)}><span></span></button>{/if}
-									<span class="pp-next-text">{item.entry.note}</span>
+									<span class="pp-next-text">{#if onRename && item.entry.note}<InlineText text={item.entry.note} onSave={(text) => onRename(item.record, item.entry, text)} />{:else}{item.entry.note}{/if}</span>
 									<button class="pp-link pp-next-place" title={placeOf(item.record)} onclick={() => onOpen(item.record.task.path)}>{placeOf(item.record)}</button>
 									<span class="pp-next-date" class:is-late={isLate(item.entry, today)}>{planDateLabel(item.entry, today)}</span>
 								</li>

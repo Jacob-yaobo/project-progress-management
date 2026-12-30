@@ -5475,3 +5475,23 @@
 	background: var(--background-primary);
 	box-sizing: border-box;
 }
+
+.pp-view .pp-home-aim {
+	margin: 6px 0 2px;
+	max-width: 720px;
+}
+
+.pp-view .pp-entry-body .pp-marks {
+	margin-left: 8px;
+}
+
+.pp-view button.pp-period-problem {
+	height: auto;
+	padding: 0 6px;
+	cursor: pointer;
+}
+
+.pp-view .pp-period-text button.pp-inline-text,
+.pp-view .pp-next-text button.pp-inline-text {
+	font: inherit;
+}

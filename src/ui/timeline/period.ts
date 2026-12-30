@@ -41,6 +41,8 @@ export interface PeriodItem {
 	finishes: boolean;
 	/** Title of the problem it was tried for, when it comes from a problem note's log. */
 	problem?: string;
+	/** Path of that problem's note. */
+	problemNote?: string;
 }
 
 export interface PeriodGroup {
@@ -97,7 +99,7 @@ export function allItems(records: TaskRecord[], today: string): PeriodItem[] {
 		for (const note of record.problems ?? []) {
 			const settled = settledIndex(note.log);
 			note.log.forEach((entry, i) => {
-				if (i !== settled && isAchieved(entry, today)) items.push({ record, entry, finishes: false, problem: note.title });
+				if (i !== settled && isAchieved(entry, today)) items.push({ record, entry, finishes: false, problem: note.title, problemNote: note.path });
 			});
 		}
 	}
