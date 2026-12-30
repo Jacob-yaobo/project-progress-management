@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { orderedLog } from '../src/ui/timeline/structure';
-import { plainLinks, setIdea } from '../src/data/problems';
+import { linkParts, plainLinks, setIdea, setOutcome } from '../src/data/problems';
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import { TaskStore } from '../src/data/taskStore';
@@ -206,12 +206,27 @@ describe('a problem as a note of its own', () => {
 		expect(setIdea(withMore, again.ideas[1]!.line, { ...again.ideas[1]!, text: '用 CT 定边界' }).details).toContain('idea：用 CT 定边界 · 在试 · 2026-12-19 ^idea-3f9a2c\n\t- 先拿 5 例试\n\t- 依据是上次的对比');
 		expect(setIdea(withMore, again.ideas[1]!.line, { ...again.ideas[1]!, details: '' }).details).not.toContain('先拿 5 例试');
 
+		// How a problem ended is a line with a longer account under it, kept in the note's own log.
+		const solved = all.find((p) => p.title === '病灶边界不准')!;
+		expect(solved.outcome).toMatchObject({ result: '解决', text: 'CT 边界够用' });
+		await live.saveProblem(solved.note!, setOutcome(solved.entry, { ...solved.outcome!, details: '- 对了 20 例\n- 小病灶仍要人工看' }));
+		vault.settle();
+		expect(body(vault, 'T/分割-病灶边界不准.md')).toContain('- 2026-12-22 · 解决 · CT 边界够用\n\t- 对了 20 例\n\t- 小病灶仍要人工看');
+		expect(body(vault, 'T/分割-病灶边界不准.md')).toContain('## idea\n\n- 换一个阈值 · 关闭 · 2026-12-18~2026-12-19 · 小病灶全丢了 ^idea-81kd0x\n- 用 CT 确认边界 · 在试 · 2026-12-19 ^idea-3f9a2c\n\n');
+		const reread = problemsOf(await live.loadAll()).find((p) => p.title === '病灶边界不准')!;
+		expect(reread.outcome?.details).toBe('- 对了 20 例\n- 小病灶仍要人工看');
+		// Saving something else leaves the account where it is.
+		await live.saveProblem(reread.note!, setIdea(reread.entry, reread.ideas[0]!.line, { ...reread.ideas[0]!, text: '换个阈值' }));
+		vault.settle();
+		expect(body(vault, 'T/分割-病灶边界不准.md')).toContain('- 2026-12-22 · 解决 · CT 边界够用\n\t- 对了 20 例\n\t- 小病灶仍要人工看');
+
 		// The line each problem left in the task's log is not shown beside the problem; its status word still counts.
 		const task = (await live.loadAll()).find((r) => r.task.path === 'T/分割.md')!;
 		expect(task.log.map((e) => [e.note.slice(0, 4), !!e.raised])).toEqual([['接着做', false], ['提出问题', true], ['提出问题', true]]);
 		expect(task.log[1]!.status).toBe('进行中');
 		expect(orderedLog(task.log).logged.map((x) => x.entry.note)).toEqual(['接着做']);
 		expect(plainLinks('见 [[分割-样本够吗|样本够吗]] 和 [[分割]]')).toBe('见 样本够吗 和 分割');
+		expect(linkParts('见 [[分割-样本够吗|样本够吗]] 和 [[分割]]')).toEqual([{ text: '见 ' }, { text: '样本够吗', to: '分割-样本够吗' }, { text: ' 和 ' }, { text: '分割', to: '分割' }]);
 	});
 
 	it('follows its task when the task is renamed, and goes with it when it is deleted', async () => {

@@ -44,6 +44,16 @@ export class TimelineView extends ItemView {
 		this.registerEvent(this.app.vault.on('delete', notify));
 		this.registerEvent(this.app.vault.on('rename', notify));
 
+		// A [[link]] shown in an entry's text opens the note it names, in a new tab so the view stays.
+		this.registerDomEvent(this.contentEl, 'click', (event) => {
+			const link = (event.target as HTMLElement | null)?.closest<HTMLElement>('a.pp-wikilink');
+			const to = link?.dataset.href;
+			if (!to) return;
+			event.preventDefault();
+			event.stopPropagation();
+			void this.app.workspace.openLinkText(to, link.dataset.from ?? '', 'tab');
+		});
+
 		this.component = mount(App, {
 			target: this.contentEl,
 			props: {

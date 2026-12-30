@@ -424,7 +424,7 @@ export class TaskStore {
 	private async writeSettled(path: string, parent: string | undefined, write: ReturnType<typeof noteFromEntry>, lang: NoteLang, first: boolean): Promise<void> {
 		const { outcome } = write;
 		if (!outcome) return;
-		const said: ProgressEntry = { date: outcome.date ?? today(), note: settledNote(outcome.result, outcome.text, lang) };
+		const said: ProgressEntry = { date: outcome.date ?? today(), note: settledNote(outcome.result, outcome.text, lang), ...(outcome.details?.trim() ? { details: outcome.details } : {}) };
 		await this.app.vault.process(this.requireFile(path), (content) => {
 			const at = first ? -1 : settledIndex(readEntries(content));
 			return at >= 0 ? replaceProgressEntry(content, at, said) : insertProgressEntry(content, said, lang);

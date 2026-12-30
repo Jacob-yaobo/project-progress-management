@@ -1,12 +1,13 @@
 <script lang="ts">
 	import { awaitDays, splitPlan } from '../data/plans';
-	import { isProblem, plainLinks, noteKey, problemKey, problemText, splitDetails, type Problem } from '../data/problems';
+	import { isProblem, noteKey, problemKey, problemText, splitDetails, type Problem } from '../data/problems';
 	import ProblemMarks from './ProblemMarks.svelte';
 	import { statusLabel, t } from '../i18n';
 	import EntryNotes from './EntryNotes.svelte';
 	import Icon from './Icon.svelte';
 	import InlineDate from './InlineDate.svelte';
 	import InlineText from './InlineText.svelte';
+	import LinkedText from './LinkedText.svelte';
 	import { shortDate } from './timeline/dates';
 	import { awaitingOf, entryText, type LogItem } from './timeline/plans';
 
@@ -55,9 +56,9 @@
 			<button type="button" class="pp-link pp-entry-note" title={t('problemOpenPage', { title: text })} onclick={() => onProblem(item.note ? noteKey(item.note) : problemKey(item.record.task.path, entry))}>{text}</button>
 			{#if standing}<ProblemMarks problem={standing} />{/if}
 		{:else if onRename && !problem && entry.note}
-			<InlineText {text} class="pp-entry-note" onSave={onRename} />
+			<InlineText {text} from={item.note ?? item.record.task.path} class="pp-entry-note" onSave={onRename} />
 		{:else}
-			<span class="pp-entry-note">{plainLinks(text)}</span>
+			<span class="pp-entry-note"><LinkedText {text} from={item.note ?? item.record.task.path} /></span>
 		{/if}
 		{#if !problem && entry.note && entry.status}<span class="pp-ov-chip-s" class:is-done={entry.status === '已完成'}>{t('statusSet', { status: statusLabel(entry.status) })}</span>{/if}
 		{#if when && onDate && !problem && !(entry.end && entry.end > entry.date)}
