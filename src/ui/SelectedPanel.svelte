@@ -109,7 +109,6 @@
 									{#if showDate}<span class="pp-muted pp-period-date">{numericDate(entry.date)} <span class="pp-period-wd">{weekdayOf(entry.date)}</span></span>{/if}
 									<span class="pp-period-text">{#if onRename && !problem && entry.note && branch.record.log.includes(entry)}<InlineText text={entry.note} onSave={(text) => onRename(branch.record, entry, text)} />{:else}{entryText(entry)}{/if}{#if problem}{#if onProblem && problemNote}<button class="pp-link pp-period-problem" onclick={() => onProblem(problemNote)}>{t('periodForProblem', { title: problem })}</button>{:else}<span class="pp-period-problem">{t('periodForProblem', { title: problem })}</span>{/if}{/if}</span>
 									{#if finishes}<span class="pp-change is-finish">{t('changeDone')}</span>{/if}
-									<span class="pp-change is-done">{statusLabel('已完成')}</span>
 								</li>
 							{/each}
 						</ul>

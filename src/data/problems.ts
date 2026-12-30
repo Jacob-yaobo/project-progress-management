@@ -26,6 +26,8 @@ export interface Idea {
 	end?: string;
 	/** Why it was adopted or closed. */
 	reason?: string;
+	/** What is written under its line, one level in: the longer account, as an entry's details are. */
+	details?: string;
 	/** Line of the entry's details it is written on. */
 	line: number;
 }
@@ -137,15 +139,27 @@ export function ideaRef(path: string, id: string, text: string, lang: NoteLang =
 	return `- ${sameNote ? (lang === 'en' ? 'idea: ' : 'idea：') : lang === 'en' ? 'Attempt for: ' : '属于：'}[[${note}#^${id}|${text.replace(/[[\]|]/g, ' ').replace(/\s+/g, ' ').trim()}]]`;
 }
 
+/** The lines written under line `at`, one level in, without that level. */
+function nestedUnder(lines: string[], at: number): string[] {
+	const under: string[] = [];
+	for (let i = at + 1; i < lines.length && /^\s/.test(lines[i] ?? ''); i++) under.push(lines[i]!.replace(/^(?:\t| {1,4})/, ''));
+	return under;
+}
+
+const nested = (details: string | undefined): string[] => (details ?? '').split('\n').filter((l) => l.trim()).map((l) => `\t${l.replace(/\s+$/, '')}`);
+
 function readIdeas(entry: ProgressEntry): Idea[] {
 	const ideas: Idea[] = [];
-	(entry.details ?? '').split('\n').forEach((line, i) => {
+	const lines = (entry.details ?? '').split('\n');
+	lines.forEach((line, i) => {
 		const m = IDEA_RE.exec(line);
 		if (!m?.[1]) return;
+		const under = nestedUnder(lines, i);
 		const idea: Idea = { text: m[1], state: (readIdeaWord(m[2]) as IdeaState | undefined) ?? '在试', date: m[3] ?? entry.date, line: i };
 		if (m[4] && m[4] >= idea.date) idea.end = m[4];
 		if (m[5]) idea.reason = m[5];
 		if (m[6]) idea.id = m[6];
+		if (under.length) idea.details = under.join('\n');
 		ideas.push(idea);
 	});
 	return ideas;
@@ -181,20 +195,20 @@ const withLines = (entry: ProgressEntry, lines: string[]): ProgressEntry => {
 export function addIdea(entry: ProgressEntry, idea: Omit<Idea, 'line'>, lang: NoteLang = 'zh'): ProgressEntry {
 	const lines = linesOf(entry);
 	const outcome = readOutcome(entry);
-	lines.splice(outcome ? outcome.line : lines.length, 0, formatIdea(idea, lang));
+	lines.splice(outcome ? outcome.line : lines.length, 0, formatIdea(idea, lang), ...nested(idea.details));
 	return withLines(entry, lines);
 }
 
-/** Rewrites an idea's line, or removes it (with what is nested under it) when `idea` is null. */
+/** Rewrites an idea's line and what is under it, or removes both when `idea` is null. */
 export function setIdea(entry: ProgressEntry, line: number, idea: Omit<Idea, 'line'> | null, lang: NoteLang = 'zh'): ProgressEntry {
 	const lines = linesOf(entry);
 	if (!IDEA_RE.test(lines[line] ?? '')) throw new Error('Idea not found.');
-	if (idea) lines[line] = formatIdea(idea, lang);
-	else {
-		let end = line + 1;
-		while (end < lines.length && /^\s/.test(lines[end] ?? '')) end++;
-		lines.splice(line, end - line);
-	}
+	let end = line + 1;
+	while (end < lines.length && /^\s/.test(lines[end] ?? '')) end++;
+	if (!idea) lines.splice(line, end - line);
+	// What is under the line is written again only when it was changed: lines written by hand stay as they are.
+	else if ((idea.details ?? '') === nestedUnder(lines, line).join('\n')) lines[line] = formatIdea(idea, lang);
+	else lines.splice(line, end - line, formatIdea(idea, lang), ...nested(idea.details));
 	return withLines(entry, lines);
 }
 

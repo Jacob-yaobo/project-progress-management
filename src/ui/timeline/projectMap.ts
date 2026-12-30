@@ -118,7 +118,7 @@ function problemLeaves(problem: Problem, today: string): MapLeaf[] {
 	const leaves: MapLeaf[] = [];
 	if (isDate(problem.entry.date)) leaves.push({ day: cap(problem.entry.date), kind: 'problem', entry: problem.entry, index: -1, lines: detailLines(problem.notes).filter((l) => l !== problem.title), generic: false, problem });
 	for (const idea of problem.ideas) {
-		if (isDate(idea.date)) leaves.push({ day: cap(idea.date), kind: 'log', index: -1, title: `idea：${idea.text}`, lines: idea.state === '在试' ? [] : [[idea.state, idea.reason].filter(Boolean).join(' · ')], generic: false, problem });
+		if (isDate(idea.date)) leaves.push({ day: cap(idea.date), kind: 'log', index: -1, title: `idea：${idea.text}`, lines: [...(idea.state === '在试' ? [] : [[idea.state, idea.reason].filter(Boolean).join(' · ')]), ...detailLines(idea.details)], generic: false, problem });
 		for (const a of idea.attempts) if (isDate(a.entry.date)) leaves.push({ day: cap(lastDay(a.entry)), kind: 'log', index: -1, title: a.entry.note, lines: [idea.text], generic: false, problem });
 	}
 	const { outcome } = problem;
