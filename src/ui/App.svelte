@@ -506,6 +506,10 @@
 							await actions.editProgress(path, at, entry);
 							return true;
 						}),
+						// Marked blocked while it waited: nothing else is out, so it can go on.
+						...(record.task.status === '受阻' && !record.log.some((e) => !sameEntry(e, entry) && awaitingOf(e) && !awaitingOf(e)?.back)
+							? [{ label: t('awaitMarkGoing'), run: () => void quick(() => inTurn(() => changeStatus(path, '进行中', t('toastReopened', { title: titleOf(path) })))) }]
+							: []),
 					],
 				};
 			}),
@@ -611,6 +615,11 @@
 				await actions.recordProgress(path, entry);
 				fresh = kind === 'plan' ? undefined : { path, entry };
 				toast = { text: t(kind === 'plan' ? 'toastPlanned' : kind === 'progress' ? 'toastLogged' : 'toastProblem', { title: titleOf(path) }) };
+				// Waiting for somebody: the branch may be standing still, which is for the person to say.
+				const on = kind === 'progress' ? awaitingOf(entry) : undefined;
+				if (on && !on.back && ['进行中', '未开始'].includes(byPath.get(path)?.task.status ?? '')) {
+					toast = { text: t('toastAwaitBlock', { who: on.on, title: titleOf(path) }), actions: [{ label: t('awaitMarkBlocked'), run: () => void quick(() => inTurn(() => changeStatus(path, '受阻', t('toastBlocked', { title: titleOf(path) })))) }] };
+				}
 				// Something new to do on a finished task: it may have to be opened again.
 				const status = byPath.get(path)?.task.status;
 				if (kind === 'plan' && (status === '已完成' || status === '已取消')) {

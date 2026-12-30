@@ -354,4 +354,21 @@ describe('waiting on somebody else (v0.12)', () => {
 		expect(find('.pp-await').textContent).toContain('李老师');
 	});
 
+	it('asks whether the branch stands still, and lets it go on when the wait is over', async () => {
+		await click('.pp-tabs button', '时间线');
+		await click('.pp-row .pp-label', '文献');
+		await click('.pp-ov-record');
+		type(find('.pp-modal textarea'), '初稿发给李老师');
+		type(find('.pp-form-await'), '李老师');
+		await submit('.pp-modal form');
+		expect(find('.pp-toast').textContent).toContain('是不是停住了');
+		await click('.pp-toast button', '标成受阻');
+		expect(status('文献')).toBe('受阻');
+
+		await click('.pp-tabs button', '计划');
+		await click('.pp-await-back');
+		await click('.pp-toast button', '改回进行中');
+		expect(status('文献')).toBe('进行中');
+	});
+
 });
