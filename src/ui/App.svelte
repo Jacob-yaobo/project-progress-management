@@ -786,11 +786,11 @@
 	}
 	const setDates = (path: string, start: string, due: string) => quick(() => actions.setDates(path, start, due));
 	/** Saves a task's aim. An aim that gives way to another stays in the log, with the day it was let go. */
-	async function setAim(path: string, aim: string, by: string) {
+	async function setAim(path: string, aim: string) {
 		const was = byPath.get(path)?.task.aim;
 		await quick(() =>
 			inTurn(async () => {
-				await actions.setAim(path, aim, by);
+				await actions.setAim(path, aim);
 				if (was && was !== aim.trim() && byPath.get(path)?.task.status !== '未开始') await actions.recordProgress(path, { date: todayDate, note: langOf(path) === 'en' ? `Aim changed, it was: ${was}` : `改了目标，原来是：${was}` });
 			}),
 		);

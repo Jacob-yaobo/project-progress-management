@@ -58,7 +58,7 @@ beforeEach(async () => {
 		setStatus: saved((path: string, s: Parameters<TaskActions['setStatus']>[1], done?: string) => store.updateTask(path, { status: s, done })),
 		renameTask: saved((path: string, title: string) => store.renameTask(path, title)),
 		setDates: saved((path: string, start: string, due: string) => store.updateTask(path, { start, due })),
-		setAim: saved((path: string, aim: string, aimBy: string) => store.updateTask(path, { aim, aimBy })),
+		setAim: saved((path: string, aim: string) => store.updateTask(path, { aim })),
 	} as unknown as TaskActions;
 	target = document.createElement('div');
 	document.body.appendChild(target);

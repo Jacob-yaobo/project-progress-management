@@ -42,7 +42,6 @@ export type TaskPatch = Partial<Pick<Task, 'project' | 'status' | 'start' | 'due
 	color?: string | null;
 	/** '' clears it. */
 	aim?: string;
-	aimBy?: string;
 };
 
 export interface TaskDetail {
@@ -168,13 +167,13 @@ export class TaskStore {
 			status,
 			unknownStatus: !known && typeof fm.status === 'string' && fm.status.trim() ? fm.status.trim() : undefined,
 			start: String(fm.start ?? ''),
-			due: fm.due ? String(fm.due) : undefined,
+			// One day to be done by: the aim's own day of v0.10 (`aim_by`) is read as the due day when there is none (v0.14).
+			due: fm.due ? String(fm.due) : fm.aim_by ? String(fm.aim_by) : undefined,
 			priority: parsePriority(fm.priority),
 			order: fm.order !== undefined && fm.order !== null && Number.isFinite(order) ? order : undefined,
 			done: status === '已完成' ? done : undefined,
 			color: parseColor(fm.color),
 			aim: typeof fm.aim === 'string' || typeof fm.aim === 'number' ? String(fm.aim).trim() || undefined : undefined,
-			aimBy: fm.aim_by ? String(fm.aim_by) : undefined,
 		};
 	}
 
@@ -247,10 +246,14 @@ export class TaskStore {
 				if (color) fm.color = color;
 				else delete fm.color;
 			}
-			for (const [key, value] of [['aim', patch.aim], ['aim_by', patch.aimBy]] as const) {
-				if (value === undefined) continue;
-				if (value.trim()) fm[key] = value.trim();
-				else delete fm[key];
+			if (patch.aim !== undefined) {
+				if (patch.aim.trim()) fm.aim = patch.aim.trim();
+				else delete fm.aim;
+			}
+			// The aim's own day (v0.10) becomes the due day the first time the note is written to.
+			if (fm.aim_by !== undefined && (patch.aim !== undefined || patch.due !== undefined)) {
+				if (!fm.due && patch.due === undefined) fm.due = fm.aim_by;
+				delete fm.aim_by;
 			}
 			if (patch.done) setStatus('已完成');
 			applyDone(fm, patch.done);

@@ -40,8 +40,8 @@ export interface TaskActions {
 	renameTask: (path: string, title: string) => Promise<string>;
 	/** Sets when a task starts and when it is due; '' for no due date. */
 	setDates: (path: string, start: string, due: string) => Promise<void>;
-	/** Saves what a task is meant to achieve and by when; '' clears either. */
-	setAim: (path: string, aim: string, by: string) => Promise<void>;
+	/** Saves what a task is meant to achieve; '' clears it. */
+	setAim: (path: string, aim: string) => Promise<void>;
 	/** Sets a top-level task's colour; null goes back to the automatic one. */
 	setColor: (path: string, color: string | null) => Promise<void>;
 	/** Writes a problem as a note of its own under a task; `entry` is the problem as a log entry would hold it. Returns the note's path. */

@@ -87,7 +87,7 @@ export function projectMarkdown(records: TaskRecord[], record: TaskRecord, ances
 			[t('exportStart'), task.start],
 			[t('exportDue'), task.due ?? ''],
 			[t('exportDone'), task.done ?? ''],
-			[t('aim'), [task.aim, task.aimBy ? t('aimBy', { date: task.aimBy }) : ''].filter(Boolean).join(' · ')],
+			[t('aim'), task.aim ?? ''],
 		].filter(([, v]) => v);
 		lines.push(fields.map(([k, v]) => `${k}${t('colon')}${v}`).join(' · '));
 		lines.push(`${t('exportNote')}${t('colon')}\`${task.path}\``);

@@ -49,7 +49,7 @@
 		/** Other days for the task: start and due ('' for none). */
 		onDates?: (path: string, start: string, due: string) => Promise<void>;
 		/** What the task is meant to achieve, and by when. */
-		onAim?: (path: string, aim: string, by: string) => Promise<void>;
+		onAim?: (path: string, aim: string) => Promise<void>;
 		/** A plan or a line of progress typed at the end of its list. */
 		onAddLine?: (path: string, kind: 'plan' | 'progress', text: string) => Promise<void>;
 		/** Finishes a plan item. */
@@ -293,7 +293,7 @@
 		>
 		{/if}
 	</div>
-	{#if onAim && !missingParent}<div class="pp-ov-aim"><AimLine {task} onSave={(aim, by) => onAim(task.path, aim, by)} /></div>{/if}
+	{#if onAim && !missingParent}<div class="pp-ov-aim"><AimLine {task} onSave={(aim) => onAim(task.path, aim)} /></div>{/if}
 
 	{#if onHome && isProject}
 		<button class="pp-btn pp-ov-home" onclick={onHome}><Icon name="sprout" size={15} />{t('homeOpen')}</button>
