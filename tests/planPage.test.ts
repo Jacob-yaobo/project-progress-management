@@ -49,7 +49,7 @@ beforeEach(async () => {
 			return result;
 		};
 	const actions = {
-		createTask: saved(async (v: { title: string; project: string; parent?: string }) => (await store.createTask({ title: v.title, project: v.project, parent: v.parent })).path),
+		createTask: saved(async (v: { title: string; project: string; parent?: string; due?: string }) => (await store.createTask({ title: v.title, project: v.project, parent: v.parent, due: v.due || undefined })).path),
 		recordProgress: saved(store.recordProgress.bind(store)),
 		editProgress: saved(store.editProgress.bind(store)),
 		deleteProgress: saved(store.deleteProgress.bind(store)),
