@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { awaitDays, splitPlan } from '../data/plans';
+	import { awaitState, splitPlan } from '../data/plans';
 	import { isProblem, noteKey, problemKey, problemText, splitDetails, type Problem } from '../data/problems';
 	import ProblemMarks from './ProblemMarks.svelte';
 	import { statusLabel, t } from '../i18n';
@@ -9,7 +9,7 @@
 	import InlineText from './InlineText.svelte';
 	import LinkedText from './LinkedText.svelte';
 	import { shortDate } from './timeline/dates';
-	import { awaitingOf, entryText, type LogItem } from './timeline/plans';
+	import { awaitByLabel, awaitingOf, entryText, type LogItem } from './timeline/plans';
 
 	interface Props {
 		item: LogItem;
@@ -44,7 +44,9 @@
 	const origin = $derived(problem ? undefined : splitPlan(entry.details).origin);
 	const deliver = $derived(problem ? undefined : splitPlan(entry.details).deliver);
 	const awaiting = $derived(problem ? undefined : awaitingOf(entry));
-	const days = $derived(awaiting ? awaitDays(entry, today) : 0);
+	const waits = $derived(awaiting ? awaitState(entry, today) : undefined);
+	const days = $derived(waits?.days ?? 0);
+	const needed = $derived(awaiting && !awaiting.back ? awaitByLabel(entry, today) : '');
 	// The day a plan was meant for, in brackets after the day it was done.
 	const was = $derived(origin?.date && origin.date !== entry.date ? t('fromPlan', { date: shortDate(origin.date) }) : '');
 	const when = $derived(dated ? shortDate(entry.date) + (entry.end && entry.end > entry.date ? `–${shortDate(entry.end)}` : '') : '');
@@ -70,7 +72,7 @@
 			{#if awaiting.back}
 				<span class="pp-entry-given"><Icon name="user-round-check" size={12} />{t('awaitWas', { who: awaiting.on, n: days })}</span>
 			{:else}
-				<span class="pp-wait-chip is-stuck pp-await-chip"><Icon name="hourglass" size={12} />{days ? t('awaitChip', { who: awaiting.on, n: days }) : t('awaitChipToday', { who: awaiting.on })}</span>
+				<span class="pp-wait-chip pp-await-chip" class:is-soon={waits?.level === 'soon'} class:is-late={waits?.level === 'late'}><Icon name="send" size={12} />{days ? t('awaitChip', { who: awaiting.on, n: days }) : t('awaitChipToday', { who: awaiting.on })}{needed ? ` · ${needed}` : ''}</span>
 			{/if}
 		{/if}
 		{#if notes}<EntryNotes text={notes} path={item.record.task.path} startOpen={fresh} {renderMarkdown} />{/if}

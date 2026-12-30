@@ -160,14 +160,16 @@
 		allEntries = false;
 	});
 
+	/** Blocked, overdue or due soon: something to act on. Going without an update for days is only told, in grey. */
+	const needsLook = (r: OverviewRow) => r.flags.some((f) => f !== 'stale');
 	const listed = $derived(
-		order === 'tree' ? branches : [...branches].filter((r) => r.flags.length).sort((a, b) => attentionScore(b) - attentionScore(a)),
+		order === 'tree' ? branches : [...branches].filter(needsLook).sort((a, b) => attentionScore(b) - attentionScore(a)),
 	);
 
 	/** The one tag a row shows after its name: the most pressing flag. */
 	function rowTag(row: OverviewRow): { cls: string; text: string } | undefined {
 		if (row.flags.includes('blocked')) return { cls: 'is-blocked', text: t('tagBlocked') };
-		if (row.flags.includes('overdue')) return { cls: 'is-due', text: t('tagOverdue') };
+		if (row.flags.includes('overdue')) return { cls: 'is-over', text: t('tagOverdue') };
 		if (row.flags.includes('dueSoon')) return { cls: 'is-due', text: row.dueIn === 0 ? t('tagDueToday') : t('tagDueIn', { n: row.dueIn ?? 0 }) };
 		if (readyToFinish(row.record.task.status, row.below)) return { cls: 'is-ready', text: t('readyToFinish') };
 		return undefined;
@@ -183,7 +185,7 @@
 	}
 
 	/** Branches (and the project) that need a look, most pressing first. */
-	const attentionRows = $derived(overview.rows.filter((r) => r.flags.length).sort((a, b) => attentionScore(b) - attentionScore(a)));
+	const attentionRows = $derived(overview.rows.filter(needsLook).sort((a, b) => attentionScore(b) - attentionScore(a)));
 
 	/** The one reason an attention row gives. */
 	function attentionReason(row: OverviewRow): { cls: string; text: string } {

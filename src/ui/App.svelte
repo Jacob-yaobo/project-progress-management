@@ -463,7 +463,7 @@
 	// ----- somebody waits for it -----
 	const waiting = $derived(waitingItems(records));
 	/** What I handed to somebody else and wait for. */
-	const awaiting = $derived(awaitingItems(records));
+	const awaiting = $derived(awaitingItems(records, todayDate));
 	// With one project picked, what is waited for is that project's only, like everything else on the page.
 	const inFilter = (items: LogItem[]) => (project === ALL_PROJECTS ? items : items.filter((i) => planRoots.some((r) => r.task.path === projectRootOf(records, i.record.task.path))));
 	const waitingShown = $derived(inFilter(waiting));
