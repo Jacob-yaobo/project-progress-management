@@ -78,13 +78,16 @@ export function rootOf(record: TaskRecord, byPath: ReadonlyMap<string, TaskRecor
 /** The line the plugin leaves in the log when an aim gives way to another: a change of plan, not work done. */
 export const isAimChange = (entry: ProgressEntry): boolean => /^(改了目标，原来是：|Aim changed, it was: )/.test(entry.note.trim());
 
+/** The line a task gets when one of its problems is dropped for another: written by the plugin, and nothing was achieved. A problem solved is. */
+export const isProblemDropped = (entry: ProgressEntry): boolean => /^(问题换掉：|Problem replaced: )\[\[/.test(entry.note.trim());
+
 /**
  * Whether an entry is work that was done by `today`. A record that only
  * changes the status, and the note of a changed aim, say how the task stands,
  * not what was worked on: the timeline shows those.
  */
 export const isAchieved = (entry: ProgressEntry, today: string): boolean =>
-	!isOpenTodo(entry) && !isProblem(entry) && !entry.raised && entry.status !== '已取消' && !!entry.note.trim() && !isAimChange(entry) && (!!entry.checked || entry.date <= today);
+	!isOpenTodo(entry) && !isProblem(entry) && !entry.raised && entry.status !== '已取消' && !!entry.note.trim() && !isAimChange(entry) && !isProblemDropped(entry) && (!!entry.checked || entry.date <= today);
 
 /** Every entry that is done, newest first. */
 export function allItems(records: TaskRecord[], today: string): PeriodItem[] {
