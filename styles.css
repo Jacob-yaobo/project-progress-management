@@ -5653,18 +5653,78 @@
 }
 
 /* The longer account of an idea: its first line shows, the rest unfolds. */
-.pp-view .pp-idea-more-text {
+.pp-view .pp-more-text {
+	min-width: 0;
 	margin: 2px 0 4px 24px;
 	font-size: var(--pp-fs-s);
+	line-height: 1.5;
 	color: var(--text-muted);
 }
 
-.pp-view .pp-idea-more-text summary {
+.pp-view .pp-more-text.pp-outcome-more-text {
+	margin-left: 0;
+}
+
+/* On the problem's page: under the idea's name, as wide as the head. */
+.pp-view .pp-idea-head > .pp-more-text {
+	flex: 0 0 100%;
+	margin: 0;
+}
+
+.pp-view .pp-idea-head > .pp-more-text.is-plain {
+	padding-left: 0;
+}
+
+.pp-view .pp-more-text.is-plain {
+	padding-left: 16px;
+}
+
+.pp-view button.pp-more-text-toggle {
+	display: flex;
+	align-items: flex-start;
+	gap: 4px;
+	width: 100%;
+	height: auto;
+	min-height: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	box-shadow: none;
+	font: inherit;
+	line-height: inherit;
+	text-align: left;
+	white-space: normal;
+	color: inherit;
 	cursor: pointer;
 }
 
-.pp-view .pp-idea-more-text p {
-	margin: 2px 0 0 14px;
+.pp-view button.pp-more-text-toggle:hover {
+	color: var(--text-normal);
+}
+
+.pp-view button.pp-more-text-toggle .pp-details-chevron {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	height: 1.5em;
+}
+
+.pp-view .pp-more-text-line {
+	display: block;
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.pp-view .pp-more-text-all {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	overflow-wrap: anywhere;
 }
 
 /* A [[link]] in an entry's text: the words it shows, opening the note it names. */
