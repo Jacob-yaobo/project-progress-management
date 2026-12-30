@@ -1114,6 +1114,11 @@
 			onTimeline={() => closeHome(detailPath ?? homePath)}
 			onProblem={openProblem}
 			{renderMarkdown}
+			onRename={(record, entry, text) => renameItem({ key: '', record, entry, index: -1 }, text)}
+			onDate={(record, entry, date) => dateItem({ key: '', record, entry, index: -1 }, date)}
+			onTitle={retitle}
+			onAddLine={addLine}
+			onBranchNew={addBranch}
 		/>
 		</div>
 		{#if overview}{@render panel(overview, true)}{/if}

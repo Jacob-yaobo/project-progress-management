@@ -6,7 +6,7 @@
 	import { activityOf, entryKind, isGroupOnly, readyToFinish, type BranchCount } from './timeline/structure';
 	import type { Row } from './timeline/tree';
 	import { PRIORITIES, type Task } from '../data/types';
-	import { isProblem, noteKey, problemKey } from '../data/problems';
+	import { isProblem, noteKey, problemKey, settledIndex } from '../data/problems';
 	import { sameEntry } from '../data/plans';
 	import { isOpenTodo, latestEntry, type ProgressEntry } from '../data/progressLog';
 	import { entryText, isLate } from './timeline/plans';
@@ -662,8 +662,8 @@
 									onclick={() => onProblem(problemKey(task.path, entry))}>?</button
 								>
 							{:else if entry.date >= span[0] && entry.date <= span[1]}
-								{#if onEntryDate && isOpenTodo(entry) && isDate(entry.date)}
-									<span role="slider" tabindex="-1" aria-valuenow={toDay(entry.date)} aria-label={t('dragPlan')} class="pp-dot is-{entryKind(entry)} {dotState(entry, task.path)} is-pullable" style:left="{scale.x(entry.date) + scale.dayWidth / 2 - 5 + pulled(task.path, 'entry', entry)}px" title="{pull?.entry === entry ? addDays(entry.date, pull.days) : entry.date} {t('planDot')} {entryText(entry)} · {t('dragPlan')}" onpointerdown={(e) => startPull(e, task.path, 'entry', entry)} onpointermove={movePull} onpointerup={() => endPull(task)} onpointercancel={() => (pull = undefined)}></span>
+								{#if onEntryDate && isDate(entry.date) && !entry.end}
+									<span role="slider" tabindex="-1" aria-valuenow={toDay(entry.date)} aria-label={t('dragPlan')} class="pp-dot is-{entryKind(entry)} {dotState(entry, task.path)} is-pullable" style:left="{scale.x(entry.date) + scale.dayWidth / 2 - 5 + pulled(task.path, 'entry', entry)}px" title="{pull?.entry === entry ? addDays(entry.date, pull.days) : entry.date} {isOpenTodo(entry) ? `${t('planDot')} ` : ''}{entryText(entry)} · {t('dragPlan')}" onpointerdown={(e) => startPull(e, task.path, 'entry', entry)} onpointermove={movePull} onpointerup={() => endPull(task)} onpointercancel={() => (pull = undefined)}></span>
 								{:else}
 								<span class="pp-dot is-{entryKind(entry)} {dotState(entry, task.path)}" style:left="{scale.x(entry.date) + scale.dayWidth / 2 - 5}px" title="{entry.date}{entry.end ? ` → ${entry.end}` : ''} {isOpenTodo(entry) ? `${t('planDot')} ` : ''}{entryText(entry)}"></span>
 								{/if}
@@ -680,6 +680,18 @@
 									onclick={() => onProblem(noteKey(note.path))}>?</button
 								>
 							{/if}
+							<!-- What was tried for the problem, on the days it was tried. -->
+							{#each note.log as entry, i (i)}
+								{#if onProblem && i !== settledIndex(note.log) && isDate(entry.date) && entry.date >= span[0] && entry.date <= span[1]}
+									<button
+										class="pp-dot pp-try-dot"
+										style:left="{scale.x(entry.date) + scale.dayWidth / 2 - 5}px"
+										title="{entry.date} {t('periodForProblem', { title: note.title })} · {entryText(entry)}"
+										aria-label="{t('periodForProblem', { title: note.title })} · {entryText(entry)}"
+										onclick={() => onProblem(noteKey(note.path))}
+									></button>
+								{/if}
+							{/each}
 						{/each}
 						{#if !compact}
 							<span class="pp-bar-note" style:left="{noteX(left + width, log)}px">
@@ -697,7 +709,7 @@
 					<div class="pp-label" style:padding-left="{LEAD + (row.depth + 1) * BRANCH_INDENT}px">
 						<input class="pp-inline-input" type="text" aria-label={t('planBranchName')} placeholder={t('planBranchName')} bind:value={branchTitle} onkeydown={branchKey} onblur={() => !branchTitle.trim() && (branching = '')} use:focusNow />
 					</div>
-					<div class="pp-lane" style:width="{scale.width}px"><span class="pp-muted pp-small pp-row-adding-hint">{t('inlineBranchHint', { title: task.title })}</span></div>
+					<div class="pp-lane" style:width="{scale.width}px"><span class="pp-muted pp-small pp-row-adding-hint" style:left="{LABEL_WIDTH + 12}px">{t('inlineBranchHint', { title: task.title })}</span></div>
 				</div>
 			{/if}
 		{/each}
@@ -731,5 +743,6 @@
 	<span><i class="pp-legend-dot is-todo is-late"></i>{t('legendPlanLate')}</span>
 	<span><i class="pp-legend-dot is-todo is-stuck"></i>{t('legendPlanBlocked')}</span>
 	<span><i class="pp-legend-ask">?</i>{t('kindProblem')}</span>
+	<span><i class="pp-legend-dot is-try"></i>{t('legendTry')}</span>
 </div>
 </div>

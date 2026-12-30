@@ -2,7 +2,11 @@
 	import { tick } from 'svelte';
 	import type { TaskRecord, TaskStatus } from '../data/types';
 	import { statusLabel, t, weekdayName } from '../i18n';
+	import type { ProgressEntry } from '../data/progressLog';
 	import Icon from './Icon.svelte';
+	import InlineAdd from './InlineAdd.svelte';
+	import InlineDate from './InlineDate.svelte';
+	import InlineText from './InlineText.svelte';
 	import PathBar from './PathBar.svelte';
 	import ProblemMarks from './ProblemMarks.svelte';
 	import { forTheme, PALETTE } from './timeline/colors';
@@ -30,8 +34,14 @@
 		onProblem: (key: string) => void;
 		/** Renders Markdown into `el`; returns a clean-up function. Without it, details show as plain text. */
 		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
+		/** Changes made on the map itself: other words or another day for an entry, another name for a branch, and a line added to a branch. */
+		onRename?: (record: TaskRecord, entry: ProgressEntry, text: string) => void | Promise<void>;
+		onDate?: (record: TaskRecord, entry: ProgressEntry, date: string) => void | Promise<void>;
+		onTitle?: (path: string, title: string) => void | Promise<void>;
+		onAddLine?: (path: string, kind: 'plan' | 'progress', text: string) => void | Promise<void>;
+		onBranchNew?: (path: string, title: string) => void | Promise<void>;
 	}
-	let { map, projects, today, dark = false, density, onDensity, onProject, onBack, onTimeline, onRecord, onShow, onProblem, renderMarkdown }: Props = $props();
+	let { map, projects, today, dark = false, density, onDensity, onProject, onBack, onTimeline, onRecord, onShow, onProblem, renderMarkdown, onRename, onDate, onTitle, onAddLine, onBranchNew }: Props = $props();
 
 	/** Lines of detail a leaf shows before it is opened. */
 	const POINTS = 3;
@@ -226,6 +236,27 @@
 			<button class="pp-leaf-main" title="{shortDate(l.day)} {leafTitle(l)}" aria-label={l.problem ? t('problemOpenPage', { title: l.problem.title }) : leafTitle(l)} onclick={() => (l.problem ? onProblem(l.problem.key) : pickDensity('titles'))}></button>
 		</div>
 	{:else}
+	{#if onRename && l.entry && !l.problem && l.entry.note}
+	<div class="pp-leaf is-{l.kind} is-editable" data-kind={l.kind}>
+		<div class="pp-leaf-main" role="group">
+			<span class="pp-leaf-title"><InlineText text={l.entry.note} onSave={(text) => onRename(c.record, l.entry!, text)} />{#if onDate && isDate(l.entry.date) && !l.entry.end}<InlineDate date={l.entry.date} label={shortDate(l.entry.date)} title={t('inlineDateFor', { text: l.entry.note })} class="pp-leaf-day" onSave={(date) => onDate(c.record, l.entry!, date)} />{/if}</span>
+			{#if range}<span class="pp-leaf-note">{range}</span>{/if}
+			{#if canOpen(l)}
+				<button class="pp-leaf-more" aria-expanded={open} onclick={() => (opened[key] = !open)}>
+					{#if !open}
+						{#each shown as line, i (i)}<span class="pp-leaf-line">{line}</span>{/each}
+						<span class="pp-leaf-note">{more || !shown.length ? t('homeMore') : ''}</span>
+					{:else}<span class="pp-leaf-note">{t('ovShowLess')}</span>{/if}
+				</button>
+			{:else}
+				{#each shown as line, i (i)}<span class="pp-leaf-line" class:is-full={density === 'all'}>{line}</span>{/each}
+			{/if}
+		</div>
+		{#if open && density !== 'all' && l.entry?.details}
+			<div class="pp-leaf-details markdown-rendered" use:markdown={{ text: l.entry.details, path: c.record.task.path }}></div>
+		{/if}
+	</div>
+	{:else}
 	<div class="pp-leaf is-{l.kind}" data-kind={l.kind}>
 		<svelte:element
 			this={canOpen(l) || l.problem ? 'button' : 'div'}
@@ -247,6 +278,7 @@
 			<div class="pp-leaf-details markdown-rendered" use:markdown={{ text: l.entry.details, path: c.record.task.path }}></div>
 		{/if}
 	</div>
+	{/if}
 	{/if}
 {/snippet}
 
@@ -301,15 +333,27 @@
 				<div class="pp-map-cell is-now" data-card={i} style:--pp-c={colorOf(c)}>
 					{#if i > 0 || trunkWide}
 						<div class="pp-map-tip" class:is-sub={c.depth > 1} class:is-quiet={tk.status === '未开始' || tk.status === '已取消'}>
-							<button class="pp-map-name" title={t('homeShowInTimeline', { title: tk.title })} onclick={() => onShow(tk.path)}>{tk.title}</button>
+							{#if onTitle && !dotsOnly}
+								<div class="pp-map-name is-inline"><InlineText text={tk.title} onSave={(title) => onTitle(tk.path, title)} /><button class="pp-icon-btn is-small pp-map-open" aria-label={t('homeShowInTimeline', { title: tk.title })} title={t('homeShowInTimeline', { title: tk.title })} onclick={() => onShow(tk.path)}><Icon name="panel-right" size={13} /></button></div>
+							{:else}
+								<button class="pp-map-name" title={t('homeShowInTimeline', { title: tk.title })} onclick={() => onShow(tk.path)}>{tk.title}</button>
+							{/if}
 							<p class:is-blocked={tk.status === '受阻'}>{[statusLabel(tk.status), stateNote(c)].filter(Boolean).join(' · ')}</p>
 							{#each c.todos as { entry, index } (index)}
 								<p class="pp-map-next">
-									{t('homeNext', { note: entry.note })}
-									{#if isDate(entry.date) && entry.date < today}<span class="is-late">{t('homePlannedFor', { date: shortDate(entry.date) })}</span
+									{#if onRename && entry.note}{t('homeNext', { note: '' })}<InlineText text={entry.note} onSave={(text) => onRename(c.record, entry, text)} />{:else}{t('homeNext', { note: entry.note })}{/if}
+									{#if onDate}<InlineDate date={isDate(entry.date) ? entry.date : ''} label={isDate(entry.date) ? (entry.date < today ? t('homePlannedFor', { date: shortDate(entry.date) }) : shortDate(entry.date)) : t('inlineDueSet')} title={t('inlineDateFor', { text: entry.note })} class={isDate(entry.date) && entry.date < today ? 'pp-map-next-day is-late' : 'pp-map-next-day'} clearable onSave={(date) => onDate(c.record, entry, date)} />
+									{:else if isDate(entry.date) && entry.date < today}<span class="is-late">{t('homePlannedFor', { date: shortDate(entry.date) })}</span
 										>{:else if isDate(entry.date)}<span>{shortDate(entry.date)}</span>{/if}
 								</p>
 							{/each}
+							{#if !dotsOnly && (onAddLine || onBranchNew)}
+								<div class="pp-map-adds">
+									{#if onAddLine}<InlineAdd label={t('mapAddProgress')} placeholder={t('inlineAddProgressPlaceholder')} onAdd={(text) => onAddLine(tk.path, 'progress', text)} />{/if}
+									{#if onAddLine}<InlineAdd label={t('mapAddPlan')} placeholder={t('planAddPlaceholder')} onAdd={(text) => onAddLine(tk.path, 'plan', text)} />{/if}
+									{#if onBranchNew}<InlineAdd label={t('mapAddBranch')} placeholder={t('planBranchName')} onAdd={(title) => onBranchNew(tk.path, title)} />{/if}
+								</div>
+							{/if}
 						</div>
 					{/if}
 				</div>
