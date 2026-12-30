@@ -5304,3 +5304,174 @@
 	max-height: calc(100vh - 24px);
 	overflow: auto;
 }
+
+/* An ending written where it stands: the pick, then one line of why. */
+.pp-view .pp-inline-settle {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	flex: 1 1 100%;
+	min-width: 0;
+}
+
+.pp-view .pp-inline-settle input.pp-inline-input {
+	flex: 1 1 160px;
+	min-width: 120px;
+}
+
+.pp-view input.pp-inline-input.is-missing {
+	border-color: var(--text-error);
+}
+
+.pp-view .pp-window-foot input.pp-inline-add-input,
+.pp-view .pp-home-bar input.pp-inline-add-input {
+	flex: 1 1 200px;
+	min-width: 140px;
+	margin: 0;
+}
+
+/* The line under a row of the timeline where a new branch gets its name. */
+.pp-view .pp-row.pp-row-adding .pp-label {
+	cursor: default;
+	padding-right: 8px;
+}
+
+.pp-view .pp-row.pp-row-adding .pp-label input.pp-inline-input {
+	width: 100%;
+}
+
+.pp-view .pp-row-adding-hint {
+	position: sticky;
+	left: 12px;
+	align-self: center;
+	white-space: nowrap;
+}
+
+/* The map changed where it stands: names, words and days, and a line added to a branch. */
+.pp-view .pp-map-name.is-inline {
+	display: flex;
+	align-items: flex-start;
+	gap: 4px;
+	font-size: var(--pp-fs-m);
+	font-weight: 600;
+	line-height: 1.35;
+	color: var(--text-normal);
+}
+
+.pp-view .pp-map-name.is-inline button.pp-inline-text {
+	flex: 1 1 auto;
+	min-width: 0;
+	font: inherit;
+}
+
+.pp-view .pp-map-tip.is-quiet .pp-map-name.is-inline {
+	color: var(--text-muted);
+}
+
+.pp-view .pp-map-name.is-inline button.pp-map-open {
+	flex: none;
+	opacity: 0.55;
+}
+
+.pp-view .pp-map-name.is-inline button.pp-map-open:hover,
+.pp-view .pp-map-name.is-inline button.pp-map-open:focus-visible {
+	opacity: 1;
+}
+
+.pp-view .pp-map-adds {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px 12px;
+	margin-top: 6px;
+}
+
+.pp-view .pp-map-adds input.pp-inline-add-input {
+	flex: 1 1 100%;
+}
+
+.pp-map.is-dots .pp-map-adds {
+	display: none;
+}
+
+.pp-view .pp-map-next button.pp-inline-text {
+	font: inherit;
+}
+
+.pp-view .pp-map-next button.pp-map-next-day {
+	display: block;
+	margin: 0;
+	padding: 0;
+	font-size: var(--pp-fs-xs);
+	color: var(--text-muted);
+}
+
+.pp-view .pp-map-next button.pp-map-next-day.is-late {
+	color: var(--pp-amber);
+}
+
+.pp-view .pp-leaf.is-editable .pp-leaf-main {
+	display: block;
+}
+
+.pp-view .pp-leaf-title button.pp-inline-text {
+	font: inherit;
+}
+
+.pp-view .pp-leaf-title button.pp-leaf-day {
+	margin-left: 6px;
+	font-size: var(--pp-fs-xs);
+	font-weight: 400;
+	color: var(--text-faint);
+	opacity: 0;
+}
+
+.pp-view .pp-leaf:hover .pp-leaf-title button.pp-leaf-day,
+.pp-view .pp-leaf-title button.pp-leaf-day:focus-visible {
+	opacity: 1;
+}
+
+@media (hover: none) {
+	.pp-view .pp-leaf-title button.pp-leaf-day {
+		opacity: 1;
+	}
+}
+
+.pp-view .pp-leaf button.pp-leaf-more {
+	display: block;
+	width: 100%;
+	height: auto;
+	min-height: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	box-shadow: none;
+	font: inherit;
+	text-align: left;
+	white-space: normal;
+	color: inherit;
+	cursor: pointer;
+}
+
+/* An attempt at a problem, on the branch's line the day it was made: a ring, the problem's own colour. */
+.pp-view button.pp-dot.pp-try-dot {
+	width: 10px;
+	height: 10px;
+	min-height: 0;
+	padding: 0;
+	border: 2px solid var(--pp-primary);
+	border-radius: 50%;
+	background: var(--background-primary);
+	box-shadow: none;
+	cursor: pointer;
+}
+
+.pp-view button.pp-dot.pp-try-dot:hover {
+	background: var(--pp-primary);
+}
+
+.pp-legend-dot.is-try {
+	border: 2px solid var(--pp-primary);
+	background: var(--background-primary);
+	box-sizing: border-box;
+}

@@ -397,6 +397,50 @@ describe('project home', () => {
 		task('另一个'),
 	];
 
+	it('changes names and adds lines on the map itself', async () => {
+		const target = document.createElement('div');
+		document.body.appendChild(target);
+		const calls: unknown[][] = [];
+		const actions = {
+			recordProgress: async (...a: unknown[]) => void calls.push(['recordProgress', ...a]),
+			renameTask: async (path: string, title: string) => (calls.push(['renameTask', path, title]), path),
+			createTask: async (v: { title: string; parent?: string }) => (calls.push(['createTask', v.title, v.parent]), 'x'),
+		} as never;
+		const app = mount(App, { target, props: { load: async () => records, subscribe: () => () => {}, openNote: () => {}, today: () => '2026-12-12', actions } });
+		const settle = async () => {
+			for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve));
+			flushSync();
+		};
+		await settle();
+		target.querySelector<HTMLButtonElement>(`[data-row="${T}课题.md"] .pp-row-home`)!.click();
+		flushSync();
+		const enter = async (scope: Element, text: string) => {
+			const box = scope.querySelector<HTMLInputElement>('input.pp-inline-input')!;
+			box.value = text;
+			box.dispatchEvent(new Event('input', { bubbles: true }));
+			box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+			await settle();
+		};
+		const card = target.querySelector('.pp-map-tip')!;
+		const path = card.closest('.pp-map-cell')!.getAttribute('data-card');
+		expect(path).not.toBeNull();
+		// The name of a branch is changed where it stands; the panel opens from the button beside it.
+		card.querySelector<HTMLButtonElement>('.pp-map-name .pp-inline-text')!.click();
+		flushSync();
+		await enter(card, '新名字');
+		expect(calls.find((c) => c[0] === 'renameTask')?.[2]).toBe('新名字');
+		// A line of progress, a plan and a branch are each typed under the card.
+		const adds = [...target.querySelector('.pp-map-adds')!.querySelectorAll('button')];
+		expect(adds.map((b) => b.textContent?.trim())).toEqual(['进展', '计划', '分支']);
+		adds[0]!.click();
+		flushSync();
+		await enter(target.querySelector('.pp-map-adds')!, '跑了一遍');
+		expect(calls.find((c) => c[0] === 'recordProgress')?.[2]).toMatchObject({ date: '2026-12-12', note: '跑了一遍' });
+		expect(target.querySelector('.pp-modal')).toBeNull();
+		void unmount(app);
+		target.remove();
+	});
+
 	it('opens from the timeline, unfolds a leaf and goes back to the task', async () => {
 		const target = document.createElement('div');
 		document.body.appendChild(target);
@@ -421,7 +465,7 @@ describe('project home', () => {
 		expect([...target.querySelectorAll('.pp-leaf-line')].map((e) => e.textContent)).toEqual(['第一点']);
 		expect(saved[saved.length - 1]).toMatchObject({ mapDensity: 'titles' });
 
-		target.querySelector<HTMLButtonElement>('button.pp-leaf-main')!.click();
+		target.querySelector<HTMLButtonElement>('button.pp-leaf-more')!.click();
 		flushSync();
 		expect(target.querySelector('.pp-leaf-details')?.textContent).toContain('第二点');
 		// Picking a density, even the current one, closes leaves opened one by one.
@@ -450,7 +494,7 @@ describe('project home', () => {
 		expect(saved[saved.length - 1]).toMatchObject({ mapDensity: 'titles' });
 
 		// A branch picked on the map opens the same panel as on the timeline, beside the map.
-		target.querySelector<HTMLButtonElement>('.pp-map-name')!.click();
+		target.querySelector<HTMLButtonElement>('.pp-map-open')!.click();
 		flushSync();
 		expect(target.querySelector('.pp-home')).not.toBeNull();
 		expect(target.querySelector('.pp-home-wrap .pp-ov')).not.toBeNull();

@@ -6,7 +6,7 @@
 	import { activityOf, entryKind, isGroupOnly, readyToFinish, type BranchCount } from './timeline/structure';
 	import type { Row } from './timeline/tree';
 	import { PRIORITIES, type Task } from '../data/types';
-	import { isProblem, noteKey, problemKey } from '../data/problems';
+	import { isProblem, noteKey, problemKey, settledIndex } from '../data/problems';
 	import { sameEntry } from '../data/plans';
 	import { isOpenTodo, latestEntry, type ProgressEntry } from '../data/progressLog';
 	import { entryText, isLate } from './timeline/plans';
@@ -52,6 +52,8 @@
 		below?: ReadonlyMap<string, BranchCount>;
 		/** Adds a branch under a task; shown as a + at the end of a row on hover. */
 		onAddBranch?: (path: string) => void;
+		/** Adds a branch by the name typed in a line under the row; with it, the + opens that line instead of a form. */
+		onBranchNew?: (path: string, title: string) => void | Promise<void>;
 		/** Opens a project's home page; shown at the end of a top-level row on hover. */
 		onHome?: (path: string) => void;
 		/** Saves other days for a task, after an end of its bar was dragged; due is '' for none. */
@@ -88,6 +90,7 @@
 		colors = new Map<string, string>(),
 		period,
 		onAddBranch,
+		onBranchNew,
 		onHome,
 		onDates,
 		onEntryDate,
@@ -195,6 +198,36 @@
 
 	// Dragging on the lane: an end of a bar moves the task's start or due day, a plan's dot moves its day.
 	type Pull = { path: string; what: 'start' | 'due' | 'entry'; from: number; days: number; entry?: ProgressEntry };
+	// ---- A branch added by typing its name under the row it grows from. ----
+	let branching = $state('');
+	let branchTitle = $state('');
+	let branchBusy = false;
+	function startBranch(path: string) {
+		branching = path;
+		branchTitle = '';
+	}
+	async function branchKey(event: KeyboardEvent) {
+		if (event.key === 'Escape') {
+			event.stopPropagation();
+			branching = '';
+		} else if (event.key === 'Enter' && !event.isComposing) {
+			event.preventDefault();
+			const title = branchTitle.trim();
+			if (!title || branchBusy || !onBranchNew) return;
+			branchBusy = true;
+			try {
+				await onBranchNew(branching, title);
+				// Stays open for the next one, as every "+" line does.
+				branchTitle = '';
+			} catch {
+				// the view already showed what went wrong; keep what was typed
+			} finally {
+				branchBusy = false;
+			}
+		}
+	}
+	const focusNow = (el: HTMLInputElement) => el.focus();
+
 	let pull = $state.raw<Pull | undefined>(undefined);
 	const pulled = (path: string, what: Pull['what'], entry?: ProgressEntry) => (pull && pull.path === path && pull.what === what && (!entry || pull.entry === entry) ? pull.days * scale.dayWidth : 0);
 
@@ -551,7 +584,8 @@
 							title={t('addBranch')}
 							onclick={(e) => {
 								e.stopPropagation();
-								onAddBranch(task.path);
+								if (onBranchNew) startBranch(task.path);
+								else onAddBranch(task.path);
 							}}
 							ondblclick={(e) => e.stopPropagation()}><Icon name="plus" size={14} /></button
 						>
@@ -628,8 +662,8 @@
 									onclick={() => onProblem(problemKey(task.path, entry))}>?</button
 								>
 							{:else if entry.date >= span[0] && entry.date <= span[1]}
-								{#if onEntryDate && isOpenTodo(entry) && isDate(entry.date)}
-									<span role="slider" tabindex="-1" aria-valuenow={toDay(entry.date)} aria-label={t('dragPlan')} class="pp-dot is-{entryKind(entry)} {dotState(entry, task.path)} is-pullable" style:left="{scale.x(entry.date) + scale.dayWidth / 2 - 5 + pulled(task.path, 'entry', entry)}px" title="{pull?.entry === entry ? addDays(entry.date, pull.days) : entry.date} {t('planDot')} {entryText(entry)} · {t('dragPlan')}" onpointerdown={(e) => startPull(e, task.path, 'entry', entry)} onpointermove={movePull} onpointerup={() => endPull(task)} onpointercancel={() => (pull = undefined)}></span>
+								{#if onEntryDate && isDate(entry.date) && !entry.end}
+									<span role="slider" tabindex="-1" aria-valuenow={toDay(entry.date)} aria-label={t('dragPlan')} class="pp-dot is-{entryKind(entry)} {dotState(entry, task.path)} is-pullable" style:left="{scale.x(entry.date) + scale.dayWidth / 2 - 5 + pulled(task.path, 'entry', entry)}px" title="{pull?.entry === entry ? addDays(entry.date, pull.days) : entry.date} {isOpenTodo(entry) ? `${t('planDot')} ` : ''}{entryText(entry)} · {t('dragPlan')}" onpointerdown={(e) => startPull(e, task.path, 'entry', entry)} onpointermove={movePull} onpointerup={() => endPull(task)} onpointercancel={() => (pull = undefined)}></span>
 								{:else}
 								<span class="pp-dot is-{entryKind(entry)} {dotState(entry, task.path)}" style:left="{scale.x(entry.date) + scale.dayWidth / 2 - 5}px" title="{entry.date}{entry.end ? ` → ${entry.end}` : ''} {isOpenTodo(entry) ? `${t('planDot')} ` : ''}{entryText(entry)}"></span>
 								{/if}
@@ -646,6 +680,18 @@
 									onclick={() => onProblem(noteKey(note.path))}>?</button
 								>
 							{/if}
+							<!-- What was tried for the problem, on the days it was tried. -->
+							{#each note.log as entry, i (i)}
+								{#if onProblem && i !== settledIndex(note.log) && isDate(entry.date) && entry.date >= span[0] && entry.date <= span[1]}
+									<button
+										class="pp-dot pp-try-dot"
+										style:left="{scale.x(entry.date) + scale.dayWidth / 2 - 5}px"
+										title="{entry.date} {t('periodForProblem', { title: note.title })} · {entryText(entry)}"
+										aria-label="{t('periodForProblem', { title: note.title })} · {entryText(entry)}"
+										onclick={() => onProblem(noteKey(note.path))}
+									></button>
+								{/if}
+							{/each}
 						{/each}
 						{#if !compact}
 							<span class="pp-bar-note" style:left="{noteX(left + width, log)}px">
@@ -658,6 +704,14 @@
 					{/if}
 				</div>
 			</div>
+			{#if branching === task.path}
+				<div class="pp-row pp-row-adding" style:--pp-c={colors.get(task.path)}>
+					<div class="pp-label" style:padding-left="{LEAD + (row.depth + 1) * BRANCH_INDENT}px">
+						<input class="pp-inline-input" type="text" aria-label={t('planBranchName')} placeholder={t('planBranchName')} bind:value={branchTitle} onkeydown={branchKey} onblur={() => !branchTitle.trim() && (branching = '')} use:focusNow />
+					</div>
+					<div class="pp-lane" style:width="{scale.width}px"><span class="pp-muted pp-small pp-row-adding-hint" style:left="{LABEL_WIDTH + 12}px">{t('inlineBranchHint', { title: task.title })}</span></div>
+				</div>
+			{/if}
 		{/each}
 	</div>
 </div>
@@ -689,5 +743,6 @@
 	<span><i class="pp-legend-dot is-todo is-late"></i>{t('legendPlanLate')}</span>
 	<span><i class="pp-legend-dot is-todo is-stuck"></i>{t('legendPlanBlocked')}</span>
 	<span><i class="pp-legend-ask">?</i>{t('kindProblem')}</span>
+	<span><i class="pp-legend-dot is-try"></i>{t('legendTry')}</span>
 </div>
 </div>

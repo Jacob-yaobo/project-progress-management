@@ -1,7 +1,9 @@
 <script lang="ts">
-	import type { Problem, TrackedIdea } from '../data/problems';
+	import type { IdeaState, OutcomeResult, Problem, TrackedIdea } from '../data/problems';
 	import { ideaLabel, statusLabel, t } from '../i18n';
 	import Icon from './Icon.svelte';
+	import InlineAdd from './InlineAdd.svelte';
+	import InlineSettle from './InlineSettle.svelte';
 	import InlineText from './InlineText.svelte';
 	import { shortDate } from './timeline/dates';
 
@@ -27,8 +29,13 @@
 		onSettleIdea: (idea: TrackedIdea) => void;
 		onTry: (idea: TrackedIdea) => void;
 		onEditEntry: (path: string, index: number) => void;
+		/** An idea, an attempt, an ending, written where it stands; without them the buttons open the forms. */
+		onIdeaNew?: (text: string) => void | Promise<void>;
+		onTryText?: (idea: TrackedIdea, text: string) => void | Promise<void>;
+		onIdeaEnd?: (idea: TrackedIdea, state: IdeaState, reason: string) => void | Promise<void>;
+		onEnd?: (result: OutcomeResult, text: string) => void | Promise<void>;
 	}
-	let { problem, color, onClose, onExpand, onEdit, onSettle, onReopen, onAddIdea, onEditIdea, onTitle, onIdeaText, onSettleIdea, onTry, onEditEntry }: Props = $props();
+	let { problem, color, onClose, onExpand, onEdit, onSettle, onReopen, onAddIdea, onEditIdea, onTitle, onIdeaText, onSettleIdea, onTry, onEditEntry, onIdeaNew, onTryText, onIdeaEnd, onEnd }: Props = $props();
 
 	const STATE_CLASS = { 在试: 'is-trying', 采用: 'is-adopted', 关闭: 'is-closed' } as const;
 	const ideas = $derived([...problem.ideas].sort((a, b) => a.date.localeCompare(b.date) || a.line - b.line));
@@ -85,8 +92,8 @@
 					</ul>
 					{#if i.state === '在试'}
 						<div class="pp-window-idea-actions">
-							<button class="pp-link" onclick={() => onTry(i)}><Icon name="plus" size={13} />{t('ideaTry')}</button>
-							<button class="pp-link" onclick={() => onSettleIdea(i)}>{t('ideaSettle')}</button>
+							{#if onTryText}<InlineAdd label={t('ideaTry')} placeholder={t('ideaTryPlaceholder')} class="pp-link pp-inline-add" onAdd={(text) => onTryText(i, text)} />{:else}<button class="pp-link" onclick={() => onTry(i)}><Icon name="plus" size={13} />{t('ideaTry')}</button>{/if}
+							{#if onIdeaEnd}<InlineSettle label={t('ideaSettle')} options={[{ value: '采用', label: ideaLabel('采用') }, { value: '关闭', label: ideaLabel('关闭') }]} placeholder={t('ideaWhyPlaceholder')} onSave={(state, reason) => onIdeaEnd(i, state, reason)} />{:else}<button class="pp-link" onclick={() => onSettleIdea(i)}>{t('ideaSettle')}</button>{/if}
 						</div>
 					{/if}
 				</section>
@@ -99,8 +106,8 @@
 			{#if problem.outcome}
 				<button class="pp-btn" onclick={onReopen}>{t('problemReopen')}</button>
 			{:else}
-				<button class="pp-btn pp-btn-primary" onclick={onAddIdea}><Icon name="plus" size={15} />{t('ideaAdd')}</button>
-				<button class="pp-btn" onclick={onSettle}>{t('problemSettle')}</button>
+				{#if onIdeaNew}<InlineAdd label={t('ideaAdd')} placeholder={t('ideaNewPlaceholder')} class="pp-btn pp-btn-primary pp-idea-add" onAdd={onIdeaNew} />{:else}<button class="pp-btn pp-btn-primary" onclick={onAddIdea}><Icon name="plus" size={15} />{t('ideaAdd')}</button>{/if}
+				{#if onEnd}<InlineSettle label={t('problemSettle')} class="pp-btn pp-problem-settle" options={[{ value: '解决', label: t('problemSolved') }, { value: '换掉', label: t('problemReplaced') }]} placeholder={t('outcomePlaceholder')} onSave={onEnd} />{:else}<button class="pp-btn" onclick={onSettle}>{t('problemSettle')}</button>{/if}
 			{/if}
 		</footer>
 	</div>

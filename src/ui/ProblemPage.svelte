@@ -1,9 +1,11 @@
 <script lang="ts">
 	import type { TaskRecord } from '../data/types';
-	import type { Problem, TrackedIdea } from '../data/problems';
+	import type { IdeaState, OutcomeResult, Problem, TrackedIdea } from '../data/problems';
 	import { ideaLabel, statusLabel, t } from '../i18n';
 	import Icon from './Icon.svelte';
 	import PathBar from './PathBar.svelte';
+	import InlineAdd from './InlineAdd.svelte';
+	import InlineSettle from './InlineSettle.svelte';
 	import InlineText from './InlineText.svelte';
 	import ProblemMarks from './ProblemMarks.svelte';
 	import { addDays, shortDate, toDay } from './timeline/dates';
@@ -34,9 +36,14 @@
 		onSettleIdea: (idea: TrackedIdea) => void;
 		onTry: (idea: TrackedIdea) => void;
 		onEditEntry: (path: string, index: number) => void;
+		/** An idea, an attempt, an ending, written where it stands; without them the buttons open the forms. */
+		onIdeaNew?: (text: string) => void | Promise<void>;
+		onTryText?: (idea: TrackedIdea, text: string) => void | Promise<void>;
+		onIdeaEnd?: (idea: TrackedIdea, state: IdeaState, reason: string) => void | Promise<void>;
+		onEnd?: (result: OutcomeResult, text: string) => void | Promise<void>;
 		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
 	}
-	let { problem, problems, today, color, onBack, projects, project, onAll, onProject, onProblem, onEdit, onSettle, onReopen, onAddIdea, onEditIdea, onTitle, onIdeaText, onSettleIdea, onTry, onEditEntry, renderMarkdown }: Props = $props();
+	let { problem, problems, today, color, onBack, projects, project, onAll, onProject, onProblem, onEdit, onSettle, onReopen, onAddIdea, onEditIdea, onTitle, onIdeaText, onSettleIdea, onTry, onEditEntry, onIdeaNew, onTryText, onIdeaEnd, onEnd, renderMarkdown }: Props = $props();
 
 	const STATE_CLASS = { 在试: 'is-trying', 采用: 'is-adopted', 关闭: 'is-closed' } as const;
 	const task = $derived(problem.record.task);
@@ -84,8 +91,8 @@
 	{#if problem.outcome}
 		<button class="pp-btn" onclick={onReopen}>{t('problemReopen')}</button>
 	{:else}
-		<button class="pp-btn" onclick={onSettle}>{t('problemSettle')}</button>
-		<button class="pp-btn pp-btn-primary" onclick={onAddIdea}><Icon name="plus" size={15} />{t('ideaAdd')}</button>
+		{#if onEnd}<InlineSettle label={t('problemSettle')} class="pp-btn pp-problem-settle" options={[{ value: '解决', label: t('problemSolved') }, { value: '换掉', label: t('problemReplaced') }]} placeholder={t('outcomePlaceholder')} onSave={onEnd} />{:else}<button class="pp-btn" onclick={onSettle}>{t('problemSettle')}</button>{/if}
+		{#if onIdeaNew}<InlineAdd label={t('ideaAdd')} placeholder={t('ideaNewPlaceholder')} class="pp-btn pp-btn-primary pp-idea-add" onAdd={onIdeaNew} />{:else}<button class="pp-btn pp-btn-primary" onclick={onAddIdea}><Icon name="plus" size={15} />{t('ideaAdd')}</button>{/if}
 	{/if}
 </header>
 
@@ -140,8 +147,8 @@
 						<h3>{#if onIdeaText}<InlineText text={i.text} class="pp-idea-name" onSave={(text) => onIdeaText(i, text)} /><button class="pp-icon-btn is-small" aria-label={t('ideaEdit')} title={t('ideaEdit')} onclick={() => onEditIdea(i)}><Icon name="pencil" size={13} /></button>{:else}<button class="pp-idea-name" title={t('ideaEdit')} onclick={() => onEditIdea(i)}>{i.text}</button>{/if}</h3>
 						{#if i.state === '在试'}
 							<span class="pp-idea-actions">
-								<button class="pp-btn" onclick={() => onTry(i)}>{t('ideaTry')}</button>
-								<button class="pp-btn" onclick={() => onSettleIdea(i)}>{t('ideaSettle')}</button>
+								{#if onTryText}<InlineAdd label={t('ideaTry')} placeholder={t('ideaTryPlaceholder')} class="pp-btn" onAdd={(text) => onTryText(i, text)} />{:else}<button class="pp-btn" onclick={() => onTry(i)}>{t('ideaTry')}</button>{/if}
+								{#if onIdeaEnd}<InlineSettle label={t('ideaSettle')} class="pp-btn" options={[{ value: '采用', label: ideaLabel('采用') }, { value: '关闭', label: ideaLabel('关闭') }]} placeholder={t('ideaWhyPlaceholder')} onSave={(state, reason) => onIdeaEnd(i, state, reason)} />{:else}<button class="pp-btn" onclick={() => onSettleIdea(i)}>{t('ideaSettle')}</button>{/if}
 							</span>
 						{/if}
 					</div>

@@ -11,6 +11,16 @@ const LOG = '## 进度记录\n\n';
 let cleanup = () => {};
 afterEach(() => cleanup());
 
+/** Types one line into the only open box under `scope` and presses Enter. */
+async function enterLine(scope: ParentNode, text: string) {
+	const box = scope.querySelector<HTMLInputElement>('input.pp-inline-input')!;
+	box.value = text;
+	box.dispatchEvent(new Event('input', { bubbles: true }));
+	box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+	for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r));
+	flushSync();
+}
+
 function open(vault: FakeVault) {
 	const store = new TaskStore(vault.app(), () => 'T');
 	const saved =
@@ -84,17 +94,17 @@ describe('a problem as a note of its own', () => {
 		expect(v.find('.pp-window-title').textContent).toBe('边界不准');
 
 		await v.click('.pp-window-foot button', '提出 idea');
-		v.type(0, '用 CT');
-		await v.save();
+		await enterLine(v.find('.pp-window-foot'), '用 CT');
 		expect(body(vault, path)).toMatch(/^## idea\n\n- 用 CT · 在试 · 2026-12-12 \^idea-[a-z0-9]{6}\n\n## 进度记录\n$/);
 
 		// What was tried goes in the problem's own log, tied to its idea.
 		await v.click('.pp-window-idea-actions button', '记一次尝试');
-		v.type(0, '重画 5 例');
-		await v.save();
+		await enterLine(v.find('.pp-window-idea-actions'), '重画 5 例');
 		expect(body(vault, path)).toMatch(/## 进度记录\n\n- 2026-12-12 · 重画 5 例\n\t- idea：\[\[#\^idea-[a-z0-9]{6}\|用 CT\]\]/);
 		expect(body(vault, 'T/分割.md')).not.toContain('重画');
 		expect(v.find('.pp-window-tries').textContent).toContain('重画 5 例');
+		// The attempt shows on the task's line in the timeline, on its day.
+		expect(v.find('.pp-row[data-row="T/分割.md"] .pp-try-dot').getAttribute('title')).toContain('重画 5 例');
 
 		// Editing the attempt writes to the problem note too.
 		await v.click('.pp-window-tries button');
@@ -120,8 +130,7 @@ describe('a problem as a note of its own', () => {
 
 		// Settled: the note's status and log say so, and the task gets one ordinary entry.
 		await v.click('.pp-window-foot button', '收束问题');
-		v.type(0, 'CT 边界够用');
-		await v.save();
+		await enterLine(v.find('.pp-window-foot .pp-inline-settle'), 'CT 边界够用');
 		expect(vault.fm(renamed)).toMatchObject({ status: '解决', done: '2026-12-12' });
 		expect(body(vault, renamed)).toContain('- 2026-12-12 · 解决 · CT 边界够用\n- 2026-12-12 · 重画 6 例');
 		expect(body(vault, 'T/分割.md')).toBe(`${LOG}- 2026-12-12 · 问题解决：[[分割-边界怎么定|边界怎么定]]，CT 边界够用\n- 2026-12-05 · 跑通了\n`);
