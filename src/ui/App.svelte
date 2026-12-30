@@ -19,6 +19,7 @@
 		type Idea,
 		type Outcome,
 		type Problem,
+		type TrackedIdea,
 	} from '../data/problems';
 	import { awaitDays, finishPlan, sameEntry, splitPlan, withBack, withStuck } from '../data/plans';
 	import { taskColors } from './timeline/colors';
@@ -760,16 +761,40 @@
 
 	/** Runs a quick write from the detail (a tick, a colour) and re-reads the notes. */
 	/** Other words for a plan or a line of progress, typed where it is shown. */
-	async function renameItem({ record, entry }: LogItem, text: string) {
+	async function changeItem({ record, entry }: LogItem, patch: Partial<ProgressEntry>) {
 		await quick(() =>
 			inTurn(async () => {
 				const path = record.task.path;
 				const index = await find(path, entry);
 				if (index < 0) throw new Error('Entry not found.');
-				await actions.editProgress(path, index, { ...entry, note: text });
+				await actions.editProgress(path, index, { ...entry, ...patch });
 			}),
 		);
 	}
+	const renameItem = (item: LogItem, text: string) => changeItem(item, { note: text });
+	const dateItem = (item: LogItem, date: string) => changeItem(item, { date });
+
+	/** Another title for a task, typed where it stands; the pages that show it follow its note. */
+	async function retitle(oldPath: string, title: string) {
+		await quick(async () => {
+			const path = await actions.renameTask(oldPath, title);
+			if (detailPath === oldPath) detailPath = path;
+			if (selectedPath === oldPath) selectedPath = path;
+			if (homePath === oldPath) homePath = path;
+			if (planPath === oldPath) planPath = path;
+		});
+	}
+	const setDates = (path: string, start: string, due: string) => quick(() => actions.setDates(path, start, due));
+	const setAim = (path: string, aim: string, by: string) => quick(() => actions.setAim(path, aim, by));
+
+	/** Other words for a problem, typed in its window. */
+	async function retitleProblem(p: Problem, title: string) {
+		await quick(async () => {
+			const key = await writeProblem(p, { ...p.entry, note: problemNote(title, langOf(p.record.task.path)) });
+			if (problemOpen === p.key) problemOpen = key;
+		});
+	}
+	const rewordIdea = (p: Problem, i: TrackedIdea, text: string) => quick(async () => void (await writeProblem(p, setIdea(p.entry, i.line, { ...i, text }, langOf(p.record.task.path)))));
 
 	/** A plan or a line of progress typed at the end of a task's list. */
 	async function addLine(path: string, kind: 'plan' | 'progress', text: string) {
@@ -929,6 +954,8 @@
 			onReopen={() => reopenProblem(problem)}
 			onAddIdea={() => (dialog = { kind: 'newIdea' })}
 			onEditIdea={(i) => (dialog = { kind: 'editIdea', line: i.line })}
+			onTitle={(text) => retitleProblem(problem, text)}
+			onIdeaText={(i, text) => rewordIdea(problem, i, text)}
 			onSettleIdea={(i) => (dialog = { kind: 'settleIdea', line: i.line })}
 			onTry={(i) => (dialog = { kind: 'record', path: problem.record.task.path, as: 'progress', idea: i.key })}
 			onEditEntry={(path, index) => {
@@ -1091,6 +1118,7 @@
 			onFinish={finishItem}
 			onEdit={editItem}
 			onRename={renameItem}
+			onDate={dateItem}
 			onAdd={async (path, note, date) => {
 				await inTurn(() => actions.recordProgress(path, { date, note, checked: false }));
 				await refresh();
@@ -1199,6 +1227,10 @@
 				onDelete={(path) => (dialog = { kind: 'deleteTask', path })}
 				onEditEntry={editItem}
 				onRename={renameItem}
+				onDate={dateItem}
+				onTitle={retitle}
+				onDates={setDates}
+				onAim={setAim}
 				onAddLine={addLine}
 				onFinish={finishItem}
 				onTaskDone={finishTask}
@@ -1371,6 +1403,8 @@
 			onReopen={() => reopenProblem(problem)}
 			onAddIdea={() => (dialog = { kind: 'newIdea' })}
 			onEditIdea={(i) => (dialog = { kind: 'editIdea', line: i.line })}
+			onTitle={(text) => retitleProblem(problem, text)}
+			onIdeaText={(i, text) => rewordIdea(problem, i, text)}
 			onSettleIdea={(i) => (dialog = { kind: 'settleIdea', line: i.line })}
 			onTry={(i) => (dialog = { kind: 'record', path: problem.record.task.path, as: 'progress', idea: i.key })}
 			onEditEntry={(path, index) => {

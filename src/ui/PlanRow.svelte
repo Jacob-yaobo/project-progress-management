@@ -4,6 +4,7 @@
 	import { t } from '../i18n';
 	import EntryNotes from './EntryNotes.svelte';
 	import Icon from './Icon.svelte';
+	import InlineDate from './InlineDate.svelte';
 	import InlineText from './InlineText.svelte';
 	import { isLate, planDateLabel, stuckLabel, type LogItem } from './timeline/plans';
 
@@ -19,9 +20,11 @@
 		onEdit: () => void;
 		/** Saves other words for it, typed where it stands. */
 		onRename?: (text: string) => void | Promise<void>;
+		/** Saves another day for it, picked where it stands; '' for none. */
+		onDate?: (date: string) => void | Promise<void>;
 		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
 	}
-	let { item, today, color, place, onFinish, onEdit, onRename, renderMarkdown }: Props = $props();
+	let { item, today, color, place, onFinish, onEdit, onRename, onDate, renderMarkdown }: Props = $props();
 
 	const entry = $derived(item.entry);
 	const parts = $derived(splitPlan(entry.details));
@@ -44,7 +47,11 @@
 		{#if notes}<EntryNotes text={notes} path={item.record.task.path} {renderMarkdown} />{/if}
 	</div>
 	<div class="pp-plan-end">
-		<span class="pp-plan-date" class:is-late={isLate(entry, today)}>{planDateLabel(entry, today)}</span>
+		{#if onDate}
+			<InlineDate date={entry.date} label={planDateLabel(entry, today)} title={t('inlineDateFor', { text: entry.note })} class={isLate(entry, today) ? 'pp-plan-date is-late' : 'pp-plan-date'} clearable onSave={onDate} />
+		{:else}
+			<span class="pp-plan-date" class:is-late={isLate(entry, today)}>{planDateLabel(entry, today)}</span>
+		{/if}
 		{#if onRename}<button type="button" class="pp-icon-btn is-small pp-plan-more" aria-label={t('editFor', { text: entry.note })} title={t('editMore')} onclick={() => onEdit()}><Icon name="pencil" size={13} /></button>{/if}
 	</div>
 </div>

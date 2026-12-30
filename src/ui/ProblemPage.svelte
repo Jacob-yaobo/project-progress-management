@@ -2,6 +2,7 @@
 	import type { Problem, TrackedIdea } from '../data/problems';
 	import { ideaLabel, statusLabel, t } from '../i18n';
 	import Icon from './Icon.svelte';
+	import InlineText from './InlineText.svelte';
 	import ProblemMarks from './ProblemMarks.svelte';
 	import { addDays, shortDate, toDay } from './timeline/dates';
 	import { STALE_DAYS } from './timeline/overview';
@@ -19,12 +20,16 @@
 		onReopen: () => void;
 		onAddIdea: () => void;
 		onEditIdea: (idea: TrackedIdea) => void;
+		/** Other words for the problem, typed where they stand. */
+		onTitle?: (text: string) => void | Promise<void>;
+		/** Other words for an idea, typed where they stand. */
+		onIdeaText?: (idea: TrackedIdea, text: string) => void | Promise<void>;
 		onSettleIdea: (idea: TrackedIdea) => void;
 		onTry: (idea: TrackedIdea) => void;
 		onEditEntry: (path: string, index: number) => void;
 		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
 	}
-	let { problem, problems, today, color, onBack, onProblem, onEdit, onSettle, onReopen, onAddIdea, onEditIdea, onSettleIdea, onTry, onEditEntry, renderMarkdown }: Props = $props();
+	let { problem, problems, today, color, onBack, onProblem, onEdit, onSettle, onReopen, onAddIdea, onEditIdea, onTitle, onIdeaText, onSettleIdea, onTry, onEditEntry, renderMarkdown }: Props = $props();
 
 	const STATE_CLASS = { 在试: 'is-trying', 采用: 'is-adopted', 关闭: 'is-closed' } as const;
 	const task = $derived(problem.record.task);
@@ -103,7 +108,7 @@
 
 		<div class="pp-stage-body" class:has-ideas={ideas.length > 0}>
 			<div class="pp-stage-head">
-				<h2 class="pp-home-title">{problem.title}</h2>
+				<h2 class="pp-home-title">{#if onTitle}<InlineText text={problem.title} onSave={onTitle} />{:else}{problem.title}{/if}</h2>
 				<p class="pp-home-sum">{t('problemAsked', { date: shortDate(problem.entry.date) })}</p>
 				{#if problem.notes && problem.notes.replace(/^[-*+]\s+/, '') !== problem.title}
 					<div class="pp-stage-notes markdown-rendered" use:markdown={{ text: problem.notes, path: task.path }}></div>
@@ -121,7 +126,7 @@
 				{@const end = Math.max(start, at(endOf(i)))}
 				<article class="pp-idea {STATE_CLASS[i.state]}" style:--pp-start={start / 100}>
 					<div class="pp-idea-head">
-						<h3><button class="pp-idea-name" title={t('ideaEdit')} onclick={() => onEditIdea(i)}>{i.text}</button></h3>
+						<h3>{#if onIdeaText}<InlineText text={i.text} class="pp-idea-name" onSave={(text) => onIdeaText(i, text)} /><button class="pp-icon-btn is-small" aria-label={t('ideaEdit')} title={t('ideaEdit')} onclick={() => onEditIdea(i)}><Icon name="pencil" size={13} /></button>{:else}<button class="pp-idea-name" title={t('ideaEdit')} onclick={() => onEditIdea(i)}>{i.text}</button>{/if}</h3>
 						{#if i.state === '在试'}
 							<span class="pp-idea-actions">
 								<button class="pp-btn" onclick={() => onTry(i)}>{t('ideaTry')}</button>

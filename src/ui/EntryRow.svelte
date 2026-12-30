@@ -4,6 +4,7 @@
 	import { statusLabel, t } from '../i18n';
 	import EntryNotes from './EntryNotes.svelte';
 	import Icon from './Icon.svelte';
+	import InlineDate from './InlineDate.svelte';
 	import InlineText from './InlineText.svelte';
 	import { shortDate } from './timeline/dates';
 	import { awaitingOf, entryText, type LogItem } from './timeline/plans';
@@ -21,11 +22,13 @@
 		onEdit: () => void;
 		/** Saves other words for it, typed where it stands. */
 		onRename?: (text: string) => void | Promise<void>;
+		/** Saves another day for it, picked where it stands. */
+		onDate?: (date: string) => void | Promise<void>;
 		/** Opens the page of a problem. */
 		onProblem?: (key: string) => void;
 		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
 	}
-	let { item, today, color, dated = false, place, fresh = false, onEdit, onRename, onProblem, renderMarkdown }: Props = $props();
+	let { item, today, color, dated = false, place, fresh = false, onEdit, onRename, onDate, onProblem, renderMarkdown }: Props = $props();
 
 	const entry = $derived(item.entry);
 	const problem = $derived(isProblem(entry));
@@ -50,7 +53,9 @@
 			<span class="pp-entry-note">{text}</span>
 		{/if}
 		{#if !problem && entry.note}{#if entry.status && entry.status !== '已完成'}<span class="pp-ov-chip-s">{statusLabel(entry.status)}</span>{:else}<span class="pp-ov-chip-s is-done">{statusLabel('已完成')}</span>{/if}{/if}
-		{#if when || place}<span class="pp-entry-place">{[when, place].filter(Boolean).join(' · ')}</span>{/if}
+		{#if when && onDate && !problem && !(entry.end && entry.end > entry.date)}
+			<span class="pp-entry-place"><InlineDate date={entry.date} label={when} title={t('inlineDateFor', { text })} onSave={onDate} />{place ? ` · ${place}` : ''}</span>
+		{:else if when || place}<span class="pp-entry-place">{[when, place].filter(Boolean).join(' · ')}</span>{/if}
 		{#if deliver}<span class="pp-entry-given"><Icon name="user-round-check" size={12} />{deliver.waited ? t('waitDoneDays', { who: deliver.to, n: deliver.waited }) : t('waitDone', { who: deliver.to })}</span>{/if}
 		{#if awaiting}
 			{#if awaiting.back}

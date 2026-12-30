@@ -5155,3 +5155,60 @@
 .pp-view input.pp-inline-add-input {
 	margin: 4px 0 2px;
 }
+
+/* A day that is changed where it stands. */
+.pp-view button.pp-inline-date {
+	display: inline;
+	height: auto;
+	padding: 0 3px;
+	margin: 0 -3px;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	box-shadow: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+.pp-view button.pp-inline-date:hover {
+	background: var(--background-modifier-hover);
+}
+
+.pp-view input.pp-inline-date-input {
+	height: 24px;
+	padding: 0 4px;
+	font-size: var(--font-ui-smaller);
+}
+
+.pp-view .pp-detail-title button.pp-inline-text,
+.pp-view .pp-window-title button.pp-inline-text,
+.pp-view .pp-home-title button.pp-inline-text {
+	font: inherit;
+}
+
+.pp-view .pp-detail-title input.pp-inline-input,
+.pp-view .pp-window-title input.pp-inline-input,
+.pp-view .pp-home-title input.pp-inline-input {
+	height: 32px;
+	font-size: var(--font-ui-medium);
+	font-weight: 600;
+}
+
+.pp-ov-aim {
+	margin: 6px 0 2px;
+}
+
+.pp-view button.pp-inline-date.pp-plan-date {
+	min-width: 76px;
+	margin: 0;
+	font-size: var(--font-ui-smaller);
+	text-align: right;
+	white-space: nowrap;
+	color: var(--text-muted);
+}
+
+.pp-view button.pp-inline-date.pp-plan-date.is-late {
+	color: color-mix(in srgb, var(--pp-amber) 75%, var(--text-normal));
+	font-weight: 600;
+}
