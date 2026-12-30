@@ -86,7 +86,7 @@ describe('the plan page', () => {
 		await click('.pp-plan-check');
 		expect(body('文献')).toBe(`${LOG}- [x] 2026-12-12 · 写综述\n\t- 原定：2026-12-10\n\t- 先列表\n- 2026-12-05 · 读完 18 篇\n`);
 		expect(target.querySelector('.pp-plan-row')).toBeNull();
-		expect(find('.pp-entry-row.is-fresh').textContent).toContain('来自计划');
+		expect(find('.pp-entry-row.is-fresh').textContent).toContain('原定 12月10日');
 		expect(find('.pp-plan-lane-head button', '标为完成')).toBeTruthy();
 		await click('.pp-toast button', '撤销');
 		expect(body('文献')).toBe(before);
