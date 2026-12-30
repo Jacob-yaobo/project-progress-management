@@ -49,6 +49,26 @@ describe('summarize', () => {
 		expect(s.done).toBe(1);
 	});
 
+	it('lists what was tried for a problem kept as a note, under its task and with the problem named', () => {
+		const r = rec('Q', {}, [{ date: '2026-12-10', note: '提出问题：[[Q-边界不准|边界不准]]' }]);
+		r.problems = [
+			{
+				path: 'Q-边界不准.md',
+				title: '边界不准',
+				status: '解决',
+				start: '2026-12-10',
+				done: '2026-12-12',
+				entry: { date: '2026-12-10', note: '问题：边界不准' },
+				log: [
+					{ date: '2026-12-12', note: '解决 · 用阈值' },
+					{ date: '2026-12-11', note: '重画 6 例' },
+				],
+			},
+		];
+		const tried = allItems([r], TODAY).filter((i) => i.problem);
+		expect(tried.map((i) => [i.entry.note, i.problem, i.record.task.path])).toEqual([['重画 6 例', '边界不准', 'Q']]);
+	});
+
 	it('holds only what is done', () => {
 		const r = rec('Q', {}, [
 			{ date: '2026-12-13', note: 'plan for today', status: '未开始', checked: false },
