@@ -73,6 +73,7 @@
 				<strong>{problem.outcome.result === '解决' ? t('problemSolved') : t('problemReplaced')}{problem.outcome.date ? ` · ${shortDate(problem.outcome.date)}` : ''}</strong>
 				{problem.outcome.text}
 			</p>
+			{#if problem.outcome.details}<details class="pp-idea-more-text pp-outcome-more-text"><summary>{detailLines(problem.outcome.details)[0]}</summary><div>{#each detailLines(problem.outcome.details).slice(1) as l, n (n)}<p>{l}</p>{/each}</div></details>{/if}
 		{/if}
 
 		<div class="pp-window-ideas">

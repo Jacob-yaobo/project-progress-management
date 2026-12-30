@@ -5727,3 +5727,19 @@
 .pp-view .pp-idea-more-text p {
 	margin: 2px 0 0 14px;
 }
+
+/* A [[link]] in an entry's text: the words it shows, opening the note it names. */
+.pp-view a.pp-wikilink {
+	color: var(--link-color, var(--text-accent));
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.pp-view a.pp-wikilink:hover {
+	text-decoration: underline;
+}
+
+.pp-view a.pp-wikilink.is-mark {
+	margin-left: 4px;
+	font-size: var(--pp-fs-xs);
+}

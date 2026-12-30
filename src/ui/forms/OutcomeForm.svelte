@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { OUTCOMES, type Outcome, type OutcomeResult } from '../../data/problems';
 	import { ideaLabel, t } from '../../i18n';
+	import { detailsFromText } from '../../data/progressLog';
 
 	interface Props {
 		problem: string;
@@ -15,6 +16,7 @@
 	// svelte-ignore state_referenced_locally
 	let date = $state(today);
 	let text = $state('');
+	let more = $state('');
 	let next = $state('');
 	let error = $state('');
 	let busy = $state(false);
@@ -25,7 +27,7 @@
 		if (error) return;
 		busy = true;
 		try {
-			await onSubmit({ result, date, text: text.trim() }, result === '换掉' ? next.trim() : '');
+			await onSubmit({ result, date, text: text.trim().replace(/\s*\n\s*/g, ' '), details: detailsFromText(more) }, result === '换掉' ? next.trim() : '');
 		} catch {
 			// the view already showed what went wrong; keep what was typed
 		} finally {
@@ -43,7 +45,11 @@
 	</div>
 	<label class="pp-form-field">
 		<span>{result === '解决' ? t('outcomeWhy') : t('outcomeWhyReplaced')}</span>
-		<textarea rows="2" bind:value={text}></textarea>
+		<textarea rows="1" bind:value={text}></textarea>
+	</label>
+	<label class="pp-form-field pp-outcome-more">
+		<span>{t('ideaMore')}</span>
+		<textarea rows="3" bind:value={more} placeholder={t('outcomeMorePlaceholder')}></textarea>
 	</label>
 	{#if result === '换掉'}
 		<label class="pp-form-field">

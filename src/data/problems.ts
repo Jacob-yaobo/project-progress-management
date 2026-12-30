@@ -36,6 +36,8 @@ export interface Outcome {
 	result: OutcomeResult;
 	date?: string;
 	text: string;
+	/** The longer account, written under the line that says how it ended. */
+	details?: string;
 	line: number;
 }
 
@@ -169,7 +171,10 @@ function readOutcome(entry: ProgressEntry): Outcome | undefined {
 	const lines = (entry.details ?? '').split('\n');
 	for (const [line, text] of lines.entries()) {
 		const m = OUTCOME_RE.exec(text);
-		if (m) return { result: readIdeaWord(m[1]) as OutcomeResult, date: m[2], text: m[3] ?? '', line };
+		if (m) {
+			const under = nestedUnder(lines, line);
+			return { result: readIdeaWord(m[1]) as OutcomeResult, date: m[2], text: m[3] ?? '', line, ...(under.length ? { details: under.join('\n') } : {}) };
+		}
 	}
 	return undefined;
 }
@@ -215,8 +220,13 @@ export function setIdea(entry: ProgressEntry, line: number, idea: Omit<Idea, 'li
 /** Writes how the problem ended, or reopens it when `outcome` is null. */
 export function setOutcome(entry: ProgressEntry, outcome: Omit<Outcome, 'line'> | null, lang: NoteLang = 'zh'): ProgressEntry {
 	const old = readOutcome(entry);
-	const lines = linesOf(entry).filter((_, i) => i !== old?.line);
-	if (outcome) lines.push([`- ${lang === 'en' ? 'Outcome: ' : '结论：'}${writeIdeaWord(outcome.result, lang)}`, outcome.date, oneLine(outcome.text, lang)].filter(Boolean).join(' · '));
+	const lines = linesOf(entry);
+	if (old) {
+		let end = old.line + 1;
+		while (end < lines.length && /^\s/.test(lines[end] ?? '')) end++;
+		lines.splice(old.line, end - old.line);
+	}
+	if (outcome) lines.push([`- ${lang === 'en' ? 'Outcome: ' : '结论：'}${writeIdeaWord(outcome.result, lang)}`, outcome.date, oneLine(outcome.text, lang)].filter(Boolean).join(' · '), ...nested(outcome.details));
 	return withLines(entry, lines);
 }
 
@@ -224,6 +234,20 @@ const lastDay = (e: ProgressEntry) => (e.end && e.end > e.date ? e.end : e.date)
 /** The note a `提出问题：[[note|title]]` line points to: what moving a problem to its own note leaves in the task's log. */
 export const raisedLink = (entry: ProgressEntry): string | undefined =>
 	/^(?:提出问题|problem raised)\s*[：:]\s*\[\[([^\]|#]+)(?:[|#][^\]]*)?\]\]\s*$/i.exec(entry.note.trim())?.[1]?.trim().replace(/^.*\//, '');
+
+/** Text cut at its `[[note|shown]]` links: plain runs, and links with the note they name and the words they show. */
+export function linkParts(text: string): { text: string; to?: string }[] {
+	const parts: { text: string; to?: string }[] = [];
+	let at = 0;
+	for (const m of text.matchAll(/\[\[([^\]|]*?)(?:\|([^\]]*))?\]\]/g)) {
+		if (m.index > at) parts.push({ text: text.slice(at, m.index) });
+		const to = (m[1] ?? '').trim();
+		parts.push({ text: plainLinks(m[0]), to });
+		at = m.index + m[0].length;
+	}
+	if (at < text.length) parts.push({ text: text.slice(at) });
+	return parts;
+}
 
 /** Text with `[[note|shown]]` and `[[note]]` links as the words they show. */
 export const plainLinks = (text: string): string => text.replace(/\[\[([^\]|]*?)(?:\|([^\]]*))?\]\]/g, (_, to: string, shown?: string) => (shown ?? to.replace(/^.*\//, '').replace(/#\^?/, ' › ')).trim());
@@ -349,7 +373,7 @@ export function noteEntry(note: { title: string; status: ProblemStatus; start: s
 	for (const l of ideas) lines.push(/^\s/.test(l) ? l : l.replace(BARE_PREFIX_RE, `$1idea${lang === 'en' ? ': ' : '：'}`));
 	if (note.status !== '还在想') {
 		const said = settledEntry(note.log);
-		lines.push([`- ${lang === 'en' ? 'Outcome: ' : '结论：'}${writeIdeaWord(note.status, lang)}`, note.done ?? (said ? note.log[said.index]?.date : undefined), said?.text].filter(Boolean).join(' · '));
+		lines.push([`- ${lang === 'en' ? 'Outcome: ' : '结论：'}${writeIdeaWord(note.status, lang)}`, note.done ?? (said ? note.log[said.index]?.date : undefined), said?.text].filter(Boolean).join(' · '), ...nested(said ? note.log[said.index]?.details : undefined));
 	}
 	const entry: ProgressEntry = { date: note.start, note: problemNote(note.title, lang) };
 	if (note.due && note.due > note.start) entry.end = note.due;
@@ -367,7 +391,7 @@ export interface NoteWrite {
 	/** The note's body with its free text and idea lines as the entry has them; its log is kept. */
 	body: string;
 	/** What the outcome says, for the line in the note's log. */
-	outcome?: { result: OutcomeResult; date?: string; text: string };
+	outcome?: { result: OutcomeResult; date?: string; text: string; details?: string };
 }
 
 /** What to write to a problem note so it says what `entry` says. `body` is the note as it is now, without frontmatter. */
@@ -375,8 +399,11 @@ export function noteFromEntry(entry: ProgressEntry, body: string, lang: NoteLang
 	const { plain, kept } = splitDetails(entry);
 	const outcome = readOutcome(entry);
 	const ideas: string[] = [];
+	let ending = false;
 	for (const l of kept) {
-		if (OUTCOME_RE.test(l)) continue;
+		// The outcome and what is under it go to the note's log, not among the ideas.
+		ending = OUTCOME_RE.test(l) || (ending && /^\s/.test(l));
+		if (ending) continue;
 		ideas.push(/^\s/.test(l) ? l : l.replace(BARE_PREFIX_RE, '$1'));
 	}
 	const { rest } = noteParts(body);
@@ -388,7 +415,7 @@ export function noteFromEntry(entry: ProgressEntry, body: string, lang: NoteLang
 		status: outcome?.result ?? '还在想',
 		done: outcome ? (outcome.date ?? entry.date) : undefined,
 		body: parts.join('\n\n').replace(/\n*$/, '\n'),
-		outcome: outcome && { result: outcome.result, date: outcome.date, text: outcome.text },
+		outcome: outcome && { result: outcome.result, date: outcome.date, text: outcome.text, details: outcome.details },
 	};
 }
 
