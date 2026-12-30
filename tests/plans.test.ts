@@ -140,13 +140,20 @@ describe('writing plans to notes', () => {
 		expect(vault.fm(`${F}/A.md`)?.done).toBeUndefined();
 	});
 
-	it('saves and clears an aim', async () => {
+	it('saves and clears an aim, and reads its old day as the due day', async () => {
 		const { vault, store } = setup('');
-		await store.updateTask(`${F}/A.md`, { aim: ' 投出去 ', aimBy: '2027-01-10' });
+		await store.updateTask(`${F}/A.md`, { aim: ' 投出去 ' });
 		vault.settle();
-		expect(store.getTask(`${F}/A.md`)).toMatchObject({ aim: '投出去', aimBy: '2027-01-10' });
-		await store.updateTask(`${F}/A.md`, { aim: '', aimBy: '' });
+		expect(store.getTask(`${F}/A.md`)).toMatchObject({ aim: '投出去' });
+		await store.updateTask(`${F}/A.md`, { aim: '' });
 		expect(vault.fm(`${F}/A.md`)).toEqual({ type: 'task', status: '进行中' });
+
+		// v0.10 kept a day of its own for the aim: it is the due day now, and moves there on the next write.
+		vault.fm(`${F}/A.md`)!.aim_by = '2027-01-10';
+		vault.settle();
+		expect(store.getTask(`${F}/A.md`)?.due).toBe('2027-01-10');
+		await store.updateTask(`${F}/A.md`, { aim: '投出去' });
+		expect(vault.fm(`${F}/A.md`)).toEqual({ type: 'task', status: '进行中', aim: '投出去', due: '2027-01-10' });
 	});
 });
 

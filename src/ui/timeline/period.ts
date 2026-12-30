@@ -3,7 +3,7 @@
  * top-level task, for the recent-updates panel. Only what is done: plan items
  * and problems are left out. Pure functions, so they can be unit tested.
  */
-import { isProblem } from '../../data/problems';
+import { settledIndex, isProblem } from '../../data/problems';
 import { isOpenTodo, type ProgressEntry } from '../../data/progressLog';
 import type { TaskRecord } from '../../data/types';
 import { t, weekdayName } from '../../i18n';
@@ -39,6 +39,8 @@ export interface PeriodItem {
 	entry: ProgressEntry;
 	/** It is the one that finished its task. */
 	finishes: boolean;
+	/** Title of the problem it was tried for, when it comes from a problem note's log. */
+	problem?: string;
 }
 
 export interface PeriodGroup {
@@ -91,6 +93,13 @@ export function allItems(records: TaskRecord[], today: string): PeriodItem[] {
 			else if (done) own.push({ record, entry: { date: done, note: t('markedDone') }, finishes: true });
 		}
 		items.push(...own);
+		// What was tried for a problem is kept in the problem's note; it is work of this task on that day all the same.
+		for (const note of record.problems ?? []) {
+			const settled = settledIndex(note.log);
+			note.log.forEach((entry, i) => {
+				if (i !== settled && isAchieved(entry, today)) items.push({ record, entry, finishes: false, problem: note.title });
+			});
+		}
 	}
 	return items.sort((a, b) => b.entry.date.localeCompare(a.entry.date));
 }

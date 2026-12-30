@@ -42,16 +42,18 @@
 		onEdit: (item: LogItem) => void;
 		/** Other words for an entry, typed where it stands. */
 		onRename?: (item: LogItem, text: string) => Promise<void>;
+		/** A plan item becomes a branch of its task. */
+		onBranch?: (item: LogItem) => Promise<void>;
 		/** Another day for an entry, picked where it stands. */
 		onDate?: (item: LogItem, date: string) => Promise<void>;
 		onAdd: (path: string, text: string, date: string) => Promise<void>;
 		onAddBranch: (root: string, title: string) => Promise<void>;
 		onTaskDone: (path: string) => void;
 		onStatus: (path: string, at: HTMLElement) => void;
-		onAim: (path: string, aim: string, by: string) => Promise<void>;
+		onAim: (path: string, aim: string) => Promise<void>;
 		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
 	}
-	let { records, roots, group, waiting, waitPlace, onStuck, onAddWaiting, awaiting, onBack, selected, today, colors, fresh, onSelect, onFinish, onEdit, onRename, onDate, onAdd, onAddBranch, onTaskDone, onStatus, onAim, renderMarkdown }: Props = $props();
+	let { records, roots, group, waiting, waitPlace, onStuck, onAddWaiting, awaiting, onBack, selected, today, colors, fresh, onSelect, onFinish, onEdit, onRename, onDate, onBranch, onAdd, onAddBranch, onTaskDone, onStatus, onAim, renderMarkdown }: Props = $props();
 
 	const isFinished = (r: TaskRecord) => FINISHED_STATUSES.includes(r.task.status);
 	const projects = $derived(
@@ -130,6 +132,7 @@
 		onEdit={() => onEdit(item)}
 		onRename={onRename && ((text: string) => onRename(item, text))}
 		onDate={onDate && ((date: string) => onDate(item, date))}
+		onBranch={onBranch && (() => onBranch(item))}
 		{renderMarkdown}
 	/>
 {/snippet}
@@ -168,7 +171,7 @@
 						<span class="pp-spacer"></span>
 						<button type="button" class="pp-btn pp-plan-quiet" onclick={() => ((branching = root.path), (branchTitle = ''))}><Icon name="plus" size={13} />{t('addBranch')}</button>
 					</div>
-					<div class="pp-plan-aim is-root"><AimLine task={root} onSave={(aim, by) => onAim(root.path, aim, by)} /></div>
+					<div class="pp-plan-aim is-root"><AimLine task={root} onSave={(aim) => onAim(root.path, aim)} /></div>
 					{#if branching === root.path}
 						<form
 							class="pp-plan-add"
@@ -202,7 +205,7 @@
 									<button type="button" class="pp-icon-btn is-small pp-plan-plus" aria-label={t('planAddFor', { title: task.title })} title={t('planAdd')} onclick={() => startAdd(task.path)}><Icon name="plus" size={15} /></button>
 								{/if}
 							</div>
-							{#if lane.depth}<div class="pp-plan-aim"><AimLine {task} onSave={(aim, by) => onAim(task.path, aim, by)} /></div>{/if}
+							{#if lane.depth}<div class="pp-plan-aim"><AimLine {task} onSave={(aim) => onAim(task.path, aim)} /></div>{/if}
 							{#each items as item (item.key)}{@render row(item)}{/each}
 							{#if adding === task.path}
 								<form

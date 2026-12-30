@@ -49,7 +49,7 @@ beforeEach(async () => {
 			return result;
 		};
 	const actions = {
-		createTask: saved(async (v: { title: string; project: string; parent?: string }) => (await store.createTask({ title: v.title, project: v.project, parent: v.parent })).path),
+		createTask: saved(async (v: { title: string; project: string; parent?: string; due?: string }) => (await store.createTask({ title: v.title, project: v.project, parent: v.parent, due: v.due || undefined })).path),
 		recordProgress: saved(store.recordProgress.bind(store)),
 		editProgress: saved(store.editProgress.bind(store)),
 		deleteProgress: saved(store.deleteProgress.bind(store)),
@@ -58,7 +58,7 @@ beforeEach(async () => {
 		setStatus: saved((path: string, s: Parameters<TaskActions['setStatus']>[1], done?: string) => store.updateTask(path, { status: s, done })),
 		renameTask: saved((path: string, title: string) => store.renameTask(path, title)),
 		setDates: saved((path: string, start: string, due: string) => store.updateTask(path, { start, due })),
-		setAim: saved((path: string, aim: string, aimBy: string) => store.updateTask(path, { aim, aimBy })),
+		setAim: saved((path: string, aim: string) => store.updateTask(path, { aim })),
 	} as unknown as TaskActions;
 	target = document.createElement('div');
 	document.body.appendChild(target);
@@ -110,6 +110,12 @@ describe('the plan page', () => {
 		day.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 		await settle();
 		expect(body('文献')).toContain('- [ ] 2026-12-20 · 写综述\n\t- 先列表\n');
+	});
+
+	it('makes a plan that grew a branch of its task', async () => {
+		await click('.pp-plan-branch', '写综述');
+		expect(body('文献')).not.toContain('写综述');
+		expect(vault.fm('T/文献-写综述.md')).toMatchObject({ title: '写综述', status: '未开始', due: '2026-12-10', parent: '[[文献]]' });
 	});
 
 	it('marks a branch done only when asked, and puts progress back in the plan', async () => {
@@ -346,6 +352,23 @@ describe('waiting on somebody else (v0.12)', () => {
 		await click('.pp-toast button', '撤销');
 		expect(body('文献')).toContain('\t- 在等：李老师\n');
 		expect(find('.pp-await').textContent).toContain('李老师');
+	});
+
+	it('asks whether the branch stands still, and lets it go on when the wait is over', async () => {
+		await click('.pp-tabs button', '时间线');
+		await click('.pp-row .pp-label', '文献');
+		await click('.pp-ov-record');
+		type(find('.pp-modal textarea'), '初稿发给李老师');
+		type(find('.pp-form-await'), '李老师');
+		await submit('.pp-modal form');
+		expect(find('.pp-toast').textContent).toContain('是不是停住了');
+		await click('.pp-toast button', '标成受阻');
+		expect(status('文献')).toBe('受阻');
+
+		await click('.pp-tabs button', '计划');
+		await click('.pp-await-back');
+		await click('.pp-toast button', '改回进行中');
+		expect(status('文献')).toBe('进行中');
 	});
 
 });

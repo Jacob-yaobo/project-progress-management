@@ -5212,3 +5212,13 @@
 	color: color-mix(in srgb, var(--pp-amber) 75%, var(--text-normal));
 	font-weight: 600;
 }
+
+.pp-period-problem {
+	margin-left: 8px;
+	padding: 0 6px;
+	border-radius: 999px;
+	background: var(--background-modifier-hover);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	white-space: nowrap;
+}

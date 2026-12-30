@@ -20,11 +20,13 @@
 		onEdit: () => void;
 		/** Saves other words for it, typed where it stands. */
 		onRename?: (text: string) => void | Promise<void>;
+		/** Makes it a branch of its task, when it grew too big for one line. */
+		onBranch?: () => void | Promise<void>;
 		/** Saves another day for it, picked where it stands; '' for none. */
 		onDate?: (date: string) => void | Promise<void>;
 		renderMarkdown?: (el: HTMLElement, markdown: string, sourcePath: string) => () => void;
 	}
-	let { item, today, color, place, onFinish, onEdit, onRename, onDate, renderMarkdown }: Props = $props();
+	let { item, today, color, place, onFinish, onEdit, onRename, onDate, onBranch, renderMarkdown }: Props = $props();
 
 	const entry = $derived(item.entry);
 	const parts = $derived(splitPlan(entry.details));
@@ -52,6 +54,7 @@
 		{:else}
 			<span class="pp-plan-date" class:is-late={isLate(entry, today)}>{planDateLabel(entry, today)}</span>
 		{/if}
+		{#if onBranch}<button type="button" class="pp-icon-btn is-small pp-plan-branch" aria-label={t('planToBranchFor', { text: entry.note })} title={t('planToBranch')} onclick={() => onBranch()}><Icon name="git-branch" size={13} /></button>{/if}
 		{#if onRename}<button type="button" class="pp-icon-btn is-small pp-plan-more" aria-label={t('editFor', { text: entry.note })} title={t('editMore')} onclick={() => onEdit()}><Icon name="pencil" size={13} /></button>{/if}
 	</div>
 </div>

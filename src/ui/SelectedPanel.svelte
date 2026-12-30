@@ -98,10 +98,10 @@
 					<div class="pp-period-branch" style:--pp-c={colors.get(branch.record.task.path)}>
 						<button class="pp-link pp-period-name" title={branch.name || g.root.task.title} onclick={() => onOpen(branch.record.task.path)}>{branch.name || t('planWhole')}</button>
 						<ul class="pp-period-list">
-							{#each branch.items as { entry, finishes }, i (i)}
+							{#each branch.items as { entry, finishes, problem }, i (i)}
 								<li>
 									{#if showDate}<span class="pp-muted pp-period-date">{numericDate(entry.date)} <span class="pp-period-wd">{weekdayOf(entry.date)}</span></span>{/if}
-									<span class="pp-period-text">{entryText(entry)}</span>
+									<span class="pp-period-text">{entryText(entry)}{#if problem}<span class="pp-period-problem">{t('periodForProblem', { title: problem })}</span>{/if}</span>
 									{#if finishes}<span class="pp-change is-finish">{t('changeDone')}</span>{/if}
 									<span class="pp-change is-done">{statusLabel('已完成')}</span>
 								</li>

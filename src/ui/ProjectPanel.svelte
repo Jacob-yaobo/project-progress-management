@@ -42,6 +42,8 @@
 		onEditEntry: (item: LogItem) => void;
 		/** Other words for an entry, typed where it stands. */
 		onRename?: (item: LogItem, text: string) => Promise<void>;
+		/** A plan item becomes a branch of its task. */
+		onBranch?: (item: LogItem) => Promise<void>;
 		/** Another day for an entry, picked where it stands. */
 		onDate?: (item: LogItem, date: string) => Promise<void>;
 		/** Another title for the task, typed where it stands. */
@@ -49,7 +51,7 @@
 		/** Other days for the task: start and due ('' for none). */
 		onDates?: (path: string, start: string, due: string) => Promise<void>;
 		/** What the task is meant to achieve, and by when. */
-		onAim?: (path: string, aim: string, by: string) => Promise<void>;
+		onAim?: (path: string, aim: string) => Promise<void>;
 		/** A plan or a line of progress typed at the end of its list. */
 		onAddLine?: (path: string, kind: 'plan' | 'progress', text: string) => Promise<void>;
 		/** Finishes a plan item. */
@@ -88,6 +90,7 @@
 		onEditEntry,
 		onRename,
 		onDate,
+		onBranch,
 		onTitle,
 		onDates,
 		onAim,
@@ -293,7 +296,7 @@
 		>
 		{/if}
 	</div>
-	{#if onAim && !missingParent}<div class="pp-ov-aim"><AimLine {task} onSave={(aim, by) => onAim(task.path, aim, by)} /></div>{/if}
+	{#if onAim && !missingParent}<div class="pp-ov-aim"><AimLine {task} onSave={(aim) => onAim(task.path, aim)} /></div>{/if}
 
 	{#if onHome && isProject}
 		<button class="pp-btn pp-ov-home" onclick={onHome}><Icon name="sprout" size={15} />{t('homeOpen')}</button>
@@ -408,6 +411,7 @@
 				onEdit={() => onEditEntry(item)}
 				onRename={onRename && ((text: string) => onRename(item, text))}
 				onDate={onDate && ((date: string) => onDate(item, date))}
+				onBranch={onBranch && (() => onBranch(item))}
 				{renderMarkdown}
 			/>
 		{:else}
