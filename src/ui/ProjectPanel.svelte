@@ -7,7 +7,8 @@
 	import Icon from './Icon.svelte';
 	import PlanRow from './PlanRow.svelte';
 	import { finishedFromPlan, sameEntry } from '../data/plans';
-	import { isProblem } from '../data/problems';
+	import { isProblem, noteKey, problemKey, problemText } from '../data/problems';
+	import ProblemMarks from './ProblemMarks.svelte';
 	import type { ProgressEntry } from '../data/progressLog';
 	import { FINISHED_STATUSES, PRIORITIES, type TaskStatus } from '../data/types';
 	import { PALETTE } from './timeline/colors';
@@ -359,7 +360,7 @@
 	{/if}
 
 	<!-- ② branches -->
-	{#if isProject || hasBranches || onBranchNew}
+	{#if isProject || hasBranches || onBranchNew || problems.length}
 		<section class="pp-ov-tree">
 			<div class="pp-ov-head">
 				<h3>{t('ovBranches')} <span class="pp-muted pp-small">· {branches.length}</span></h3>
@@ -371,10 +372,29 @@
 					</div>
 				{/if}
 			</div>
-			{#if !hasBranches}
+			{#snippet askRows(path: string, indent: number)}
+				{#each problems.filter((i) => i.record.task.path === path) as item (item.key)}
+					{@const key = item.note ? noteKey(item.note) : problemKey(item.record.task.path, item.entry)}
+					{@const p = problemOf?.(key)}
+					<li class="pp-ov-ask-row">
+						<button class="pp-ov-row pp-ov-ask" class:is-settled={!!p?.outcome} onclick={() => onProblem?.(key)}>
+							<span class="pp-ov-name" style:padding-left="{indent}px">
+								<span class="pp-ask-mark" aria-hidden="true">?</span>
+								<span class="pp-ov-title-text" title={p?.title ?? problemText(item.entry.note)}>{p?.title ?? problemText(item.entry.note)}</span>
+							</span>
+							<span class="pp-ov-state">{#if p}<ProblemMarks problem={p} /><span class="pp-ov-tries">{t('ovTries', { n: p.ideas.reduce((n, i) => n + i.attempts.length, 0) })}</span>{/if}</span>
+							<span class="pp-ov-idle"></span>
+							<span class="pp-ov-twist"><Icon name="chevron-right" size={14} /></span>
+						</button>
+					</li>
+				{/each}
+			{/snippet}
+			{#if !hasBranches && !problems.length}
 				<p class="pp-muted pp-small">{t('ovNoBranches')}</p>
 			{:else}
 				<ul class="pp-ov-rows">
+					<!-- A problem is a line under the task it was raised in, beside that task's branches. -->
+					{@render askRows(task.path, 0)}
 					{#each listed as row (row.record.task.path)}
 						{@const r = row.record}
 						{@const tag = rowTag(row)}
@@ -396,10 +416,14 @@
 								<span class="pp-ov-twist"><Icon name="chevron-right" size={14} /></span>
 							</button>
 						</li>
+						{@render askRows(r.task.path, order === 'tree' ? (row.depth - top.depth) * 16 : 16)}
 					{/each}
 				</ul>
 			{/if}
-			{#if onBranchNew}<InlineAdd label={t('addBranch')} placeholder={t('planBranchName')} onAdd={(title) => onBranchNew(task.path, title)} />{/if}
+			<div class="pp-ov-adds">
+				{#if onBranchNew}<InlineAdd label={t('addBranch')} placeholder={t('planBranchName')} onAdd={(title) => onBranchNew(task.path, title)} />{/if}
+				{#if onProblemNew}<InlineAdd label={t('inlineAddProblem')} placeholder={t('inlineAddProblemPlaceholder')} onAdd={(text) => onProblemNew(task.path, text)} />{/if}
+			</div>
 		</section>
 	{/if}
 
@@ -448,13 +472,6 @@
 			<p class="pp-muted pp-small">{t('progressNone')}</p>
 		{/if}
 	</section>
-	{#if problems.length || onProblemNew}
-		<section class="pp-ov-problems">
-			<h3>{t('problems')} <span class="pp-muted pp-small">· {problems.length}</span></h3>
-			{@render entryList(problems)}
-			{#if onProblemNew}<InlineAdd label={t('inlineAddProblem')} placeholder={t('inlineAddProblemPlaceholder')} onAdd={(text) => onProblemNew(task.path, text)} />{/if}
-		</section>
-	{/if}
 
 	{#if colorOpen && isProject && !missingParent}
 		<section class="pp-color-pick">

@@ -636,7 +636,7 @@ describe('problems and ideas', () => {
 		const v = await openVault('## 进度记录\n\n- 2026-12-12 · 进行中 · 问题：边界不准\n');
 
 		// The problem opens as a small window over the timeline.
-		v.click('.pp-ask-dot');
+		v.click('.pp-row-ask .pp-label');
 		expect(v.target.querySelector('.pp-window-title')?.textContent).toBe('边界不准');
 		expect(v.target.querySelector('.pp-grid')).not.toBeNull();
 		// An idea, an attempt and an ending are each one line typed where they stand.

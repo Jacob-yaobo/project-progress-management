@@ -1306,6 +1306,7 @@
 			onReorder={reorder}
 			onAddBranch={(path) => (dialog = { kind: 'new', parent: path })}
 			onBranchNew={addBranch}
+			{problems}
 			showPriority={display.showPriority}
 			onHome={openHome}
 			onDates={setDates}

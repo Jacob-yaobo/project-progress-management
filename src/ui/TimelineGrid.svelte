@@ -6,7 +6,8 @@
 	import { activityOf, entryKind, isGroupOnly, readyToFinish, type BranchCount } from './timeline/structure';
 	import type { Row } from './timeline/tree';
 	import { PRIORITIES, type Task } from '../data/types';
-	import { isProblem, noteKey, problemKey, settledIndex } from '../data/problems';
+	import { isProblem, noteKey, problemKey, type Problem } from '../data/problems';
+	import ProblemMarks from './ProblemMarks.svelte';
 	import { sameEntry } from '../data/plans';
 	import { isOpenTodo, latestEntry, type ProgressEntry } from '../data/progressLog';
 	import { entryText, isLate } from './timeline/plans';
@@ -54,6 +55,8 @@
 		onAddBranch?: (path: string) => void;
 		/** Adds a branch by the name typed in a line under the row; with it, the + opens that line instead of a form. */
 		onBranchNew?: (path: string, title: string) => void | Promise<void>;
+		/** Every problem; each gets a line of its own under the task it was raised in. */
+		problems?: Problem[];
 		/** Opens a project's home page; shown at the end of a top-level row on hover. */
 		onHome?: (path: string) => void;
 		/** Saves other days for a task, after an end of its bar was dragged; due is '' for none. */
@@ -91,6 +94,7 @@
 		period,
 		onAddBranch,
 		onBranchNew,
+		problems = [],
 		onHome,
 		onDates,
 		onEntryDate,
@@ -313,7 +317,42 @@
 	const band = $derived(
 		period ? { left: scale.x(period.start), width: (toDay(period.end) - toDay(period.start) + 1) * scale.dayWidth } : undefined,
 	);
-	const rowIndex = $derived(new Map(rows.map((r, i) => [r.record.task.path, i])));
+	// ---- Problems: a line each under their task, like a branch. Settled ones are folded away until asked for. ----
+	const asksOf = $derived.by(() => {
+		const map = new Map<string, Problem[]>();
+		for (const p of problems) {
+			const path = p.record.task.path;
+			map.set(path, [...(map.get(path) ?? []), p]);
+		}
+		for (const list of map.values()) list.sort((a, b) => a.entry.date.localeCompare(b.entry.date));
+		return map;
+	});
+	/** Per task, when its problems are all shown or all hidden by hand; otherwise only the open ones show. */
+	let askFold = $state<Record<string, 'all' | 'none'>>({});
+	const shownAsks = (path: string): Problem[] => {
+		const all = asksOf.get(path) ?? [];
+		const fold = askFold[path];
+		return fold === 'all' ? all : fold === 'none' ? [] : all.filter((p) => !p.outcome);
+	};
+	const askShown = (p: Problem) => shownAsks(p.record.task.path).includes(p);
+	const toggleAsks = (path: string) => (askFold[path] = shownAsks(path).length === (asksOf.get(path) ?? []).length ? 'none' : 'all');
+	/** How far a problem's line runs: from the day it was raised to the day it was settled, or to today. */
+	const askSpan = (p: Problem): [string, string] => {
+		const from = p.entry.date;
+		const to = p.outcome?.date && p.outcome.date >= from ? p.outcome.date : today > from ? today : from;
+		return [from, to];
+	};
+	/** Where each task's row sits, counting the lines of problems and the line for a new branch above it. */
+	const rowIndex = $derived.by(() => {
+		const map = new Map<string, number>();
+		let at = 0;
+		for (const r of rows) {
+			const path = r.record.task.path;
+			map.set(path, at);
+			at += 1 + shownAsks(path).length + (branching === path ? 1 : 0);
+		}
+		return map;
+	});
 
 	/** Tick labels that would sit under the "today" tag are left out. */
 	const nearToday = (x: number) => Math.abs(x + 3 - todayCenter) < 42;
@@ -553,6 +592,21 @@
 							ondblclick={(e) => e.stopPropagation()}>{#if compact}<Icon name="hourglass" size={11} />{:else}{n ? t('waitRow', { n }) : t('waitRowToday')}{/if}</button
 						>
 					{/if}
+					{#if onProblem && asksOf.get(task.path)?.length}
+						{@const all = asksOf.get(task.path)!}
+						{@const shown = shownAsks(task.path).length}
+						<button
+							class="pp-row-plan pp-row-asks"
+							aria-expanded={shown === all.length}
+							aria-label={t('asksChipFor', { title: task.title, n: all.length })}
+							title={shown === all.length ? t('asksFold') : t('asksUnfold', { n: all.length - shown })}
+							onclick={(e) => {
+								e.stopPropagation();
+								toggleAsks(task.path);
+							}}
+							ondblclick={(e) => e.stopPropagation()}>? {all.length}</button
+						>
+					{/if}
 					{#if onPlan && plans && !compact && !stuck.has(task.path)}
 						<button
 							class="pp-row-plan"
@@ -597,7 +651,7 @@
 						{@const canPull = !!onDates && !task.done && isDate(task.start) && span[0] === task.start}
 						{@const left = scale.x(span[0]) + pulled(task.path, 'start')}
 						{@const width = Math.max(scale.dayWidth, scale.x(span[1]) + pulled(task.path, 'due') - left + scale.dayWidth)}
-						{@const cn = row.depth > 0 ? connector(index, task.parent, left) : undefined}
+						{@const cn = row.depth > 0 ? connector(rowIndex.get(task.path) ?? index, task.parent, left) : undefined}
 						{#if cn}
 							<div
 								class="pp-connector"
@@ -653,7 +707,9 @@
 							{/if}
 						{/each}
 						{#each log as entry, i (i)}
-							{#if onProblem && isProblem(entry) && entry.date >= span[0] && entry.date <= span[1]}
+							{#if onProblem && isProblem(entry) && asksOf.get(task.path)?.some((p) => p.entry === entry && askShown(p))}
+								<!-- on its own line below -->
+							{:else if onProblem && isProblem(entry) && entry.date >= span[0] && entry.date <= span[1]}
 								<button
 									class="pp-ask-dot"
 									style:left="{scale.x(entry.date) + scale.dayWidth / 2 - 8}px"
@@ -670,7 +726,7 @@
 							{/if}
 						{/each}
 						{#each row.record.problems ?? [] as note (note.path)}
-							{#if onProblem && note.start >= span[0] && note.start <= span[1]}
+							{#if onProblem && note.start >= span[0] && note.start <= span[1] && !asksOf.get(task.path)?.some((p) => p.note === note.path && askShown(p))}
 								<button
 									class="pp-ask-dot"
 									class:is-settled={note.status !== '还在想'}
@@ -680,18 +736,6 @@
 									onclick={() => onProblem(noteKey(note.path))}>?</button
 								>
 							{/if}
-							<!-- What was tried for the problem, on the days it was tried. -->
-							{#each note.log as entry, i (i)}
-								{#if onProblem && i !== settledIndex(note.log) && isDate(entry.date) && entry.date >= span[0] && entry.date <= span[1]}
-									<button
-										class="pp-dot pp-try-dot"
-										style:left="{scale.x(entry.date) + scale.dayWidth / 2 - 5}px"
-										title="{entry.date} {t('periodForProblem', { title: note.title })} · {entryText(entry)}"
-										aria-label="{t('periodForProblem', { title: note.title })} · {entryText(entry)}"
-										onclick={() => onProblem(noteKey(note.path))}
-									></button>
-								{/if}
-							{/each}
 						{/each}
 						{#if !compact}
 							<span class="pp-bar-note" style:left="{noteX(left + width, log)}px">
@@ -704,6 +748,29 @@
 					{/if}
 				</div>
 			</div>
+			{#each onProblem ? shownAsks(task.path) : [] as p (p.key)}
+				{@const [from, to] = askSpan(p)}
+				{@const left = scale.x(from)}
+				{@const width = Math.max(scale.dayWidth, scale.x(to) - left + scale.dayWidth)}
+				<div class="pp-row pp-row-ask" class:is-settled={!!p.outcome} style:--pp-c={colors.get(task.path)}>
+					<div class="pp-label" style:padding-left="{LEAD + (row.depth + 1) * BRANCH_INDENT}px" role="button" tabindex="0" title={p.title} onclick={() => onProblem?.(p.key)} onkeydown={(e) => e.key === 'Enter' && onProblem?.(p.key)}>
+						<span class="pp-toggle-space" aria-hidden="true"></span>
+						<span class="pp-ask-mark" aria-hidden="true">?</span>
+						<span class="pp-name">{p.title}</span>
+					</div>
+					<div class="pp-lane" style:width="{scale.width}px">
+						<button class="pp-ask-bar" style:left="{left}px" style:width="{width}px" aria-label={t('problemOpenPage', { title: p.title })} title="{from} – {p.outcome?.date ?? t('homeNow')} {p.title}" onclick={() => onProblem?.(p.key)}></button>
+						{#each p.ideas as idea (idea.key)}
+							{#each idea.attempts as a, k (k)}
+								{#if isDate(a.entry.date)}
+									<button class="pp-dot pp-try-dot" style:left="{scale.x(a.entry.date) + scale.dayWidth / 2 - 5}px" title="{a.entry.date} {idea.text} · {entryText(a.entry)}" aria-label="{idea.text} · {entryText(a.entry)}" onclick={() => onProblem?.(p.key)}></button>
+								{/if}
+							{/each}
+						{/each}
+						<span class="pp-bar-text pp-ask-text" style:left="{left + width + 10}px"><ProblemMarks problem={p} /></span>
+					</div>
+				</div>
+			{/each}
 			{#if branching === task.path}
 				<div class="pp-row pp-row-adding" style:--pp-c={colors.get(task.path)}>
 					<div class="pp-label" style:padding-left="{LEAD + (row.depth + 1) * BRANCH_INDENT}px">

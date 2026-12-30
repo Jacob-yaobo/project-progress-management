@@ -89,8 +89,8 @@ describe('a problem as a note of its own', () => {
 
 		// It shows on the timeline and in the task's panel like any problem, and opens from both.
 		await v.click('.pp-window-close');
-		expect(v.find('.pp-ov-problems').textContent).toContain('边界不准');
-		await v.click('.pp-ask-dot');
+		expect(v.find('.pp-ov-tree .pp-ov-ask').textContent).toContain('边界不准');
+		await v.click('.pp-row-ask .pp-label');
 		expect(v.find('.pp-window-title').textContent).toBe('边界不准');
 
 		await v.click('.pp-window-foot button', '提出 idea');
@@ -105,10 +105,10 @@ describe('a problem as a note of its own', () => {
 		expect(v.find('.pp-window-tries').textContent).toContain('重画 5 例');
 		// In the feed it names its problem, and that name opens the problem.
 		expect(v.find('button.pp-period-problem').textContent).toContain('边界不准');
-		// In the panel the problem's row says how it stands.
-		expect(v.find('.pp-ov-problems .pp-marks').textContent).toContain('在试');
-		// The attempt shows on the task's line in the timeline, on its day.
-		expect(v.find('.pp-row[data-row="T/分割.md"] .pp-try-dot').getAttribute('title')).toContain('重画 5 例');
+		// In the panel the problem is a line among the task's branches and says how it stands.
+		expect(v.find('.pp-ov-tree .pp-ov-ask').textContent).toMatch(/在试 1.*试了 1 次/);
+		// The attempt shows on the problem's own line in the timeline, on its day.
+		expect(v.find('.pp-row-ask .pp-try-dot').getAttribute('title')).toContain('重画 5 例');
 
 		// Editing the attempt writes to the problem note too.
 		await v.click('.pp-window-tries button');
@@ -140,6 +140,13 @@ describe('a problem as a note of its own', () => {
 		expect(body(vault, 'T/分割.md')).toBe(`${LOG}- 2026-12-12 · 问题解决：[[分割-边界怎么定|边界怎么定]]，CT 边界够用\n- 2026-12-05 · 跑通了\n`);
 		expect(vault.fm('T/分割.md')?.status).toBe('进行中');
 
+		// Settled, its line on the timeline is folded away; the "?" on the task's own line stands for it, and the chip brings the line back.
+		await v.click('.pp-window-close');
+		expect(v.target.querySelector('.pp-row-ask')).toBeNull();
+		expect(v.target.querySelector('.pp-ask-dot')).not.toBeNull();
+		await v.click('.pp-row-asks');
+		expect(v.find('.pp-row-ask.is-settled .pp-name').textContent).toBe('边界怎么定');
+		await v.click('.pp-row-ask .pp-label');
 		await v.click('.pp-window-foot button', '重新打开');
 		expect(vault.fm(renamed)?.status).toBe('还在想');
 		expect(vault.fm(renamed)?.done).toBeUndefined();
