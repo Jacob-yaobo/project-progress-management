@@ -104,6 +104,8 @@ describe('summarize', () => {
 			{ date: '2026-12-09', note: '', status: '暂停中' },
 			{ date: '2026-12-09', note: '等数据，先停', status: '受阻' },
 			{ date: '2026-12-08', note: '问题解决：[[Q-边界不准|边界不准]]，用阈值' },
+			{ date: '2026-12-08', note: '问题换掉：[[Q-配准|配准]]，不做了' },
+			{ date: '2026-12-08', note: 'Problem replaced: [[Q-reg|registration]]' },
 		]);
 		expect(allItems([r], TODAY).map((it) => it.entry.note)).toEqual(['等数据，先停', '问题解决：[[Q-边界不准|边界不准]]，用阈值']);
 		const s = summarize([r], { start: '2026-12-07', end: '2026-12-13' }, TODAY);
